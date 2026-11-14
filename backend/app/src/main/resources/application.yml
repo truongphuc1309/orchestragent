@@ -16,9 +16,10 @@ spring:
     port: ${MAIL_PORT:1025}
   servlet:
     multipart:
-      # Avatars are at most 2 MB; a bigger file is answered with 413 before it reaches a controller.
-      max-file-size: 2MB
-      max-request-size: 3MB
+      # Attachments are at most 10 MB (Attachment.MAX_BYTES); a bigger file is answered with 413 before it reaches a
+      # controller. Avatars are checked against their own 2 MB limit in the domain (400 avatar.too_large).
+      max-file-size: 10MB
+      max-request-size: 11MB
   flyway:
     # Migrations are run per module by ModuleFlywayRunner in the platform module.
     enabled: false

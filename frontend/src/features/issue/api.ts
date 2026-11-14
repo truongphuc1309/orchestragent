@@ -1,10 +1,12 @@
 import { z } from 'zod'
 import { apiRequest } from '@/shared/api/client'
 import {
+  attachmentSchema,
   commentSchema,
   issueListSchema,
   issueSchema,
   type AssigneeRef,
+  type Attachment,
   type Comment,
   type Issue,
   type IssueList,
@@ -84,20 +86,6 @@ export function moveIssue(workspaceId: string, issueId: string, target: MoveTarg
   })
 }
 
-/** The review gate: accepts the agent's work (an agent finished and a person decides) and the issue moves to the first done status. */
-export function approveIssue(workspaceId: string, issueId: string): Promise<Issue> {
-  return apiRequest(`${base(workspaceId)}/${issueId}/approve`, { method: 'POST', schema: issueSchema })
-}
-
-/** The review gate: sends the work back with a comment (required); the issue returns to the first to-do status. */
-export function requestChanges(workspaceId: string, issueId: string, comment: string): Promise<Issue> {
-  return apiRequest(`${base(workspaceId)}/${issueId}/request-changes`, {
-    method: 'POST',
-    body: { comment },
-    schema: issueSchema,
-  })
-}
-
 export function deleteIssue(workspaceId: string, issueId: string): Promise<void> {
   return apiRequest(`${base(workspaceId)}/${issueId}`, { method: 'DELETE', schema: z.undefined() })
 }
@@ -106,6 +94,52 @@ export function listComments(workspaceId: string, issueId: string, signal?: Abor
   return apiRequest(`${base(workspaceId)}/${issueId}/comments`, { schema: z.array(commentSchema), signal })
 }
 
-export function addComment(workspaceId: string, issueId: string, body: string): Promise<Comment> {
-  return apiRequest(`${base(workspaceId)}/${issueId}/comments`, { method: 'POST', body: { body }, schema: commentSchema })
+/** {@code attachmentIds} are files staged with {@link stageCommentAttachment}; they are sent only when there are some. */
+export function addComment(
+  workspaceId: string,
+  issueId: string,
+  body: string,
+  attachmentIds: readonly string[] = [],
+): Promise<Comment> {
+  return apiRequest(`${base(workspaceId)}/${issueId}/comments`, {
+    method: 'POST',
+    body: attachmentIds.length === 0 ? { body } : { body, attachmentIds },
+    schema: commentSchema,
+  })
+}
+
+function fileForm(file: File): FormData {
+  const form = new FormData()
+  form.append('file', file)
+  return form
+}
+
+/** The files attached to the issue itself (the files of comments come with the comments). */
+export function listAttachments(workspaceId: string, issueId: string, signal?: AbortSignal): Promise<Attachment[]> {
+  return apiRequest(`${base(workspaceId)}/${issueId}/attachments`, { schema: z.array(attachmentSchema), signal })
+}
+
+/** Attaches a file to the issue. */
+export function uploadAttachment(workspaceId: string, issueId: string, file: File): Promise<Attachment> {
+  return apiRequest(`${base(workspaceId)}/${issueId}/attachments`, {
+    method: 'POST',
+    body: fileForm(file),
+    schema: attachmentSchema,
+  })
+}
+
+/** Uploads a file for a comment that is not written yet; the comment then names it in `attachmentIds`. */
+export function stageCommentAttachment(workspaceId: string, issueId: string, file: File): Promise<Attachment> {
+  return apiRequest(`${base(workspaceId)}/${issueId}/comments/attachments`, {
+    method: 'POST',
+    body: fileForm(file),
+    schema: attachmentSchema,
+  })
+}
+
+export function deleteAttachment(workspaceId: string, issueId: string, attachmentId: string): Promise<void> {
+  return apiRequest(`${base(workspaceId)}/${issueId}/attachments/${attachmentId}`, {
+    method: 'DELETE',
+    schema: z.undefined(),
+  })
 }

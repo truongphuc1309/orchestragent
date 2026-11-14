@@ -28,7 +28,9 @@ class CommentController {
 
     @GetMapping
     List<CommentResponse> list(CurrentUser user, @PathVariable UUID workspaceId, @PathVariable UUID issueId) {
-        return comments.list(user.id(), workspaceId, issueId).stream().map(CommentResponse::from).toList();
+        return comments.list(user.id(), workspaceId, issueId).stream()
+                .map(view -> CommentResponse.from(workspaceId, view))
+                .toList();
     }
 
     @PostMapping
@@ -38,6 +40,8 @@ class CommentController {
             @PathVariable UUID issueId,
             @Valid @RequestBody CommentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(CommentResponse.from(comments.add(user.id(), workspaceId, issueId, request.body())));
+                .body(CommentResponse.from(
+                        workspaceId,
+                        comments.add(user.id(), workspaceId, issueId, request.body(), request.attachmentIds())));
     }
 }

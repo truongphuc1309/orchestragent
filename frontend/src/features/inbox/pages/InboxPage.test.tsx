@@ -55,6 +55,7 @@ function inboxServer(initial: Notification[] = [ASSIGNED, FINISHED, FAILED]) {
     // The issue page that opening a notification leads to.
     [`GET /api/workspaces/${ACME.id}/issues/key/ACM-1`]: () => json(200, issue({ id: issueId(1), number: 1, title: 'Write the docs' })),
     [`GET /api/workspaces/${ACME.id}/issues/${issueId(1)}/comments`]: () => json(200, []),
+    [`GET /api/workspaces/${ACME.id}/issues/${issueId(1)}/attachments`]: () => json(200, []),
     [`GET /api/workspaces/${ACME.id}/members`]: () => json(200, []),
     [`GET /api/workspaces/${ACME.id}/agents`]: () => json(200, []),
     [`GET /api/workspaces/${ACME.id}/tasks?issueId=${issueId(1)}`]: () => json(200, []),

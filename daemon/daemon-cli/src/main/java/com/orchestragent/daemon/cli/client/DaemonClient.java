@@ -1,6 +1,7 @@
 package com.orchestragent.daemon.cli.client;
 
 import com.orchestragent.daemon.cli.Version;
+import com.orchestragent.daemon.protocol.AttachmentInfo;
 import com.orchestragent.daemon.protocol.ClaimRequest;
 import com.orchestragent.daemon.protocol.ClaimResponse;
 import com.orchestragent.daemon.protocol.ClaimedTask;
@@ -14,12 +15,17 @@ import com.orchestragent.daemon.protocol.RuntimeIdsRequest;
 import com.orchestragent.daemon.protocol.TaskMessage;
 import com.orchestragent.daemon.protocol.TaskMessagesRequest;
 import com.orchestragent.daemon.protocol.TaskStatusResponse;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -44,6 +50,7 @@ public final class DaemonClient {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration UPLOAD_TIMEOUT = Duration.ofMinutes(2);
 
     private final URI base;
     private final String token;
@@ -111,6 +118,83 @@ public final class DaemonClient {
         return status("POST", "api/daemon/tasks/" + taskId + "/fail", request);
     }
 
+    // ---- files -------------------------------------------------------------------------------------------
+
+    /**
+     * Downloads a file of the task's issue into {@code target}, which the caller chose and which is replaced. Reads at
+     * most {@code maxBytes} bytes: a longer answer is an error and leaves nothing behind. Returns the number of bytes.
+     */
+    public long downloadAttachment(UUID taskId, UUID attachmentId, Path target, long maxBytes) {
+        HttpRequest request = HttpRequest.newBuilder(base.resolve("api/daemon/tasks/" + taskId + "/attachments/" + attachmentId))
+                .timeout(REQUEST_TIMEOUT)
+                .header("Authorization", "Bearer " + token)
+                .header("User-Agent", "orchestragent-daemon/" + Version.VALUE)
+                .GET()
+                .build();
+        String what = "GET /api/daemon/tasks/" + taskId + "/attachments/" + attachmentId;
+        try {
+            HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream body = response.body()) {
+                int status = response.statusCode();
+                if (status < 200 || status >= 300) {
+                    throw problem("GET", what.substring(4), status, new String(body.readNBytes(8192), StandardCharsets.UTF_8));
+                }
+                try (OutputStream out = Files.newOutputStream(target)) {
+                    long copied = 0;
+                    byte[] buffer = new byte[16 * 1024];
+                    for (int read = body.read(buffer); read >= 0; read = body.read(buffer)) {
+                        copied += read;
+                        if (copied > maxBytes) {
+                            throw new DaemonApiException(status, null, what + " sent more than " + maxBytes + " bytes");
+                        }
+                        out.write(buffer, 0, read);
+                    }
+                    return copied;
+                }
+            }
+        } catch (IOException e) {
+            deleteQuietly(target);
+            throw new DaemonApiException(0, null, "Cannot download from the server at " + base + ": " + describe(e), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            deleteQuietly(target);
+            throw new DaemonApiException(0, null, "Interrupted while downloading from the server", e);
+        } catch (DaemonApiException e) {
+            deleteQuietly(target);
+            throw e;
+        }
+    }
+
+    /**
+     * Uploads a file the agent made, streamed from disk, as a multipart form. {@code fileName} is the label people will
+     * see. Not safe to repeat blindly: every call stores another file, so a caller does not retry it.
+     */
+    public AttachmentInfo uploadAttachment(UUID taskId, Path file, String fileName) {
+        String boundary = "oa-" + UUID.randomUUID();
+        String head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
+                + fileName.replaceAll("[\"\\\\\\r\\n]", "_") + "\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+        String tail = "\r\n--" + boundary + "--\r\n";
+        HttpRequest.BodyPublisher body;
+        try {
+            body = HttpRequest.BodyPublishers.concat(
+                    HttpRequest.BodyPublishers.ofString(head, StandardCharsets.UTF_8),
+                    HttpRequest.BodyPublishers.ofFile(file),
+                    HttpRequest.BodyPublishers.ofString(tail, StandardCharsets.UTF_8));
+        } catch (FileNotFoundException e) {
+            throw new DaemonApiException(0, null, "Cannot read the file to upload: " + file.getFileName(), e);
+        }
+        return send("POST", "api/daemon/tasks/" + taskId + "/attachments", "multipart/form-data; boundary=" + boundary, body,
+                UPLOAD_TIMEOUT, new TypeReference<AttachmentInfo>() {});
+    }
+
+    private static void deleteQuietly(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException ignored) {
+            // Nothing more can be done for a file that cannot be removed.
+        }
+    }
+
     // ---- HTTP --------------------------------------------------------------------------------------------
 
     private String status(String method, String path, Object body) {
@@ -119,16 +203,25 @@ public final class DaemonClient {
     }
 
     private <T> T send(String method, String path, Object body, TypeReference<T> type) {
+        if (body == null) {
+            return send(method, path, null, HttpRequest.BodyPublishers.noBody(), REQUEST_TIMEOUT, type);
+        }
+        return send(method, path, "application/json",
+                HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body), StandardCharsets.UTF_8),
+                REQUEST_TIMEOUT, type);
+    }
+
+    private <T> T send(
+            String method, String path, String contentType, HttpRequest.BodyPublisher body, Duration timeout,
+            TypeReference<T> type) {
         HttpRequest.Builder request = HttpRequest.newBuilder(base.resolve(path))
-                .timeout(REQUEST_TIMEOUT)
+                .timeout(timeout)
                 .header("Authorization", "Bearer " + token)
                 .header("Accept", "application/json")
-                .header("User-Agent", "orchestragent-daemon/" + Version.VALUE);
-        if (body == null) {
-            request.method(method, HttpRequest.BodyPublishers.noBody());
-        } else {
-            request.header("Content-Type", "application/json")
-                    .method(method, HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body), StandardCharsets.UTF_8));
+                .header("User-Agent", "orchestragent-daemon/" + Version.VALUE)
+                .method(method, body);
+        if (contentType != null) {
+            request.header("Content-Type", contentType);
         }
 
         HttpResponse<String> response;

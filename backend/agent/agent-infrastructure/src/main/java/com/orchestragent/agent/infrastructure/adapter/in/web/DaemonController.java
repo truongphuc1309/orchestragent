@@ -6,10 +6,12 @@ import com.orchestragent.agent.application.TaskExecutionService;
 import com.orchestragent.agent.application.TaskExecutionService.CompletionInput;
 import com.orchestragent.agent.application.TaskExecutionService.FailureInput;
 import com.orchestragent.agent.application.TaskExecutionService.MessageInput;
+import com.orchestragent.agent.application.TaskViews.AttachmentBrief;
 import com.orchestragent.agent.application.TaskViews.ClaimedTask;
 import com.orchestragent.agent.application.Views.RuntimeView;
 import com.orchestragent.agent.domain.TaskStatus;
 import com.orchestragent.daemon.protocol.AgentInfo;
+import com.orchestragent.daemon.protocol.AttachmentInfo;
 import com.orchestragent.daemon.protocol.ClaimRequest;
 import com.orchestragent.daemon.protocol.ClaimResponse;
 import com.orchestragent.daemon.protocol.CommentInfo;
@@ -25,17 +27,27 @@ import com.orchestragent.daemon.protocol.RegisteredRuntime;
 import com.orchestragent.daemon.protocol.RuntimeIdsRequest;
 import com.orchestragent.daemon.protocol.TaskMessagesRequest;
 import com.orchestragent.daemon.protocol.TaskStatusResponse;
+import com.orchestragent.issue.contract.AttachmentContent;
+import com.orchestragent.issue.contract.AttachmentDetails;
 import com.orchestragent.platform.security.CurrentUser;
 import com.orchestragent.shared.error.ValidationException;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * The API a daemon talks to, under {@code /api/daemon}. It is authenticated with API tokens (never cookies, see
@@ -136,7 +148,43 @@ class DaemonController {
         return statusOf(execution.fail(user.id(), taskId, input));
     }
 
+    // ---- files -------------------------------------------------------------------------------------------
+
+    /**
+     * A file of the task's issue, as a download. Whatever the file is, it goes out as opaque bytes; the daemon only
+     * writes it into the task folder under a name it makes safe itself.
+     */
+    @GetMapping("/tasks/{taskId}/attachments/{attachmentId}")
+    ResponseEntity<InputStreamResource> attachment(
+            CurrentUser user, @PathVariable UUID taskId, @PathVariable UUID attachmentId) {
+        AttachmentContent content = execution.openAttachment(user.id(), taskId, attachmentId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .contentLength(content.sizeBytes())
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(new InputStreamResource(content.stream()));
+    }
+
+    /** A file the agent made: a multipart form with the file in the part {@code file}. */
+    @PostMapping(path = "/tasks/{taskId}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ResponseEntity<AttachmentInfo> addAttachment(
+            CurrentUser user, @PathVariable UUID taskId, @RequestPart("file") MultipartFile file) throws IOException {
+        try (InputStream content = file.getInputStream()) {
+            AttachmentDetails stored =
+                    execution.addAttachment(user.id(), taskId, file.getOriginalFilename(), file.getSize(), content);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(new AttachmentInfo(stored.id(), stored.fileName(), stored.sizeBytes()));
+        }
+    }
+
     // ---- mapping -----------------------------------------------------------------------------------------
+
+    private static List<AttachmentInfo> files(List<AttachmentBrief> briefs) {
+        return briefs.stream()
+                .map(file -> new AttachmentInfo(file.id(), file.fileName(), file.sizeBytes()))
+                .toList();
+    }
 
     private static List<UUID> ids(RuntimeIdsRequest request) {
         return request.runtimeIds() == null ? List.of() : request.runtimeIds();
@@ -174,9 +222,15 @@ class DaemonController {
                         task.issue().key(),
                         task.issue().number(),
                         task.issue().title(),
-                        task.issue().description()),
+                        task.issue().description(),
+                        files(task.issue().attachments())),
                 task.comments().stream()
-                        .map(comment -> new CommentInfo(comment.authorType(), comment.authorName(), comment.body(), comment.createdAt()))
+                        .map(comment -> new CommentInfo(
+                                comment.authorType(),
+                                comment.authorName(),
+                                comment.body(),
+                                comment.createdAt(),
+                                files(comment.attachments())))
                         .toList(),
                 task.priorSessionId(),
                 task.priorWorkDir(),

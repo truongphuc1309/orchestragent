@@ -253,6 +253,13 @@ final class Fakes {
             roles.computeIfAbsent(workspaceId, id -> new LinkedHashMap<>()).put(userId, role);
         }
 
+        void leave(UUID workspaceId, UUID userId) {
+            Map<UUID, WorkspaceRole> members = roles.get(workspaceId);
+            if (members != null) {
+                members.remove(userId);
+            }
+        }
+
         @Override
         public void requireMember(UUID workspaceId, UUID userId) {
             requireRole(workspaceId, userId, WorkspaceRole.MEMBER);

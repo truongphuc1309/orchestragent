@@ -81,3 +81,22 @@ export function formatCost(usd: number): string {
 export function initials(name: string): string {
   return name.trim().slice(0, 2).toUpperCase() || '?'
 }
+
+/** "512 B", "1.5 KB", "10 MB": a file size in a few characters (1 KB is 1024 bytes). */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return '—'
+  }
+  if (bytes < 1024) {
+    return `${Math.floor(bytes)} B`
+  }
+  const units = ['KB', 'MB', 'GB']
+  let value = bytes / 1024
+  let unit = 0
+  // Just below the next unit, one decimal would round up to "1024 KB": move up instead.
+  while (unit < units.length - 1 && Math.round(value * 10) / 10 >= 1024) {
+    value /= 1024
+    unit += 1
+  }
+  return `${value.toFixed(1).replace(/\.0$/, '')} ${units[unit]}`
+}

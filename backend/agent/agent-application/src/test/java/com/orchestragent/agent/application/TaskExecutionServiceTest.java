@@ -55,10 +55,11 @@ class TaskExecutionServiceTest {
     private final InMemoryTasks tasks = new InMemoryTasks(TaskFakes.statusOf(runtimes));
     private final InMemoryMessages messages = new InMemoryMessages();
     private final FakeIssues issues = new FakeIssues();
+    private final TaskFakes.FakeAttachments files = new TaskFakes.FakeAttachments();
     private final FakeAccess access = new FakeAccess();
     private final Published published = new Published();
     private final TaskExecutionService service =
-            new TaskExecutionService(tasks, messages, agents, skills, runtimes, issues, access, new TaskEvents(published, clock), clock);
+            new TaskExecutionService(tasks, messages, agents, skills, runtimes, issues, files, access, new TaskEvents(published, clock), clock);
 
     private final UUID workspace = UUID.randomUUID();
     private final UUID ada = UUID.randomUUID();
@@ -230,7 +231,7 @@ class TaskExecutionServiceTest {
     void aPersonWhoLeftTheWorkspaceGetsNoMoreWork() {
         FakeAccess nobodyIsMember = new FakeAccess();
         TaskExecutionService strict = new TaskExecutionService(
-                tasks, messages, agents, skills, runtimes, issues, nobodyIsMember, new TaskEvents(published, clock), clock);
+                tasks, messages, agents, skills, runtimes, issues, files, nobodyIsMember, new TaskEvents(published, clock), clock);
         AgentTask task = queueTask();
 
         assertThat(strict.claim(ada, List.of(adasRuntime.id().value()), 5)).isEmpty();

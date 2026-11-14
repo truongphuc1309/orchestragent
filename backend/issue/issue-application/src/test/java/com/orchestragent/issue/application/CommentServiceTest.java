@@ -30,6 +30,7 @@ class CommentServiceTest {
 
     private final InMemoryProjects projects = new InMemoryProjects();
     private final InMemoryComments comments = new InMemoryComments();
+    private final Fakes.InMemoryAttachments attachments = new Fakes.InMemoryAttachments();
     private final FakeAccess access = new FakeAccess();
     private final FakeUsers users = new FakeUsers();
     private final FakeAgents agents = new FakeAgents();
@@ -38,7 +39,7 @@ class CommentServiceTest {
     private final ActorNames names = new ActorNames(users, agents);
     private final IssueService issueService =
             new IssueService(issues, projects, new InMemoryNumbers(projects), access, agents, names, new Workflow(new Fakes.InMemoryStatuses(), Fakes.clock()), events, Fakes.clock());
-    private final CommentService service = new CommentService(comments, issues, access, names, events, Fakes.clock());
+    private final CommentService service = new CommentService(comments, issues, access, names, events, Fakes.clock(), attachments, new AttachmentLinker(attachments), new AttachmentViews(names));
 
     private final UserView member = users.add("Mia");
     private final UserView colleague = users.add("Max");

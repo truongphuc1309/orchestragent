@@ -58,12 +58,26 @@ public final class TaskViews {
             List<SkillBrief> skills) {
     }
 
-    /** {@code key} is the issue's human-friendly name, {@code WEB-12}. */
-    public record IssueBrief(UUID id, String key, int number, String title, String description) {
+    /** A file the daemon can download for the task: see {@code TaskExecutionService#openAttachment}. */
+    public record AttachmentBrief(UUID id, String fileName, long sizeBytes) {
     }
 
-    /** {@code authorType} is member, agent or system. */
-    public record CommentBrief(String authorType, String authorName, String body, Instant createdAt) {
+    /** {@code key} is the issue's human-friendly name, {@code WEB-12}; {@code attachments} are the files of the issue itself. */
+    public record IssueBrief(
+            UUID id, String key, int number, String title, String description, List<AttachmentBrief> attachments) {
+
+        public IssueBrief(UUID id, String key, int number, String title, String description) {
+            this(id, key, number, title, description, List.of());
+        }
+    }
+
+    /** {@code authorType} is member, agent or system; {@code attachments} are the files the comment carries. */
+    public record CommentBrief(
+            String authorType, String authorName, String body, Instant createdAt, List<AttachmentBrief> attachments) {
+
+        public CommentBrief(String authorType, String authorName, String body, Instant createdAt) {
+            this(authorType, authorName, body, createdAt, List.of());
+        }
     }
 
     /**

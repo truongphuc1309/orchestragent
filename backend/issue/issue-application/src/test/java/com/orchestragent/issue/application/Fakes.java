@@ -3,6 +3,10 @@ package com.orchestragent.issue.application;
 import com.orchestragent.identity.contract.UserDirectory;
 import com.orchestragent.identity.contract.UserView;
 import com.orchestragent.issue.application.port.AgentDirectory;
+import com.orchestragent.issue.application.port.AttachmentStorage;
+import com.orchestragent.issue.domain.Attachment;
+import com.orchestragent.issue.domain.AttachmentId;
+import com.orchestragent.issue.domain.AttachmentRepository;
 import com.orchestragent.issue.domain.Comment;
 import com.orchestragent.issue.domain.CommentRepository;
 import com.orchestragent.issue.domain.Issue;
@@ -221,6 +225,114 @@ final class Fakes {
                     .filter(c -> c.workspaceId().equals(workspaceId) && c.issueId().equals(issueId))
                     .sorted(Comparator.comparing(Comment::createdAt))
                     .toList();
+        }
+    }
+
+    static class InMemoryAttachments implements AttachmentRepository {
+
+        final Map<AttachmentId, Attachment> stored = new LinkedHashMap<>();
+
+        @Override
+        public void save(Attachment attachment) {
+            stored.put(attachment.id(), attachment);
+        }
+
+        @Override
+        public Optional<Attachment> find(UUID workspaceId, IssueId issueId, AttachmentId id) {
+            return Optional.ofNullable(stored.get(id))
+                    .filter(a -> a.workspaceId().equals(workspaceId) && a.issueId().equals(issueId));
+        }
+
+        @Override
+        public List<Attachment> findAttached(UUID workspaceId, IssueId issueId) {
+            return stored.values().stream()
+                    .filter(a -> a.workspaceId().equals(workspaceId) && a.issueId().equals(issueId) && !a.isStaged())
+                    .sorted(Comparator.comparing(Attachment::createdAt))
+                    .toList();
+        }
+
+        @Override
+        public List<Attachment> findStagedByIds(UUID workspaceId, IssueId issueId, Collection<AttachmentId> ids) {
+            return stored.values().stream()
+                    .filter(a -> a.workspaceId().equals(workspaceId) && a.issueId().equals(issueId) && a.isStaged())
+                    .filter(a -> ids.contains(a.id()))
+                    .toList();
+        }
+
+        @Override
+        public List<Attachment> findStagedByTask(UUID taskId) {
+            return stored.values().stream().filter(a -> a.isStaged() && taskId.equals(a.taskId())).toList();
+        }
+
+        @Override
+        public int countByIssue(UUID workspaceId, IssueId issueId) {
+            return (int) stored.values().stream()
+                    .filter(a -> a.workspaceId().equals(workspaceId) && a.issueId().equals(issueId))
+                    .count();
+        }
+
+        @Override
+        public int countStagedByTask(UUID taskId) {
+            return findStagedByTask(taskId).size();
+        }
+
+        @Override
+        public void delete(AttachmentId id) {
+            stored.remove(id);
+        }
+
+        @Override
+        public List<Attachment> deleteStagedCreatedBefore(Instant cutoff) {
+            List<Attachment> expired = stored.values().stream()
+                    .filter(a -> a.isStaged() && a.createdAt().isBefore(cutoff))
+                    .toList();
+            expired.forEach(a -> stored.remove(a.id()));
+            return expired;
+        }
+    }
+
+    /** Files in memory. {@code failing} makes every call fail, as a store that is down does. */
+    static final class InMemoryAttachmentStorage implements AttachmentStorage {
+
+        final Map<String, byte[]> objects = new LinkedHashMap<>();
+        boolean failing;
+
+        private static String key(IssueId issueId, AttachmentId id) {
+            return issueId.value() + "/" + id.value();
+        }
+
+        @Override
+        public void store(IssueId issueId, AttachmentId id, long size, java.io.InputStream content) {
+            if (failing) {
+                throw new IllegalStateException("The store is down");
+            }
+            try {
+                byte[] bytes = content.readAllBytes();
+                if (bytes.length != size) {
+                    throw new IllegalArgumentException("Size does not match the content");
+                }
+                objects.put(key(issueId, id), bytes);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+
+        @Override
+        public Optional<java.io.InputStream> open(IssueId issueId, AttachmentId id) {
+            return Optional.ofNullable(objects.get(key(issueId, id))).map(java.io.ByteArrayInputStream::new);
+        }
+
+        @Override
+        public void discard(IssueId issueId, AttachmentId id) {
+            objects.remove(key(issueId, id));
+        }
+
+        @Override
+        public void discardAll(IssueId issueId) {
+            if (failing) {
+                throw new IllegalStateException("The store is down");
+            }
+            objects.keySet().removeIf(key -> key.startsWith(issueId.value() + "/"));
         }
     }
 

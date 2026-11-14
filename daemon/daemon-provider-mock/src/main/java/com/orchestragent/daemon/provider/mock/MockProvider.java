@@ -35,6 +35,7 @@ import java.util.regex.Pattern;
  *   <li>{@code [mock:fail]}: fail with reason {@code agent_error}.</li>
  *   <li>{@code [mock:hang]}: never finish, until cancelled or timed out.</li>
  *   <li>{@code [mock:crash]}: throw an exception, as a broken provider would.</li>
+ *   <li>{@code [mock:attach]}: also write {@code outputs/mock-report.md}, which the daemon attaches to the result.</li>
  * </ul>
  *
  * <p>The pause between steps is {@code ORCHESTRAGENT_MOCK_STEP_MS} milliseconds (default 1000).
@@ -55,6 +56,8 @@ public final class MockProvider implements AgentProvider {
     private static final Pattern ISSUE_HEADING =
             Pattern.compile("(?m)^#+\\s*Issue\\s+(?:#\\d+|[A-Z][A-Z0-9]*-\\d+):\\s*(.+?)\\s*$");
     private static final Pattern MODE_MARKER = Pattern.compile("\\[mock:([a-z]+)]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ATTACH_MARKER = Pattern.compile("\\[mock:attach]",Pattern.CASE_INSENSITIVE);
+    static final String REPORT_FILE = "mock-report.md";
 
     enum Mode {
         OK,
@@ -147,6 +150,12 @@ public final class MockProvider implements AgentProvider {
         String output = "Mock agent finished the issue \"" + title + "\".\n\n"
                 + "This was a simulated run (run " + run + " in " + request.workDir().getFileName()
                 + "); no AI model was called.";
+        output += attachmentNotes(request.workDir());
+        if (ATTACH_MARKER.matcher(request.prompt()).find()) {
+            listener.onMessage(MessageType.TOOL_USE, "{\"tool\":\"write_file\",\"path\":\"outputs/" + REPORT_FILE + "\"}");
+            writeReport(request.workDir(), title);
+            output += "\n\nI wrote `outputs/" + REPORT_FILE + "`.";
+        }
         listener.onMessage(MessageType.TEXT, "Done.");
         return RunResult.succeeded(output, sessionId, usage(request.prompt(), output));
     }
@@ -214,6 +223,39 @@ public final class MockProvider implements AgentProvider {
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Could not write " + notes, e);
+        }
+    }
+
+    /** Says which attached files the daemon put in the work folder, so a demo shows that they arrived. */
+    private static String attachmentNotes(Path workDir) {
+        Path folder = workDir.resolve("attachments");
+        if (!Files.isDirectory(folder)) {
+            return "";
+        }
+        try (var files = Files.walk(folder)) {
+            String seen = files.filter(Files::isRegularFile)
+                    .sorted()
+                    .map(file -> folder.relativize(file).toString().replace('\\', '/'))
+                    .map(name -> "`attachments/" + name + "`")
+                    .reduce((a, b) -> a + ", " + b)
+                    .orElse("");
+            return seen.isEmpty() ? "" : "\n\nAttached files I could read: " + seen + ".";
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    /** The file {@code [mock:attach]} leaves in {@code outputs/}, which the daemon then attaches to the result. */
+    private static void writeReport(Path workDir, String title) {
+        try {
+            Path folder = workDir.resolve("outputs");
+            Files.createDirectories(folder);
+            Files.writeString(
+                    folder.resolve(REPORT_FILE),
+                    "# Mock report\n\nWritten by the mock provider for \"" + title + "\" at " + Instant.now() + ".\n",
+                    StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not write the report", e);
         }
     }
 

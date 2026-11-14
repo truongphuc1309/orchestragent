@@ -22,5 +22,9 @@ class S3ObjectStorageTest {
                 .isInstanceOf(StorageUnavailableException.class);
         assertThatThrownBy(() -> storage.get("identity/x")).isInstanceOf(StorageUnavailableException.class);
         assertThatThrownBy(() -> storage.delete("identity/x")).isInstanceOf(StorageUnavailableException.class);
+        assertThatThrownBy(() -> storage.put("issue/x", new java.io.ByteArrayInputStream(new byte[] {1}), 1, "application/octet-stream"))
+                .isInstanceOf(StorageUnavailableException.class);
+        assertThatThrownBy(() -> storage.open("issue/x")).isInstanceOf(StorageUnavailableException.class);
+        assertThatThrownBy(() -> storage.deleteByPrefix("issue/x/")).isInstanceOf(StorageUnavailableException.class);
     }
 }

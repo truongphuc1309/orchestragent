@@ -74,6 +74,15 @@ public final class Views {
         }
     }
 
-    public record CommentView(UUID id, UUID issueId, ActorView author, String body, Instant createdAt) {
+    public record CommentView(
+            UUID id, UUID issueId, ActorView author, String body, Instant createdAt, List<AttachmentView> attachments) {
+
+        public CommentView(UUID id, UUID issueId, ActorView author, String body, Instant createdAt) {
+            this(id, issueId, author, body, createdAt, List.of());
+        }
+    }
+
+    /** A file on an issue or a comment. */
+    public record AttachmentView(UUID id, String fileName, long sizeBytes, ActorView uploader, Instant createdAt) {
     }
 }

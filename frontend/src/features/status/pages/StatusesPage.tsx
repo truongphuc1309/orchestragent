@@ -14,9 +14,9 @@ import { isLastOfCategory, STATUS_CATEGORY_LABEL, type Status } from '../schemas
 
 /** What a category means to the agents and to the review gate, in the words shown on this page. */
 const CATEGORY_MEANING = [
-  { category: 'todo', text: 'New issues start in the first To do status, and an issue sent back from review returns to it.' },
+  { category: 'todo', text: 'New issues start in the first To do status.' },
   { category: 'in_progress', text: 'An issue moves to the first In progress status when an agent starts working on it.' },
-  { category: 'done', text: 'An issue moves to the first Done status when its review is approved.' },
+  { category: 'done', text: 'Where finished issues go: people move an issue there when they accept the work of the agent.' },
 ] as const
 
 /**

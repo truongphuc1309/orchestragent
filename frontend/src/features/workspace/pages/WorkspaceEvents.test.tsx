@@ -44,6 +44,7 @@ function liveServer() {
     [`GET ${ISSUES}/key/ACM-1`]: () =>
       state.detailGone ? problem(404, { code: 'issue.not_found' }) : json(200, state.detail),
     [`GET ${ISSUES}/${FIRST.id}/comments`]: () => json(200, state.comments),
+    [`GET ${ISSUES}/${FIRST.id}/attachments`]: () => json(200, []),
     [`GET /api/workspaces/${ACME.id}/projects?includeArchived=true`]: () => json(200, [ACM_PROJECT]),
     [`GET /api/workspaces/${ACME.id}/projects`]: () => json(200, state.projects),
     [`GET /api/workspaces/${ACME.id}/statuses`]: () => json(200, state.statuses),

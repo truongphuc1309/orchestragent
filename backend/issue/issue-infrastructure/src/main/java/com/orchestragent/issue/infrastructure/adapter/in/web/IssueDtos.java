@@ -1,6 +1,7 @@
 package com.orchestragent.issue.infrastructure.adapter.in.web;
 
 import com.orchestragent.issue.application.Views.ActorView;
+import com.orchestragent.issue.application.Views.AttachmentView;
 import com.orchestragent.issue.application.Views.CommentView;
 import com.orchestragent.issue.application.Views.IssuePageView;
 import com.orchestragent.issue.application.Views.IssueView;
@@ -62,7 +63,12 @@ final class IssueDtos {
     record RequestChangesRequest(@NotBlank @Size(max = 10_000) String comment) {
     }
 
-    record CommentRequest(@NotBlank @Size(max = 10_000) String body) {
+    /** {@code attachmentIds}: the person's own staged uploads of this issue that the comment carries (optional). */
+    record CommentRequest(@NotBlank @Size(max = 10_000) String body, @Size(max = 10) List<UUID> attachmentIds) {
+
+        CommentRequest {
+            attachmentIds = attachmentIds == null ? List.of() : attachmentIds;
+        }
     }
 
     record ActorResponse(String type, UUID id, String name, String avatarUrl) {
@@ -131,11 +137,39 @@ final class IssueDtos {
         }
     }
 
-    record CommentResponse(UUID id, UUID issueId, ActorResponse author, String body, Instant createdAt) {
+    record CommentResponse(
+            UUID id,
+            UUID issueId,
+            ActorResponse author,
+            String body,
+            Instant createdAt,
+            List<AttachmentResponse> attachments) {
 
-        static CommentResponse from(CommentView view) {
+        static CommentResponse from(UUID workspaceId, CommentView view) {
             return new CommentResponse(
-                    view.id(), view.issueId(), ActorResponse.from(view.author()), view.body(), view.createdAt());
+                    view.id(),
+                    view.issueId(),
+                    ActorResponse.from(view.author()),
+                    view.body(),
+                    view.createdAt(),
+                    view.attachments().stream()
+                            .map(attachment -> AttachmentResponse.from(workspaceId, view.issueId(), attachment))
+                            .toList());
+        }
+    }
+
+    /** {@code url} downloads the file (as a download, never shown in the page); the session cookie authorises it. */
+    record AttachmentResponse(
+            UUID id, String fileName, long sizeBytes, String url, ActorResponse uploader, Instant createdAt) {
+
+        static AttachmentResponse from(UUID workspaceId, UUID issueId, AttachmentView view) {
+            return new AttachmentResponse(
+                    view.id(),
+                    view.fileName(),
+                    view.sizeBytes(),
+                    "/api/workspaces/" + workspaceId + "/issues/" + issueId + "/attachments/" + view.id() + "/content",
+                    ActorResponse.from(view.uploader()),
+                    view.createdAt());
         }
     }
 }

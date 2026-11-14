@@ -52,6 +52,15 @@ class PromptBuilderTest {
     }
 
     @Test
+    void aCommentTellsTheAgentThatAcceptingItsWorkIsDoneWithAComment() {
+        String prompt = builder.build(task("comment", 1, AGENT, ISSUE, List.of()));
+
+        assertThat(prompt)
+                .contains("There is no approve button")
+                .contains("answer with one short acknowledgement and do not redo or extend the work");
+    }
+
+    @Test
     void aMentionTellsTheAgentToAnswerTheCommentThatMentionsIt() {
         String prompt = builder.build(task("mention", 1, AGENT, ISSUE, List.of()));
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAgo, formatCost, formatDuration, formatTokens } from './format'
+import { formatAgo, formatBytes, formatCost, formatDuration, formatTokens } from './format'
 
 const NOW = Date.parse('2026-01-05T12:00:00Z')
 const ago = (seconds: number) => new Date(NOW - seconds * 1000).toISOString()
@@ -78,5 +78,27 @@ describe('formatCost', () => {
     [12.5, '$12.50'],
   ])('%s dollars read "%s"', (usd, expected) => {
     expect(formatCost(usd)).toBe(expected)
+  })
+})
+
+describe('formatBytes', () => {
+  it.each([
+    [0, '0 B'],
+    [1, '1 B'],
+    [1023, '1023 B'],
+    [1024, '1 KB'],
+    [1536, '1.5 KB'],
+    [10 * 1024, '10 KB'],
+    [1024 * 1024 - 1, '1 MB'],
+    [10 * 1024 * 1024, '10 MB'],
+    [10 * 1024 * 1024 + 1024 * 1024 / 2, '10.5 MB'],
+    [3 * 1024 * 1024 * 1024, '3 GB'],
+  ])('%s bytes read "%s"', (bytes, expected) => {
+    expect(formatBytes(bytes)).toBe(expected)
+  })
+
+  it('shows a dash for something that is not a size', () => {
+    expect(formatBytes(-1)).toBe('—')
+    expect(formatBytes(Number.NaN)).toBe('—')
   })
 })

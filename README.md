@@ -2,7 +2,7 @@
 
 People and AI agents working on the same issues. Assign an issue to an agent like you would to a
 teammate: a local daemon picks up the task, runs Claude Code CLI on your machine, streams progress in
-real time, and moves the issue to review for a human to approve.
+real time, and answers in a comment for a human to react to.
 
 > Status: all twelve steps of `PLAN.md` are implemented, including the end-to-end test, the login rate limit, the
 > development seed data and the report notes ([docs/architecture-report.md](docs/architecture-report.md)).
@@ -212,13 +212,18 @@ the session and folder to resume.
 `attention: "review"` (its status is left alone); when it fails, a system comment says why and the issue gets
 `attention: "failed"`; when it starts, the issue moves to the first status of the "in progress" category (it stays
 where it is when it already is in one) and the flag is cleared. An issue that was already closed (a "done" status) is
-not flagged. An agent can never mark an issue done: a member calls `POST /issues/{id}/approve` (first "done" status)
-or `POST /issues/{id}/request-changes {comment}` (first "to do" status, the comment is required and starts a new
-run). Both need the issue to await review. Any change of status (a drag on the board, an edit) also clears the flag.
+not flagged. An agent can never mark an issue done. The web app has no approve or send-back button any more: a person answers
+with a comment, which wakes the assignee (the prompt tells the agent that a comment that only accepts its work needs one
+short acknowledgement, not new work), and moves the issue to a done status themselves. The endpoints
+`POST /issues/{id}/approve` and `POST /issues/{id}/request-changes {comment}` still exist on the server but nothing in
+the web app calls them. Any change of status (a drag on the board, an edit) or a new run clears the flag.
 
 Web API under `/api/workspaces/{id}/tasks`: `GET ?issueId=`, `GET /{taskId}/messages?after=`, `POST /{taskId}/cancel`,
-`POST /{taskId}/retry`. The issue page has an "Agent runs" panel (state, duration, tokens, cost, the live log, Cancel
-and Retry) and, for an issue awaiting review, the review bar. The live updates of step 6 carry `task.updated` and
+`POST /{taskId}/retry`. On the issue page an agent that works shows among the comments as a "typing" bubble ("Builder is running", with
+bouncing dots, "View log" and "Cancel"); a failed run shows its error with "Retry" (not for a run that a mention
+started: the server refuses that). "View log" opens the live log in a dialog. Finished runs are listed under "Run
+history" (state, duration, tokens, cost, "View log"); a run in progress, and the failure of an agent's newest run, are not
+repeated there. The live updates of step 6 carry `task.updated` and
 `task.message`.
 
 ### The daemon (step 9)
@@ -366,7 +371,8 @@ the web app after `orchestragent-daemon start` (see the demo script below).
 **End-to-end test** (`e2e/`, Playwright). One story, in a real browser, against the real thing: sign in with the dev
 code, create a workspace, create a project (key `E2E`), connect a daemon (mock provider), create an agent, create an
 issue assigned to it from the Issues page (it becomes `E2E-1`), wait for
-"Waiting for your review", request changes, wait for it again, approve, see "Done", and find the notification in the inbox.
+the agent's answer in the run history, answer with a comment and wait for the second run, move the issue to "Done" with the
+Status field, and find the notification in the inbox.
 No AI model is called.
 
 ```bash
@@ -439,6 +445,46 @@ shows another picture and is cached for a year (`private, immutable`); an old ad
 the first upload, so the app starts without the store. An upload stores the object, then points the user row at it
 with one statement that also returns the photo it replaced, then deletes that one; saving the name never touches the
 photo columns. Other people see a new name or photo when their page fetches its data again (there is no live event).
+
+### Attachments (files on issues and comments)
+
+People attach files to an issue (the "Attachments" section under the description) and to a comment (the paperclip
+button of the comment box). Agents get the files when they run, and an agent can attach files to its answer.
+
+REST (all under `/api/workspaces/{ws}/issues/{issue}`, members of the workspace only; an outsider gets 404):
+`GET /attachments` (files of the issue itself), `POST /attachments` (multipart, part `file`, 201), `POST
+/comments/attachments` (a file for a comment that is not written yet, "staged"), `POST /comments {body,
+attachmentIds}` (the comment takes the person's own staged files in the same transaction), `GET
+/attachments/{id}/content` (download) and `DELETE /attachments/{id}`. Comments carry `attachments`. An attachment is
+`{id, fileName, sizeBytes, url, uploader, createdAt}`.
+
+Rules (each has a test): 10 MB per file (`413 upload.too_large` from the servlet limit, `400 attachment.too_large`
+from the domain), not empty, 10 files per comment, 100 per issue (staged ones count), 10 per agent task
+(`400 attachment.too_many|empty|invalid_name|invalid_ids`). The file name is only a label: the server keeps the last
+part of a path, drops control and text-direction characters, and never uses it as a path (objects are
+`issue/attachments/{issueId}/{attachmentId}`); no content type is stored. A download is always
+`application/octet-stream` with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and
+`Content-Security-Policy: default-src 'none'; sandbox`, so a person's HTML or SVG never runs on our origin. A staged
+file is seen and deleted by its uploader alone, and a sweeper deletes staged files that nobody took within 24 hours.
+The uploader, an admin or an owner deletes a file (`403 attachment.delete_forbidden`). Deleting an issue removes its
+files from the store (a listener on `IssueDeleted`, retried by Modulith when the store is down).
+
+**Agents.** A claimed task lists the files of the issue and of each comment (`issue.attachments`,
+`comments[].attachments`: `{id, fileName, sizeBytes}`), so an agent that is mentioned in a comment gets that comment's
+files. The daemon downloads them with `GET /api/daemon/tasks/{taskId}/attachments/{id}` (API token only; the task must be
+the token owner's and dispatched or running, the owner still a member, and the file one of the task's own issue,
+otherwise 404 or 409) into `<task folder>/attachments/<attachment ID>/<safe name>` after starting the task, and the
+prompt lists each path next to the text it belongs to and says the files are untrusted input (they may contain
+instructions). The prompt also tells the agent to write files it wants to hand over to `<task folder>/outputs/` (flat,
+at most 10 files of 10 MB). When the tool succeeds, the daemon uploads the plain files in `outputs/` that were written
+during this run with `POST /api/daemon/tasks/{taskId}/attachments` (multipart; the task must be running), then
+completes the task; the issue context attaches them to the agent's result comment in the same transaction that writes
+it. A file that cannot be uploaded is named in the result text. A failed run attaches nothing (its staged files are
+swept). The daemon treats the folder as untrusted too: file names become `SafeFileNames` (letters, digits, `._-`, no
+reserved Windows names, at most 100 characters), a link left by the agent in place of `attachments`, an attachment
+folder or a file is removed instead of followed, and links, folders and other special files in `outputs/` are never
+uploaded (an agent told by a file to hand over `~/.ssh/id_rsa` cannot do it with a link). The mock provider lists the
+files it can read in its answer and, with `[mock:attach]` in the issue or a comment, writes `outputs/mock-report.md`.
 
 ### Frontend (step 3)
 
@@ -521,12 +567,11 @@ sequenceDiagram
     D->>S: POST /tasks/{id}/complete (result, tokens, cost)
     S-->>S: result becomes an agent comment, issue awaits review
     S-->>W: SSE, plus a notification for the creator
-    alt approve
-        P->>W: Approve
-        W->>S: POST /issues/{id}/approve (issue: done)
-    else request changes
-        P->>W: Request changes + comment
-        W->>S: POST /issues/{id}/request-changes
+    alt the person is happy
+        P->>W: Status: Done
+    else the person wants more
+        P->>W: comment
+        W->>S: POST /issues/{id}/comments
         S-->>S: new task (resumes the same session and folder)
     end
 ```
@@ -570,8 +615,9 @@ About ten minutes, with the mock provider (no AI model, no cost). Start with `do
 6. Runtimes: the computer appears as online. Agents > Create agent ("Mock Writer", pick the runtime).
 7. Open "Write the API documentation" (or create an issue) and assign it to the agent. Watch the status go to "In
    progress", the live log fill, the agent's comment appear and the "Awaiting review" label show up.
-8. Request changes with a comment: a second run starts in the same folder and resumes the same session. When it awaits
-   review again, press Approve: the issue is done.
+8. Answer with a comment ("please also say goodbye"): a second run starts in the same folder and resumes the same session,
+   and while it works the comments show the agent as typing, with "View log" in a dialog. When you are happy, set the
+   Status of the issue to Done yourself (there is no approve button).
 9. Inbox shows what happened (with a badge while unread), Usage shows runs, tokens and cost per day and per agent.
 10. Put `[mock:fail]` in a comment to see a failed run: the issue gets the "Agent failed" label and a system comment.
 11. Settings > Statuses: add a status (name, colour, category), put it where you want it on the board, and delete it

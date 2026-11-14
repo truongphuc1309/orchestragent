@@ -4,7 +4,7 @@ import { runtimeStatusSchema } from '@/features/agent/schemas'
 export const taskStatusSchema = z.enum(['queued', 'dispatched', 'running', 'completed', 'failed', 'cancelled'])
 export type TaskStatus = z.infer<typeof taskStatusSchema>
 
-export const triggerSchema = z.enum(['assigned', 'comment', 'changes_requested', 'retry'])
+export const triggerSchema = z.enum(['assigned', 'comment', 'changes_requested', 'retry', 'mention'])
 export type Trigger = z.infer<typeof triggerSchema>
 
 export const TRIGGER_LABEL: Record<Trigger, string> = {
@@ -12,6 +12,7 @@ export const TRIGGER_LABEL: Record<Trigger, string> = {
   comment: 'Comment',
   changes_requested: 'Changes requested',
   retry: 'Retry',
+  mention: 'Mention',
 }
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
@@ -26,6 +27,18 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
 /** A task that still needs attention: it can be cancelled, and its log may still grow. */
 export function isActive(status: TaskStatus): boolean {
   return status === 'queued' || status === 'dispatched' || status === 'running'
+}
+
+/**
+ * The runs the comments of an issue are waiting for, oldest first: every run that is still going on (an agent can have
+ * one running and the next one waiting) and, for each agent whose newest run failed, that failure. The list is the
+ * runs newest first, as the server sends them.
+ */
+export function runsInProgress(tasks: readonly Task[]): Task[] {
+  const newestOfEachAgent = tasks.filter((task, index) => tasks.findIndex((other) => other.agentId === task.agentId) === index)
+  return tasks
+    .filter((task) => isActive(task.status) || (task.status === 'failed' && newestOfEachAgent.includes(task)))
+    .reverse()
 }
 
 /** One run of an agent on an issue. */

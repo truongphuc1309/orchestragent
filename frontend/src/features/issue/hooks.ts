@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   addComment,
-  approveIssue,
   assignIssue,
   createIssue,
+  deleteAttachment,
   deleteIssue,
   getIssueByKey,
+  listAttachments,
   listComments,
   listIssues,
   moveIssue,
-  requestChanges,
+  stageCommentAttachment,
   updateIssue,
+  uploadAttachment,
   type IssueChanges,
 } from './api'
 import { applyMove } from './board'
@@ -27,6 +29,9 @@ export const issueKeys = {
   lists: (workspaceId: string) => [...issueKeys.all(workspaceId), 'list'] as const,
   detail: (workspaceId: string, key: string | null) => [...issueKeys.all(workspaceId), 'detail', key] as const,
   comments: (workspaceId: string, issueId: string) => [...issueKeys.all(workspaceId), 'comments', issueId] as const,
+  /** The files of every issue: what an {@code issue.updated} event refreshes (a file was added or removed). */
+  allAttachments: (workspaceId: string) => [...issueKeys.all(workspaceId), 'attachments'] as const,
+  attachments: (workspaceId: string, issueId: string) => [...issueKeys.allAttachments(workspaceId), issueId] as const,
 }
 
 /** {@code enabled} is false while something the request depends on (the statuses of the filter) is not known yet. */
@@ -127,37 +132,48 @@ export function useComments(workspaceId: string, issueId: string) {
 export function useAddComment(workspaceId: string, issueId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: string) => addComment(workspaceId, issueId, body),
+    mutationFn: ({ body, attachmentIds }: { body: string; attachmentIds: readonly string[] }) =>
+      addComment(workspaceId, issueId, body, attachmentIds),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.comments(workspaceId, issueId) }),
   })
 }
 
-/**
- * The review gate. Approving or sending work back changes the issue and, for a send-back, adds a comment and
- * starts a new run of the agent, so all of those refresh.
- */
-function useRefreshAfterReview(workspaceId: string) {
-  const queryClient = useQueryClient()
-  const sync = useSyncIssue(workspaceId)
-  return async (issue: Issue) => {
-    await sync(issue)
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: issueKeys.comments(workspaceId, issue.id) }),
-      queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'tasks'] }),
-    ])
-  }
-}
-
-export function useApproveIssue(workspaceId: string) {
-  const refresh = useRefreshAfterReview(workspaceId)
-  return useMutation({ mutationFn: (issueId: string) => approveIssue(workspaceId, issueId), onSuccess: refresh })
-}
-
-export function useRequestChanges(workspaceId: string) {
-  const refresh = useRefreshAfterReview(workspaceId)
-  return useMutation({
-    mutationFn: ({ issueId, comment }: { issueId: string; comment: string }) =>
-      requestChanges(workspaceId, issueId, comment),
-    onSuccess: refresh,
+/** The files attached to the issue itself. */
+export function useAttachments(workspaceId: string, issueId: string) {
+  return useQuery({
+    queryKey: issueKeys.attachments(workspaceId, issueId),
+    queryFn: ({ signal }) => listAttachments(workspaceId, issueId, signal),
   })
+}
+
+export function useUploadAttachment(workspaceId: string, issueId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File) => uploadAttachment(workspaceId, issueId, file),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.attachments(workspaceId, issueId) }),
+  })
+}
+
+/** A file of the issue or of one of its comments: both lists are fetched again. */
+export function useDeleteAttachment(workspaceId: string, issueId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (attachmentId: string) => deleteAttachment(workspaceId, issueId, attachmentId),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: issueKeys.attachments(workspaceId, issueId) }),
+        queryClient.invalidateQueries({ queryKey: issueKeys.comments(workspaceId, issueId) }),
+      ]),
+  })
+}
+
+/**
+ * Staging a file for a comment that is not written yet, and taking it out again. The server's lists do not show
+ * a staged file, so nothing is refreshed.
+ */
+export function useStagedAttachments(workspaceId: string, issueId: string) {
+  return {
+    stage: (file: File) => stageCommentAttachment(workspaceId, issueId, file),
+    discard: (attachmentId: string) => deleteAttachment(workspaceId, issueId, attachmentId),
+  }
 }

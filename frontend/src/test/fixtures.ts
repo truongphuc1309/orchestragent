@@ -1,7 +1,7 @@
 import type { User } from '@/features/auth/schemas'
 import type { Task, TaskMessage } from '@/features/task/schemas'
 import type { Agent, Runtime, Skill } from '@/features/agent/schemas'
-import type { Comment, Issue } from '@/features/issue/schemas'
+import type { Attachment, Comment, Issue } from '@/features/issue/schemas'
 import type { Project } from '@/features/project/schemas'
 import type { Status, StatusRef } from '@/features/status/schemas'
 import type { Invitation, Member, Workspace } from '@/features/workspace/schemas'
@@ -119,8 +119,27 @@ export function issueId(n: number): string {
 export function comment(overrides: Partial<Comment> & Pick<Comment, 'id' | 'issueId' | 'body'>): Comment {
   return {
     author: { type: 'member', id: ADA.id, name: ADA.name, avatarUrl: null },
+    attachments: [],
     createdAt: '2026-01-05T10:00:00Z',
     ...overrides,
+  }
+}
+
+export function attachmentId(n: number): string {
+  return `0198f1c0-0000-7000-8000-00000008${String(n).padStart(4, '0')}`
+}
+
+/** A file attached to issue {@code issueId}; its address is the server's download address. */
+export function attachment(
+  overrides: Partial<Attachment> & Pick<Attachment, 'id' | 'fileName'> & { issueId?: string },
+): Attachment {
+  const { issueId: issue = issueId(7), ...rest } = overrides
+  return {
+    sizeBytes: 2048,
+    url: `/api/workspaces/${ACME.id}/issues/${issue}/attachments/${overrides.id}/content`,
+    uploader: { type: 'member', id: ADA.id, name: ADA.name, avatarUrl: null },
+    createdAt: '2026-01-05T10:00:00Z',
+    ...rest,
   }
 }
 

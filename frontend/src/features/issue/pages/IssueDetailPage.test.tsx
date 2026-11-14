@@ -47,6 +47,7 @@ function handlers(overrides: Record<string, (request: RecordedRequest) => Respon
     [`GET /api/workspaces/${ACME.id}/tasks?issueId=${ISSUE.id}`]: () => json(200, []),
     [`GET ${BASE}/key/ACM-7`]: () => json(200, ISSUE),
     [`GET ${BASE}/${ISSUE.id}/comments`]: () => json(200, COMMENTS),
+    [`GET ${BASE}/${ISSUE.id}/attachments`]: () => json(200, []),
     [`GET /api/workspaces/${ACME.id}/projects?includeArchived=true`]: () => json(200, [ACM_PROJECT]),
     ...overrides,
   }

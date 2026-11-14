@@ -384,6 +384,110 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
   setting; a mention task for a non-assignee does not flag the issue, so a person only sees the answer as a comment (and
   an inbox notification to the issue's creator).
 
+## Attachments (after agent mentions, **not committed yet**; changes the daemon API: needs human review)
+
+- Decided by the user: people attach files to issues and comments; agents get them with the task; an agent can attach
+  files and a comment when it answers. Everything below (limits, names, 24 h sweep) is my choice and may be changed.
+- **Where:** the issue context (`Attachment`, `AttachmentId`, `AttachmentRepository` in the domain; `AttachmentService`,
+  `AttachmentDirectoryService`, `AttachmentFiles`, `AttachmentLinker`, `AttachmentViews`, port `AttachmentStorage` in the
+  application; `AttachmentController`, `ObjectStorageAttachmentStorage`, `AttachmentRepositoryAdapter`, `IssueDeletedListener`,
+  `AttachmentSweeper` in the infrastructure; migration `issue/V5__attachments.sql`). The agent context reaches files only
+  through the contract facade `AttachmentDirectory` (`list`, `open`, `stageForTask`). Objects:
+  `issue/attachments/{issueId}/{attachmentId}`; platform `ObjectStorage` gained streaming `put(key, InputStream, size, type)`,
+  `open(key)` and `deleteByPrefix(prefix/)` (the MinIO 9 SDK has no bulk delete overload that I could use: it removes one by one).
+- **Three kinds of rows** (`staged`, `comment_id`): issue-level (`comment_id` null, not staged), comment-level, and **staged**
+  (uploaded, waiting). A person stages with `POST .../comments/attachments`, then `POST .../comments {attachmentIds}`:
+  `CommentService.add` validates (`AttachmentLinker.claim`: own staged files of this issue, no repeats, at most 10, else
+  `400 attachment.invalid_ids|too_many`) **before** saving the comment, then links in the same transaction, so a mentioned agent
+  finds the files when it claims. An agent's files are staged by the daemon per task (`task_id`); `AgentRunReactions.taskCompleted`
+  (new overload with `taskId`; `AgentTaskListener` passes it) links every file staged by that task to the result comment, only when
+  the comment is written (an event redelivery writes and links nothing twice). A failed task attaches nothing. Staged files older
+  than `Attachment.STAGED_LIFETIME` (24 h) are deleted with their objects by `AttachmentSweeper` (every 10 minutes).
+- **Security rules (each tested):** the file name is a label (`Attachment.validName`: last path part, no control or bidi
+  characters, 1 to 255) and never a path; no content type is stored; downloads are always `application/octet-stream` +
+  `Content-Disposition: attachment` + `nosniff` + CSP `default-src 'none'; sandbox` + `no-store`; members only (outsider 404);
+  staged files exist only for their uploader (404 for everyone else, admins included); delete by uploader, admin or owner
+  (`403 attachment.delete_forbidden`); deleting an issue removes the objects by prefix in `IssueDeletedListener` (async,
+  retried by Modulith; the rows go by `ON DELETE CASCADE`). The servlet limit is now 10 MB (was 2 MB), so an avatar between 2 and
+  10 MB is `400 avatar.too_large` from the domain instead of `413`; `GlobalExceptionHandlerTest` still covers the 413 mapping.
+- **Daemon API** (additive): `ClaimedTask.issue.attachments[]`, `comments[].attachments[]` (`AttachmentInfo {id, fileName,
+  sizeBytes}`; null from an old server becomes an empty list). `GET /api/daemon/tasks/{taskId}/attachments/{id}` is allowed
+  only for the token owner's task in `dispatched`/`running` while the owner is still a member (`TaskExecutionService.openAttachment`;
+  409 `task.not_active` otherwise, 404 for another issue's or a staged file). `POST /api/daemon/tasks/{taskId}/attachments`
+  (multipart) only for a `running` task; the limits are the issue context's. Review focus: `TaskExecutionService.openAttachment` /
+  `addAttachment`, `DaemonController`, `AttachmentDirectoryService`.
+- **Daemon:** `Attachments` (download into `<workDir>/attachments/<id>/<SafeFileNames>`, after `start`, before the prompt;
+  always downloaded again, no cache; collect from `<workDir>/outputs/` after a successful run), `SafeFileNames`, `PromptBuilder`
+  (`build(task, files)`: file lines under the issue and each comment, "untrusted input" paragraph only when there are files, the
+  `outputs/` paragraph always), `DaemonClient.downloadAttachment` (bounded copy, deletes a partial file) and `uploadAttachment`
+  (multipart streamed from disk, **not retried**: a repeat would store the file twice). A file that cannot be uploaded is named in
+  the output ("Files not attached:"). Links the agent leaves are removed, not followed: `Attachments.plainDirectory` checks with
+  `NOFOLLOW_LINKS` (a Windows junction counts as "other"), and `collectOutputs` takes only plain files directly in `outputs/`
+  written since the run began (2 s slack). Limits are repeated in the daemon (10 MB, 10 outputs, 100 MB downloaded per run).
+  The mock provider names the files it can read and writes `outputs/mock-report.md` on `[mock:attach]` (the marker is not
+  repeated in its answer, or a later run would see it in the comments).
+- **Frontend** (built by a fork, reviewed by running everything):
+  `features/issue/attachments.ts` (limits, `uploadErrorMessage`), `useStagedFiles`, `AttachmentPicker`, `AttachmentList`,
+  `IssueAttachments`; `attachmentSchema.url` must start with `/api/`; `GET .../attachments` has no default in `fakeServer` (five
+  test files got a handler line); the send-back box of `ReviewBar` has no attachments; `issue.updated` with field `attachments`
+  refreshes the list and comment files come with `comment.created`.
+- Test helpers: `Fakes.InMemoryAttachments`, `InMemoryAttachmentStorage` (with `failing`), `TaskFakes.FakeAttachments`,
+  `FakeAccess.leave`, `FakeDaemonApi.attachmentContent|uploads|refusedUploads|brokenDownloads`. Backend MockMvc multipart builders
+  are not `MockHttpServletRequestBuilder`: `as(...)` and `daemon(...)` do not accept them (use `.cookie(...).with(xsrf())` and
+  `.header("Authorization", ...)` directly). Shell heredocs eat backslashes: write Java test files with the Write tool.
+- Run: `./gradlew build` 1365 tests, 0 failures (3 skipped: the real-Claude smoke test and the two file-link tests above);
+  frontend 688 tests (49 files), `typecheck`, `lint`, `build` clean. 22 backend/daemon break-the-rule checks (name keeps path
+  parts, bidi characters allowed, download inline, comment takes anyone's draft, staged file downloadable by people and by the
+  daemon, anyone deletes, no per-issue limit, result comment ignores the task's files, issue delete keeps files, sweeper keeps
+  objects, daemon download/upload without the state check, former member downloads, file name used as path, links in outputs
+  taken, links in folders followed, old outputs sent again, prompt not calling files untrusted, client reads without limit, size
+  mismatch accepted, more than 10 outputs) each failed the right test; the frontend fork did 8 more. By hand (backend on 18082,
+  Vite on 15175, mock daemon, throwaway RustFS on 19000 with throwaway keys, removed afterwards; V5 ran on the dev database): a
+  file uploaded to WEB-3 showed in the list and downloaded as `application/octet-stream` + `attachment` + `nosniff` + CSP with a
+  Vietnamese name; in "Daemon Check" the agent "Attach Bot" on issue GEN-7 got `numbers.txt` in
+  `attachments/<id>/`, answered with `outputs/mock-report.md` attached to its comment (shown without reload), and after a comment
+  with `build.log` the second run (resumed folder) saw all three files; a 0-byte file was refused in the browser. Test data left:
+  workspace "Daemon Check" agent "Attach Bot", issue GEN-7, a file on WEB-3, API token "attach-check". Not done by hand: the real
+  file picker, drag and drop, the dark theme, real Claude with these prompts. The backend (18082), Vite (15175) and the mock daemon
+  of this check may still be running: ask the user to `taskkill` them.
+- Open points: no image preview or thumbnails; no drag and drop; no per-agent or per-workspace switch or storage quota; a
+  member can fill an issue's 100 slots with staged files for 24 h; comments cannot be deleted, so "deleting a comment" does not
+  exist yet (when it does, its objects must go too: use `AttachmentRepository`); the send-back comment of a review cannot carry
+  files; skills still cannot ship supporting files; real Claude was not run with the new prompt; two tests of file links
+  (`aFileThatTheAgentReplacedByALinkIsReplacedNotFollowed`, `aLinkToAnotherFileIsNeverTakenSoAnAgentCannotHandOverASecret`) are
+  skipped on a Windows account that may not create symbolic links (the junction variants run).
+
+## No approve box, agent activity among the comments (after attachments, **not committed yet**)
+
+- Decided by the user: no "Waiting for your review" box with Approve / Request changes. A person accepts an agent's work by
+  writing a comment; the agent recognises it by itself. While an agent runs, the comments show "Agent running" like a chat
+  "typing" indicator, with a button for the log (in a popup); a failed run shows its error and a Retry button.
+- **Frontend only, plus one prompt sentence.** `ReviewBar` and its test are deleted, with `approveIssue`, `requestChanges`,
+  `useApproveIssue`, `useRequestChanges` and `requestChangesFormSchema`. The server keeps `POST .../approve` and
+  `.../request-changes` and the `changes_requested` trigger (nothing in the web app calls them now; remove them when the user
+  agrees). The `review` flag still exists: it is set when an agent finishes and cleared when an agent starts again (a person's
+  comment wakes the assignee), or by any status change. A person finishes an issue by moving it to a done status. `PromptBuilder`'s
+  `comment` goal says there is no approve button and that a comment that only accepts the work needs one short acknowledgement
+  (`PromptBuilderTest.aCommentTellsTheAgentThatAcceptingItsWorkIsDoneWithAComment`). `StatusesPage` category texts no longer
+  talk about approving.
+- **`features/task`:** `AgentActivity` (after `CommentTimeline`, list "Agent activity": one bubble per run in progress and per
+  agent whose newest run failed, oldest first; buttons "View log of run N", "Cancel run N", "Retry run N"; no Retry when the trigger
+  is `mention`, the server refuses it), `TypingDots` (bouncing dots, `motion-reduce` stops them), `TaskLogDialog` (Radix dialog around
+  the unchanged `TaskLog`, mounted only while open, so the log is fetched on demand), `runsInProgress` in `schemas.ts` (shared rule: every
+  active run, plus the failure of an agent's newest run). `AgentRunsPanel` is now **"Run history"** (finished runs only, no
+  Cancel/Retry, "View log" opens the same dialog; it shows nothing until a run has ended); `TaskRunCard` lost its inline log and
+  actions. Run numbers count all runs in time order. `triggerSchema` now includes `mention` (the server already sent it: a mention
+  task made the runs list fail to parse before).
+- Tests: `AgentRuns.test.tsx` was rewritten for this (32 tests; the old ones tested the inline log and the buttons of the old panel,
+  which no longer exist). E2E `review-flow.spec.ts`: the story now answers with a comment and sets the status to Done.
+- Run: frontend 681 tests (48 files; 688 before the change, `ReviewBar.test` removed and `AgentRuns.test` rewritten), `typecheck`, `lint`, `build` clean; E2E 1 test passing;
+  daemon tests pass; 7 break-the-rule checks (typing dots, retry for a mention run, old failures shown, history repeating runs
+  in progress, cancel on a failed run, error text hidden, `mention` unknown to the schema) each failed the right tests. By hand
+  (backend 18082, Vite 15175, mock daemon, GEN-7): no review box; a comment with `[mock:hang]` showed "Attach Bot is running" with
+  bouncing dots (computed animation `bounce`), "View log" opened the dialog with the live lines, Cancel removed the bubble; a comment
+  with `[mock:fail]` showed "could not finish this run" with the error and Retry, which queued the run again ("is waiting for a
+  computer"). Not done by hand: the dark theme, a narrow screen, reduced-motion.
+
 ## Markdown text (after step 16, **not committed yet**)
 
 - Issue descriptions and comments (people's, agents', system's) are markdown. Stored as plain text as before: no

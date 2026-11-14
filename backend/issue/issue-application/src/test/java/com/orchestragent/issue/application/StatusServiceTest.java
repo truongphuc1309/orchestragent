@@ -467,7 +467,7 @@ class StatusServiceTest {
         service.reorder(admin, workspace, List.of(todo, review, inProgress, done));
 
         IssueView issue = issueIn("Starts", todo);
-        new AgentRunReactions(issues, new Fakes.InMemoryComments(), workflow, events, Fakes.clock())
+        new AgentRunReactions(issues, new Fakes.InMemoryComments(), workflow, events, Fakes.clock(), new AttachmentLinker(new Fakes.InMemoryAttachments()))
                 .taskStarted(workspace, issue.id(), UUID.randomUUID());
 
         assertThat(issueService.get(member, workspace, issue.id()).status().id()).isEqualTo(review);

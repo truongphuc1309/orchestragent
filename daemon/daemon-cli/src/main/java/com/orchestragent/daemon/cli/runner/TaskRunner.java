@@ -16,7 +16,11 @@ import com.orchestragent.daemon.provider.Usage;
 import java.io.IOException;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -112,11 +116,11 @@ public final class TaskRunner {
         WorkDirs.WorkDir workDir;
         try {
             workDir = workDirs.prepare(task);
+            Attachments.prepareOutputs(workDir.path());
         } catch (IOException | RuntimeException e) {
             reportFailure(task, id, "Cannot prepare the work folder: " + e.getMessage(), "workdir_error", null, null);
             return;
         }
-        String prompt = prompts.build(task);
 
         String started;
         try {
@@ -132,6 +136,11 @@ public final class TaskRunner {
             LOG.log(Level.INFO, "Task {0}: is {1} on the server, not running it", id, started);
             return;
         }
+
+        // The files people attached come after the start (the server lets a daemon download only for a task it
+        // started or holds), and before the prompt, which tells the AI tool where they are.
+        String prompt = prompts.build(task, Attachments.download(client, task, workDir.path()));
+        Instant runStarted = Instant.now();
 
         // A session can only be resumed in the folder it was made in.
         String resume = workDir.reused() ? task.priorSessionId() : null;
@@ -167,12 +176,39 @@ public final class TaskRunner {
             return;
         }
         if (result.isSuccess()) {
+            String output = withOutputFiles(task, id, workDir, runStarted, result.output());
             String status = retry.call(() -> client.complete(task.taskId(), new CompleteRequest(
-                    result.output(), result.sessionId(), workDir.path().toString(), usage(result.usage()))));
+                    output, result.sessionId(), workDir.path().toString(), usage(result.usage()))));
             LOG.log(Level.INFO, "Task {0}: completed ({1} log lines), server says {2}", id, log.count(), status);
         } else {
             reportFailure(task, id, result.error(), result.failureReason(), result.sessionId(), workDir);
         }
+    }
+
+    /**
+     * Uploads the files the AI tool left in {@code outputs/} (the server attaches them to the result comment when the
+     * task completes) and returns the output to report, with a line for every file that could not be attached, so
+     * the reader knows. An upload is tried once: repeating it would store the file twice.
+     */
+    private String withOutputFiles(ClaimedTask task, String id, WorkDirs.WorkDir workDir, Instant since, String output) {
+        Attachments.Outputs outputs = Attachments.collectOutputs(workDir.path(), since);
+        List<String> notes = new ArrayList<>(outputs.notes());
+        for (Path file : outputs.files()) {
+            String name = SafeFileNames.of(file.getFileName().toString(), "file");
+            try {
+                client.uploadAttachment(task.taskId(), file, name);
+                LOG.log(Level.INFO, "Task {0}: attached {1}", id, name);
+            } catch (DaemonApiException e) {
+                LOG.log(Level.WARNING, "Task {0}: could not attach {1}: {2}", id, name, e.getMessage());
+                notes.add(Attachments.label(name) + " could not be attached (" + e.getMessage() + ")");
+            }
+        }
+        if (notes.isEmpty()) {
+            return output;
+        }
+        String base = output == null ? "" : output.strip();
+        return base + (base.isEmpty() ? "" : "\n\n") + "Files not attached:\n"
+                + notes.stream().map(note -> "- " + note).collect(java.util.stream.Collectors.joining("\n"));
     }
 
     /** Runs the provider; an exception of the provider becomes a failed result. */

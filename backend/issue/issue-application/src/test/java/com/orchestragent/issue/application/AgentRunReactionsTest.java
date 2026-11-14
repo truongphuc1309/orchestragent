@@ -15,6 +15,7 @@ import com.orchestragent.issue.application.Views.IssueView;
 import com.orchestragent.issue.contract.ActorType;
 import com.orchestragent.issue.contract.CommentAdded;
 import com.orchestragent.issue.contract.IssueUpdated;
+import com.orchestragent.issue.domain.Attachment;
 import com.orchestragent.issue.domain.Comment;
 import com.orchestragent.issue.domain.Issue;
 import com.orchestragent.issue.domain.IssueId;
@@ -41,10 +42,11 @@ class AgentRunReactionsTest {
     private final List<Object> published = new ArrayList<>();
     private final IssueEvents events = new IssueEvents(published::add, Fakes.clock());
     private final InMemoryStatuses statuses = new InMemoryStatuses();
+    private final Fakes.InMemoryAttachments attachments = new Fakes.InMemoryAttachments();
     private final Workflow workflow = new Workflow(statuses, Fakes.clock());
     private final IssueService issueService = new IssueService(
             issues, projects, new InMemoryNumbers(projects), access, agents, new ActorNames(users, agents), workflow, events, Fakes.clock());
-    private final AgentRunReactions reactions = new AgentRunReactions(issues, comments, workflow, events, Fakes.clock());
+    private final AgentRunReactions reactions = new AgentRunReactions(issues, comments, workflow, events, Fakes.clock(), new AttachmentLinker(attachments));
 
     private final UUID workspace = UUID.randomUUID();
     private final UUID member = users.add("Mia").id();
@@ -353,5 +355,63 @@ class AgentRunReactionsTest {
         assertThat(stored().statusId().value()).isEqualTo(todo());
         assertThat(stored().attention()).isNull();
         assertThat(comments.stored).isEmpty();
+    }
+
+    // ---- files the agent made ----------------------------------------------------------------------------
+
+    private Attachment stagedBy(UUID task, String name) {
+        Attachment file = Attachment.stagedForTask(
+                workspace, new IssueId(issue.id()), agentId, task, name, 5, Fakes.clock().instant());
+        attachments.save(file);
+        return file;
+    }
+
+    @Test
+    void theFilesATaskStagedBecomeAttachmentsOfItsResultComment() {
+        UUID task = UUID.randomUUID();
+        Attachment report = stagedBy(task, "report.md");
+        Attachment data = stagedBy(task, "data.csv");
+        Attachment ofAnotherTask = stagedBy(UUID.randomUUID(), "other.txt");
+
+        reactions.taskCompleted(UUID.randomUUID(), workspace, issue.id(), task, agentId, "Here is my result", false);
+
+        Comment result = commentsOnIssue().getFirst();
+        assertThat(attachments.stored.get(report.id()).commentId()).isEqualTo(result.id());
+        assertThat(attachments.stored.get(data.id()).commentId()).isEqualTo(result.id());
+        assertThat(attachments.stored.get(report.id()).isStaged()).isFalse();
+        assertThat(attachments.stored.get(ofAnotherTask.id()).isStaged()).as("another task's file waits").isTrue();
+    }
+
+    @Test
+    void aMentionedAgentsResultCarriesItsFilesToo() {
+        UUID task = UUID.randomUUID();
+        Attachment file = stagedBy(task, "answer.md");
+
+        reactions.taskCompleted(UUID.randomUUID(), workspace, issue.id(), task, agentId, "Answer", true);
+
+        assertThat(attachments.stored.get(file.id()).commentId()).isEqualTo(commentsOnIssue().getFirst().id());
+    }
+
+    @Test
+    void handlingTheSameCompletionTwiceWritesOneCommentWithItsFilesOnce() {
+        UUID task = UUID.randomUUID();
+        UUID event = UUID.randomUUID();
+        Attachment file = stagedBy(task, "report.md");
+
+        reactions.taskCompleted(event, workspace, issue.id(), task, agentId, "Result", false);
+        reactions.taskCompleted(event, workspace, issue.id(), task, agentId, "Result", false);
+
+        assertThat(commentsOnIssue()).hasSize(1);
+        assertThat(attachments.stored.get(file.id()).commentId()).isEqualTo(commentsOnIssue().getFirst().id());
+    }
+
+    @Test
+    void aFailedTaskDoesNotAttachItsFiles() {
+        UUID task = UUID.randomUUID();
+        Attachment file = stagedBy(task, "half-done.md");
+
+        reactions.taskFailed(UUID.randomUUID(), workspace, issue.id(), agentId, "agent_error", "boom");
+
+        assertThat(attachments.stored.get(file.id()).isStaged()).isTrue();
     }
 }

@@ -11,6 +11,9 @@ import com.orchestragent.agent.domain.TaskMessageRepository;
 import com.orchestragent.agent.domain.TaskRepository;
 import com.orchestragent.agent.domain.TaskStatus;
 import com.orchestragent.issue.contract.ActorType;
+import com.orchestragent.issue.contract.AttachmentContent;
+import com.orchestragent.issue.contract.AttachmentDetails;
+import com.orchestragent.issue.contract.AttachmentDirectory;
 import com.orchestragent.issue.contract.CommentDetails;
 import com.orchestragent.issue.contract.IssueDetails;
 import com.orchestragent.issue.contract.IssueDirectory;
@@ -227,6 +230,66 @@ final class TaskFakes {
     }
 
     /** The issue context as the agent context sees it. */
+    /**
+     * Files of issues by issue ID. {@code add} makes an attached file; {@code stageForTask} records what a daemon
+     * uploaded. It checks the workspace like the real one, and refuses a file of another issue.
+     */
+    static final class FakeAttachments implements AttachmentDirectory {
+
+        record Stored(UUID workspaceId, UUID issueId, AttachmentDetails details, byte[] content) {
+        }
+
+        record Staged(UUID workspaceId, UUID issueId, UUID agentId, UUID taskId, String fileName, byte[] content) {
+        }
+
+        final List<Stored> files = new ArrayList<>();
+        final List<Staged> staged = new ArrayList<>();
+
+        AttachmentDetails add(UUID workspaceId, UUID issueId, UUID commentId, String fileName, String content) {
+            byte[] bytes = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            AttachmentDetails details = new AttachmentDetails(UUID.randomUUID(), commentId, fileName, bytes.length);
+            files.add(new Stored(workspaceId, issueId, details, bytes));
+            return details;
+        }
+
+        @Override
+        public List<AttachmentDetails> list(UUID workspaceId, UUID issueId) {
+            return files.stream()
+                    .filter(f -> f.workspaceId().equals(workspaceId) && f.issueId().equals(issueId))
+                    .map(Stored::details)
+                    .toList();
+        }
+
+        @Override
+        public Optional<AttachmentContent> open(UUID workspaceId, UUID issueId, UUID attachmentId) {
+            return files.stream()
+                    .filter(f -> f.workspaceId().equals(workspaceId)
+                            && f.issueId().equals(issueId)
+                            && f.details().id().equals(attachmentId))
+                    .findFirst()
+                    .map(f -> new AttachmentContent(
+                            f.details().fileName(), f.content().length, new java.io.ByteArrayInputStream(f.content())));
+        }
+
+        @Override
+        public AttachmentDetails stageForTask(
+                UUID workspaceId,
+                UUID issueId,
+                UUID agentId,
+                UUID taskId,
+                String fileName,
+                long size,
+                java.io.InputStream content) {
+            try {
+                byte[] bytes = content.readAllBytes();
+                staged.add(new Staged(workspaceId, issueId, agentId, taskId, fileName, bytes));
+                return new AttachmentDetails(UUID.randomUUID(), null, fileName, bytes.length);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+    }
+
     static final class FakeIssues implements IssueDirectory {
 
         /** Every fake issue is in one project with the key WEB, so issue 7 is WEB-7. */

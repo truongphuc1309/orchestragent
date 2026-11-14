@@ -110,8 +110,8 @@ describe('StatusesPage', () => {
       const categories = screen.getByRole('region', { name: 'Categories' })
 
       expect(categories).toHaveTextContent('first In progress status when an agent starts')
-      expect(categories).toHaveTextContent('first Done status when its review is approved')
-      expect(categories).toHaveTextContent('sent back from review returns to it')
+      expect(categories).toHaveTextContent('Where finished issues go')
+      expect(categories).toHaveTextContent('New issues start in the first To do status')
     })
 
     it('is linked from the settings of the sidebar', async () => {

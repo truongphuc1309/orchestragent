@@ -1,15 +1,20 @@
+import { useState } from 'react'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useTasks } from '../hooks'
-import { isActive } from '../schemas'
+import { runsInProgress, type Task } from '../schemas'
+import { TaskLogDialog } from './TaskLogDialog'
 import { TaskRunCard } from './TaskRunCard'
 
 /**
- * "Agent runs" on the issue page: every run of an agent on this issue, newest first, with its log. It shows
- * nothing for an issue no agent has worked on.
+ * "Run history" on the issue page: the runs of agents on this issue that are over, newest first, with how long and
+ * how much each took and a button for its log. Runs that are going on, and the failure of an agent's newest run (which
+ * can be retried), are shown among the comments instead (see {@code AgentActivity}). It shows nothing until a run has
+ * ended.
  */
 export function AgentRunsPanel({ workspaceId, issueId }: { workspaceId: string; issueId: string }) {
   const tasks = useTasks(workspaceId, issueId)
+  const [logOf, setLogOf] = useState<Task | null>(null)
 
   if (tasks.isPending) {
     return (
@@ -29,27 +34,31 @@ export function AgentRunsPanel({ workspaceId, issueId }: { workspaceId: string; 
       </div>
     )
   }
-  if (tasks.data.length === 0) {
+  const all = tasks.data
+  // The list is newest first; the oldest run is run 1.
+  const numberOf = (task: Task) => all.length - all.indexOf(task)
+  const inProgress = runsInProgress(all)
+  const finished = all.filter((task) => !inProgress.includes(task))
+  if (finished.length === 0) {
     return null
   }
+  const logged = logOf === null ? null : (all.find((task) => task.id === logOf.id) ?? logOf)
   return (
     <section aria-labelledby="runs-heading" className="flex flex-col gap-3">
       <h2 id="runs-heading" className="text-base font-semibold">
-        Agent runs
+        Run history
       </h2>
-      <ul aria-label="Agent runs" className="m-0 flex flex-col gap-2 p-0">
-        {tasks.data.map((task, index) => (
-          <TaskRunCard
-            key={task.id}
-            workspaceId={workspaceId}
-            task={task}
-            // The list is newest first; the oldest run is run 1.
-            number={tasks.data.length - index}
-            defaultOpen={index === 0 && isActive(task.status)}
-            canRetry={index === 0}
-          />
+      <ul aria-label="Run history" className="m-0 flex flex-col gap-2 p-0">
+        {finished.map((task) => (
+          <TaskRunCard key={task.id} task={task} number={numberOf(task)} onViewLog={() => setLogOf(task)} />
         ))}
       </ul>
+      <TaskLogDialog
+        workspaceId={workspaceId}
+        task={logged}
+        number={logged === null ? 0 : numberOf(logged)}
+        onClose={() => setLogOf(null)}
+      />
     </section>
   )
 }

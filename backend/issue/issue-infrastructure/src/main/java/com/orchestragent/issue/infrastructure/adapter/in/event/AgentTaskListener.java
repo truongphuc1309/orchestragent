@@ -29,7 +29,13 @@ class AgentTaskListener {
     @ApplicationModuleListener
     void on(AgentTaskCompleted event) {
         reactions.taskCompleted(
-                event.eventId(), event.workspaceId(), event.issueId(), event.agentId(), event.output(), event.mentioned());
+                event.eventId(),
+                event.workspaceId(),
+                event.issueId(),
+                event.taskId(),
+                event.agentId(),
+                event.output(),
+                event.mentioned());
     }
 
     @ApplicationModuleListener

@@ -49,14 +49,21 @@ public class AgentRunReactions {
     private final Workflow workflow;
     private final IssueEvents events;
     private final Clock clock;
+    private final AttachmentLinker attachmentLinker;
 
     AgentRunReactions(
-            IssueRepository issues, CommentRepository comments, Workflow workflow, IssueEvents events, Clock clock) {
+            IssueRepository issues,
+            CommentRepository comments,
+            Workflow workflow,
+            IssueEvents events,
+            Clock clock,
+            AttachmentLinker attachmentLinker) {
         this.issues = issues;
         this.comments = comments;
         this.workflow = workflow;
         this.events = events;
         this.clock = clock;
+        this.attachmentLinker = attachmentLinker;
     }
 
     @Transactional
@@ -78,12 +85,28 @@ public class AgentRunReactions {
         taskCompleted(eventId, workspaceId, issueId, agentId, output, false);
     }
 
-    /** A mentioned agent's result is a comment like any other, but it does not put the issue in review. */
     @Transactional
     public void taskCompleted(
             UUID eventId, UUID workspaceId, UUID issueId, UUID agentId, String output, boolean mentioned) {
+        taskCompleted(eventId, workspaceId, issueId, null, agentId, output, mentioned);
+    }
+
+    /**
+     * A mentioned agent's result is a comment like any other, but it does not put the issue in review. The files
+     * the task staged ({@code taskId}) become attachments of the result comment.
+     */
+    @Transactional
+    public void taskCompleted(
+            UUID eventId,
+            UUID workspaceId,
+            UUID issueId,
+            UUID taskId,
+            UUID agentId,
+            String output,
+            boolean mentioned) {
         find(workspaceId, issueId).ifPresent(issue -> {
-            writeOnce(eventId, issue, ActorType.AGENT, agentId, resultComment(output));
+            writeOnce(eventId, issue, ActorType.AGENT, agentId, resultComment(output))
+                    .ifPresent(comment -> attachmentLinker.attachTaskResult(taskId, comment));
             if (!mentioned) {
                 attend(issue, Attention.REVIEW, agentId);
             }
@@ -121,9 +144,10 @@ public class AgentRunReactions {
         return issues.find(workspaceId, new IssueId(issueId));
     }
 
-    private void writeOnce(UUID eventId, Issue issue, ActorType type, UUID authorId, String body) {
+    /** The comment written, or empty when this event already wrote it. */
+    private Optional<Comment> writeOnce(UUID eventId, Issue issue, ActorType type, UUID authorId, String body) {
         if (comments.existsBySourceEvent(eventId)) {
-            return;
+            return Optional.empty();
         }
         Comment comment = Comment.writeFor(
                 eventId,
@@ -135,6 +159,7 @@ public class AgentRunReactions {
                 clock.instant());
         comments.save(comment);
         events.commentAdded(comment);
+        return Optional.of(comment);
     }
 
     /** Moves the issue into "in progress" unless it already is in a status of that category. */

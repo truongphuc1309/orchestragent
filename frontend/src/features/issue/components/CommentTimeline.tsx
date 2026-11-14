@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useComments } from '../hooks'
 import { ActorAvatar } from './ActorAvatar'
+import { AttachmentList } from './AttachmentList'
 
 /** The comments of an issue, oldest first. */
 export function CommentTimeline({ workspaceId, issueId }: { workspaceId: string; issueId: string }) {
@@ -43,6 +44,7 @@ export function CommentTimeline({ workspaceId, issueId }: { workspaceId: string;
               </time>
             </p>
             <Markdown>{comment.body}</Markdown>
+            <AttachmentList issueId={issueId} attachments={comment.attachments} label={`Files of the comment by ${comment.author.name}`} />
           </div>
         </li>
       ))}

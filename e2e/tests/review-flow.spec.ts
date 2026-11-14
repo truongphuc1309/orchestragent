@@ -4,8 +4,8 @@ import { LOGIN_CODE } from '../support/env'
 
 /**
  * The whole product in one story: a person signs in, makes a workspace, connects a computer, creates an agent
- * and gives it an issue. The mock provider does the work, the issue asks for review, the person sends it back
- * once, then approves it.
+ * and gives it an issue. The mock provider does the work and answers in a comment, the person asks for a change in a
+ * comment of their own (there is no approve button), and finally moves the issue to Done.
  */
 test('a person and an agent finish an issue together', async ({ page, context }) => {
   const email = `e2e-${Date.now()}@example.com`
@@ -93,29 +93,24 @@ test('a person and an agent finish an issue together', async ({ page, context })
       await expect(page.getByText('E2E-1', { exact: true })).toBeVisible()
     })
 
-    await test.step('the agent works and the issue waits for review', async () => {
-      await waitForReview(page)
-      const runs = runCards(page)
-      await expect(runs).toHaveCount(1)
-      await expect(runs.first()).toContainText('Completed')
+    await test.step('the agent works and answers in a comment', async () => {
+      await waitForRuns(page, 1)
+      await expect(runCards(page).first()).toContainText('Completed')
       await expect(page.getByRole('list', { name: 'Comments' })).toContainText('Mock Writer')
     })
 
-    await test.step('send it back with a comment, and the agent works again', async () => {
-      await page.getByRole('button', { name: 'Request changes' }).click()
-      await page.getByLabel('What should change?').fill('Please also say goodbye.')
-      await page.getByRole('button', { name: 'Send back' }).click()
+    await test.step('answer with a comment, and the agent works again', async () => {
+      await page.getByPlaceholder(/Write a comment/).fill('Please also say goodbye.')
+      await page.getByRole('button', { name: 'Comment', exact: true }).click()
 
-      const runs = runCards(page)
-      await expect(runs).toHaveCount(2)
-      await waitForReview(page)
-      await expect(runs.first()).toContainText('Completed')
+      await waitForRuns(page, 2)
+      await expect(runCards(page).first()).toContainText('Completed')
     })
 
-    await test.step('approve: the issue is done', async () => {
-      await page.getByRole('button', { name: 'Approve' }).click()
+    await test.step('accept the work: the person moves the issue to Done', async () => {
+      await page.getByRole('combobox', { name: 'Status' }).click()
+      await page.getByRole('option', { name: 'Done', exact: true }).click()
       await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Done')
-      await expect(page.getByText('Waiting for your review')).toBeHidden()
     })
 
     await test.step('the inbox told the creator about the finished runs', async () => {
@@ -127,15 +122,14 @@ test('a person and an agent finish an issue together', async ({ page, context })
   }
 })
 
-/** One card per run; the log lines inside a card are list items too, so only direct children count. */
+/** One card per finished run; the page does not reload, it follows the server's events. */
 function runCards(page: Page) {
-  return page.getByRole('list', { name: 'Agent runs' }).locator('> li')
+  return page.getByRole('list', { name: 'Run history' }).locator('> li')
 }
 
-/** The issue page updates by itself (server-sent events); no reload is needed to see the review bar. */
-async function waitForReview(page: Page): Promise<void> {
-  await expect(page.getByText('Waiting for your review')).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('In Progress')
+/** Waits until the issue page shows this many finished runs in its history (a run in progress is among the comments). */
+async function waitForRuns(page: Page, count: number): Promise<void> {
+  await expect(runCards(page)).toHaveCount(count, { timeout: 60_000 })
 }
 
 /** Creates an API token for the signed-in user, the way the settings page does, and returns its secret. */

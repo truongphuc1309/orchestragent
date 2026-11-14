@@ -59,11 +59,26 @@ export const issueListSchema = z.object({
 })
 export type IssueList = z.infer<typeof issueListSchema>
 
+/**
+ * A file attached to an issue or to a comment. {@code url} is where the browser downloads it (a plain link: the
+ * session cookie is sent); it must be an address of the API itself, so a response can never make a link leave the app.
+ */
+export const attachmentSchema = z.object({
+  id: z.uuid(),
+  fileName: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  url: z.string().startsWith('/api/'),
+  uploader: actorSchema,
+  createdAt: z.string(),
+})
+export type Attachment = z.infer<typeof attachmentSchema>
+
 export const commentSchema = z.object({
   id: z.uuid(),
   issueId: z.uuid(),
   author: actorSchema,
   body: z.string(),
+  attachments: z.array(attachmentSchema),
   createdAt: z.string(),
 })
 export type Comment = z.infer<typeof commentSchema>
@@ -95,11 +110,6 @@ export const commentFormSchema = z.object({
 })
 export type CommentForm = z.infer<typeof commentFormSchema>
 
-/** Sending work back from review: what should change is required. */
-export const requestChangesFormSchema = z.object({
-  comment: z.string().trim().min(1, 'Say what should change').max(MAX_COMMENT, `Use at most ${MAX_COMMENT} characters`),
-})
-export type RequestChangesForm = z.infer<typeof requestChangesFormSchema>
 
 /** A member (user ID) or an agent (agent ID) an issue is assigned to. */
 export interface AssigneeRef {

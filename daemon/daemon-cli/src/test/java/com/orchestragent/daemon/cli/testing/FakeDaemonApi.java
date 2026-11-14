@@ -58,6 +58,18 @@ public final class FakeDaemonApi implements AutoCloseable {
     public final Map<UUID, List<TaskMessage>> messages = new ConcurrentHashMap<>();
     public final Map<UUID, CompleteRequest> completions = new ConcurrentHashMap<>();
     public final Map<UUID, FailRequest> failures = new ConcurrentHashMap<>();
+    /** Files the fake serves for download, by attachment ID (text only: the fake speaks UTF-8). */
+    public final Map<UUID, String> attachmentContent = new ConcurrentHashMap<>();
+    /** Attachment IDs whose download fails with a server error. */
+    public final java.util.Set<UUID> brokenDownloads = ConcurrentHashMap.newKeySet();
+    /** What the daemon uploaded for a task: the file name and text it sent. */
+    public final List<Upload> uploads = new CopyOnWriteArrayList<>();
+    /** Upload file names the fake refuses with 400. */
+    public final java.util.Set<String> refusedUploads = ConcurrentHashMap.newKeySet();
+
+    public record Upload(UUID taskId, String fileName, String content) {
+    }
+
     /** Every call to complete, fail or start, in order: {@code start <id>}, {@code messages <id>}, ... */
     public final List<String> events = new CopyOnWriteArrayList<>();
 
@@ -77,6 +89,8 @@ public final class FakeDaemonApi implements AutoCloseable {
         server.on("POST", "/api/daemon/tasks/claim", this::claim);
         server.on("POST", "/api/daemon/tasks/[^/]+/\\w+", this::task);
         server.on("GET", "/api/daemon/tasks/[^/]+/status", this::task);
+        server.on("GET", "/api/daemon/tasks/[^/]+/attachments/[^/]+", this::download);
+        server.on("POST", "/api/daemon/tasks/[^/]+/attachments", this::upload);
     }
 
     public URI uri() {
@@ -230,6 +244,57 @@ public final class FakeDaemonApi implements AutoCloseable {
                     return problem(404, "not_found");
             }
         }
+    }
+
+    private FakeServer.Reply download(FakeServer.Call call) {
+        if (!authorized(call)) {
+            return unauthorized();
+        }
+        String[] parts = call.path().split("/");
+        UUID taskId = UUID.fromString(parts[4]);
+        UUID attachmentId = UUID.fromString(parts[6]);
+        String current = statuses.get(taskId);
+        events.add("download " + attachmentId);
+        if (current == null || !attachmentContent.containsKey(attachmentId)) {
+            return problem(404, "attachment.not_found");
+        }
+        if (!current.equals("dispatched") && !current.equals("running")) {
+            return problem(409, "task.not_active");
+        }
+        if (brokenDownloads.contains(attachmentId)) {
+            return new FakeServer.Reply(500, "{\"detail\":\"boom\"}");
+        }
+        return new FakeServer.Reply(200, attachmentContent.get(attachmentId));
+    }
+
+    /** Reads the multipart form the daemon sends: the file name and the text of the part named file. */
+    private FakeServer.Reply upload(FakeServer.Call call) {
+        if (!authorized(call)) {
+            return unauthorized();
+        }
+        UUID taskId = UUID.fromString(call.path().split("/")[4]);
+        String current = statuses.get(taskId);
+        if (current == null) {
+            return problem(404, "task.not_found");
+        }
+        if (!current.equals("running")) {
+            return problem(409, "task.not_active");
+        }
+        String body = call.body();
+        Matcher name = Pattern.compile("filename=\"([^\"]*)\"").matcher(body);
+        if (!name.find()) {
+            return problem(400, "attachment.invalid_name");
+        }
+        int start = body.indexOf("\r\n\r\n", name.end()) + 4;
+        int end = body.lastIndexOf("\r\n--");
+        String content = body.substring(start, end);
+        if (refusedUploads.contains(name.group(1))) {
+            return problem(400, "attachment.too_many");
+        }
+        uploads.add(new Upload(taskId, name.group(1), content));
+        UUID id = UUID.randomUUID();
+        return new FakeServer.Reply(201, "{\"id\":\"" + id + "\",\"fileName\":\"" + name.group(1) + "\",\"sizeBytes\":"
+                + content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + "}");
     }
 
     private static boolean isFinished(String status) {

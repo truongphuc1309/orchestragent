@@ -7,13 +7,14 @@ import { useWorkspace } from '@/features/workspace/workspaceContext'
 import { ApiError, messageOf } from '@/shared/api/errors'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { AgentActivity } from '@/features/task/components/AgentActivity'
 import { AgentRunsPanel } from '@/features/task/components/AgentRunsPanel'
 import { CommentFormView } from '../components/CommentForm'
 import { CommentTimeline } from '../components/CommentTimeline'
+import { IssueAttachments } from '../components/IssueAttachments'
 import { InlineDescription } from '../components/InlineDescription'
 import { InlineTitle } from '../components/InlineTitle'
 import { IssueProperties } from '../components/IssueProperties'
-import { ReviewBar } from '../components/ReviewBar'
 import { useIssue, useUpdateIssue } from '../hooks'
 
 /** One issue: editable title and description, the properties panel and the comment timeline. */
@@ -99,13 +100,14 @@ export function IssueDetailPage() {
               onSave={(description) => save({ description }, 'Could not save the description.')}
             />
           </section>
-          <ReviewBar workspaceId={workspace.id} issue={data} />
+          <IssueAttachments workspaceId={workspace.id} issueId={data.id} />
           <AgentRunsPanel workspaceId={workspace.id} issueId={data.id} />
           <section aria-labelledby="comments-heading" className="flex flex-col gap-4">
             <h2 id="comments-heading" className="text-base font-semibold">
               Comments
             </h2>
             <CommentTimeline workspaceId={workspace.id} issueId={data.id} />
+            <AgentActivity workspaceId={workspace.id} issueId={data.id} />
             <CommentFormView workspaceId={workspace.id} issueId={data.id} />
           </section>
         </div>

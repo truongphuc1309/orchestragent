@@ -1,6 +1,7 @@
 package com.orchestragent.agent.application;
 
 import com.orchestragent.agent.application.TaskViews.AgentBrief;
+import com.orchestragent.agent.application.TaskViews.AttachmentBrief;
 import com.orchestragent.agent.application.TaskViews.SkillBrief;
 import com.orchestragent.agent.application.TaskViews.ClaimedTask;
 import com.orchestragent.agent.application.TaskViews.CommentBrief;
@@ -19,6 +20,9 @@ import com.orchestragent.agent.domain.TaskMessageRepository;
 import com.orchestragent.agent.domain.TaskRepository;
 import com.orchestragent.agent.domain.TaskStatus;
 import com.orchestragent.agent.domain.TaskUsage;
+import com.orchestragent.issue.contract.AttachmentContent;
+import com.orchestragent.issue.contract.AttachmentDetails;
+import com.orchestragent.issue.contract.AttachmentDirectory;
 import com.orchestragent.issue.contract.CommentDetails;
 import com.orchestragent.issue.contract.IssueDetails;
 import com.orchestragent.issue.contract.IssueDirectory;
@@ -26,10 +30,13 @@ import com.orchestragent.shared.error.ConflictException;
 import com.orchestragent.shared.error.NotFoundException;
 import com.orchestragent.shared.error.ValidationException;
 import com.orchestragent.workspace.contract.WorkspaceAccess;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -74,6 +81,7 @@ public class TaskExecutionService {
     private final SkillRepository skills;
     private final RuntimeRepository runtimes;
     private final IssueDirectory issues;
+    private final AttachmentDirectory attachments;
     private final WorkspaceAccess access;
     private final TaskEvents events;
     private final Clock clock;
@@ -85,6 +93,7 @@ public class TaskExecutionService {
             SkillRepository skills,
             RuntimeRepository runtimes,
             IssueDirectory issues,
+            AttachmentDirectory attachments,
             WorkspaceAccess access,
             TaskEvents events,
             Clock clock) {
@@ -94,6 +103,7 @@ public class TaskExecutionService {
         this.skills = skills;
         this.runtimes = runtimes;
         this.issues = issues;
+        this.attachments = attachments;
         this.access = access;
         this.events = events;
         this.clock = clock;
@@ -154,8 +164,18 @@ public class TaskExecutionService {
         if (agent.isEmpty() || issue.isEmpty()) {
             return Optional.empty();
         }
+        Map<UUID, List<AttachmentBrief>> filesByComment = new HashMap<>();
+        List<AttachmentBrief> issueFiles = new ArrayList<>();
+        for (AttachmentDetails file : attachments.list(task.workspaceId(), task.issueId())) {
+            AttachmentBrief item = new AttachmentBrief(file.id(), file.fileName(), file.sizeBytes());
+            if (file.commentId() == null) {
+                issueFiles.add(item);
+            } else {
+                filesByComment.computeIfAbsent(file.commentId(), key -> new ArrayList<>()).add(item);
+            }
+        }
         List<CommentBrief> comments = issues.listComments(task.workspaceId(), task.issueId()).stream()
-                .map(TaskExecutionService::brief)
+                .map(comment -> brief(comment, filesByComment.getOrDefault(comment.id(), List.of())))
                 .toList();
         // Resume the AI tool's earlier session on this issue, in the same folder, if this agent has one.
         Optional<AgentTask> prior = tasks.findLastResumable(task.issueId(), task.agentId())
@@ -173,7 +193,8 @@ public class TaskExecutionService {
                         issue.get().key(),
                         issue.get().number(),
                         issue.get().title(),
-                        issue.get().description()),
+                        issue.get().description(),
+                        issueFiles),
                 comments,
                 prior.map(AgentTask::sessionId).orElse(null),
                 prior.map(AgentTask::workDir).orElse(null),
@@ -203,9 +224,13 @@ public class TaskExecutionService {
                 agentSkills);
     }
 
-    private static CommentBrief brief(CommentDetails comment) {
+    private static CommentBrief brief(CommentDetails comment, List<AttachmentBrief> files) {
         return new CommentBrief(
-                comment.authorType().name().toLowerCase(Locale.ROOT), comment.authorName(), comment.body(), comment.createdAt());
+                comment.authorType().name().toLowerCase(Locale.ROOT),
+                comment.authorName(),
+                comment.body(),
+                comment.createdAt(),
+                files);
     }
 
     // ---- progress ----------------------------------------------------------------------------------------
@@ -294,6 +319,48 @@ public class TaskExecutionService {
             events.failed(task);
         }
         return task.status();
+    }
+
+    // ---- files -------------------------------------------------------------------------------------------
+
+    /**
+     * A file of the task's own issue (on the issue or on one of its comments), for the daemon to put in the work
+     * folder. Only while the task is claimed or running, and only for a daemon whose owner is still a member of the
+     * workspace; any other attachment, of this issue or another, is "not found". The caller closes the content.
+     */
+    @Transactional(readOnly = true)
+    public AttachmentContent openAttachment(UUID userId, UUID taskId, UUID attachmentId) {
+        AgentTask task = owned(userId, taskId);
+        requireStatus(task, TaskStatus.DISPATCHED, TaskStatus.RUNNING);
+        requireMember(task, userId);
+        return attachments
+                .open(task.workspaceId(), task.issueId(), attachmentId)
+                .orElseThrow(() -> new NotFoundException("attachment.not_found", "Attachment not found"));
+    }
+
+    /**
+     * A file the agent made while working. It is kept aside and becomes an attachment of the agent's result comment
+     * when the task completes. Only while the task runs; the size and count limits are the issue context's.
+     */
+    @Transactional
+    public AttachmentDetails addAttachment(UUID userId, UUID taskId, String fileName, long size, InputStream content) {
+        AgentTask task = owned(userId, taskId);
+        requireStatus(task, TaskStatus.RUNNING);
+        requireMember(task, userId);
+        return attachments.stageForTask(
+                task.workspaceId(), task.issueId(), task.agentId().value(), task.id().value(), fileName, size, content);
+    }
+
+    private void requireStatus(AgentTask task, TaskStatus... allowed) {
+        if (!List.of(allowed).contains(task.status())) {
+            throw new ConflictException("task.not_active", "The task is " + task.status().code() + " and cannot do this");
+        }
+    }
+
+    private void requireMember(AgentTask task, UUID userId) {
+        if (!access.isMember(task.workspaceId(), userId)) {
+            throw notFound();
+        }
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------

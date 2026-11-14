@@ -6,6 +6,8 @@ import { MarkdownEditor } from '@/shared/components/MarkdownEditor'
 import { Button } from '@/shared/ui/button'
 import { Label } from '@/shared/ui/label'
 import { useAddComment } from '../hooks'
+import { useStagedFiles } from '../useStagedFiles'
+import { AttachmentPicker } from './AttachmentPicker'
 import { commentFormSchema, type CommentForm as CommentFormValues } from '../schemas'
 
 /**
@@ -16,10 +18,25 @@ export function CommentFormView({ workspaceId, issueId }: { workspaceId: string;
   const add = useAddComment(workspaceId, issueId)
   const agents = useAgents(workspaceId)
   const agentNames = agents.data?.map((agent) => agent.name)
+  const staged = useStagedFiles(workspaceId, issueId)
   const form = useForm<CommentFormValues>({ resolver: zodResolver(commentFormSchema), defaultValues: { body: '' } })
   const error = form.formState.errors.body
 
-  const submit = form.handleSubmit(({ body }) => add.mutate(body, { onSuccess: () => form.reset({ body: '' }) }))
+  // A file still uploading would be left out of the comment, so nothing is sent until the uploads are done.
+  const submit = form.handleSubmit(({ body }) => {
+    if (staged.busy) {
+      return
+    }
+    add.mutate(
+      { body, attachmentIds: staged.ids },
+      {
+        onSuccess: () => {
+          form.reset({ body: '' })
+          staged.reset()
+        },
+      },
+    )
+  })
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-2">
@@ -51,8 +68,9 @@ export function CommentFormView({ workspaceId, issueId }: { workspaceId: string;
           {messageOf(add.error, 'Could not send the comment. Please try again.')}
         </p>
       )}
+      <AttachmentPicker staged={staged} />
       <div>
-        <Button type="submit" disabled={add.isPending}>
+        <Button type="submit" disabled={add.isPending || staged.busy}>
           {add.isPending ? 'Sending…' : 'Comment'}
         </Button>
       </div>

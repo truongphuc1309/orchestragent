@@ -44,6 +44,8 @@ export function applyWorkspaceEvent(queryClient: QueryClient, workspaceId: strin
       if (issueEvent.safeParse(data).success) {
         void queryClient.invalidateQueries({ queryKey: issueKeys.lists(workspaceId) })
         void queryClient.invalidateQueries({ queryKey: issueKeys.details(workspaceId) })
+        // Also a file added to or removed from an issue (the event then names the field "attachments").
+        void queryClient.invalidateQueries({ queryKey: issueKeys.allAttachments(workspaceId) })
       }
       break
     case 'comment.created': {
