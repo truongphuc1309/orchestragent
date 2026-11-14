@@ -11,7 +11,6 @@ import {
   type MoveTarget,
   type NewIssue,
   type Priority,
-  type Status,
 } from './schemas'
 import type { IssueFilters } from './filters'
 
@@ -23,7 +22,7 @@ export const LIST_LIMIT = 500
 export function listIssues(workspaceId: string, filters: IssueFilters, signal?: AbortSignal): Promise<IssueList> {
   const params = new URLSearchParams()
   filters.projects.forEach((id) => params.append('project', id))
-  filters.statuses.forEach((status) => params.append('status', status))
+  filters.statuses.forEach((statusId) => params.append('status', statusId))
   filters.priorities.forEach((priority) => params.append('priority', priority))
   filters.assignees.forEach((id) => params.append('assignee', id))
   if (filters.unassigned) {
@@ -45,7 +44,7 @@ export function createIssue(workspaceId: string, issue: NewIssue): Promise<Issue
       projectId: issue.projectId,
       title: issue.title,
       description: issue.description,
-      status: issue.status,
+      statusId: issue.statusId ?? undefined,
       priority: issue.priority,
       assignee: issue.assignee ?? undefined,
     },
@@ -56,7 +55,7 @@ export function createIssue(workspaceId: string, issue: NewIssue): Promise<Issue
 export interface IssueChanges {
   title?: string
   description?: string
-  status?: Status
+  statusId?: string
   priority?: Priority
 }
 
@@ -77,7 +76,7 @@ export function moveIssue(workspaceId: string, issueId: string, target: MoveTarg
   return apiRequest(`${base(workspaceId)}/${issueId}/move`, {
     method: 'POST',
     body: {
-      status: target.status,
+      statusId: target.statusId,
       aboveId: target.aboveId ?? undefined,
       belowId: target.belowId ?? undefined,
     },
@@ -85,12 +84,12 @@ export function moveIssue(workspaceId: string, issueId: string, target: MoveTarg
   })
 }
 
-/** The review gate: accepts the agent's work (the issue was in review) and the issue is done. */
+/** The review gate: accepts the agent's work (an agent finished and a person decides) and the issue moves to the first done status. */
 export function approveIssue(workspaceId: string, issueId: string): Promise<Issue> {
   return apiRequest(`${base(workspaceId)}/${issueId}/approve`, { method: 'POST', schema: issueSchema })
 }
 
-/** The review gate: sends the work back with a comment (required); the issue returns to to-do. */
+/** The review gate: sends the work back with a comment (required); the issue returns to the first to-do status. */
 export function requestChanges(workspaceId: string, issueId: string, comment: string): Promise<Issue> {
   return apiRequest(`${base(workspaceId)}/${issueId}/request-changes`, {
     method: 'POST',

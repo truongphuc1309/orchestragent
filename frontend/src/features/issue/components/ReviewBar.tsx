@@ -10,8 +10,9 @@ import { useApproveIssue, useRequestChanges } from '../hooks'
 import { requestChangesFormSchema, type Issue, type RequestChangesForm } from '../schemas'
 
 /**
- * The review gate. When an issue is in review (an agent finished its work) a person decides: approve it, and the
- * issue is done, or send it back with a comment saying what should change. The comment is required.
+ * The review gate. When an agent has finished its work on an issue ({@code attention} is "review") a person decides:
+ * approve it, and the issue moves to the first done status, or send it back with a comment saying what should
+ * change, and it goes to the first to-do status. The comment is required.
  */
 export function ReviewBar({ workspaceId, issue }: { workspaceId: string; issue: Issue }) {
   const approve = useApproveIssue(workspaceId)
@@ -23,7 +24,7 @@ export function ReviewBar({ workspaceId, issue }: { workspaceId: string; issue: 
   })
   const commentError = form.formState.errors.comment
 
-  if (issue.status !== 'in_review') {
+  if (issue.attention !== 'review') {
     return null
   }
 

@@ -5,7 +5,9 @@ import { useMembers } from '@/features/workspace/hooks'
 import type { Member } from '@/features/workspace/schemas'
 import { messageOf } from '@/shared/api/errors'
 import { useAssignIssue, useUpdateIssue } from './hooks'
-import type { AssigneeRef, Issue, Priority, Status } from './schemas'
+import { useStatuses } from '@/features/status/hooks'
+import type { Status } from '@/features/status/schemas'
+import type { AssigneeRef, Issue, Priority } from './schemas'
 
 /**
  * What a card or a list row needs to change an issue in place: the people an issue can go to, and one function
@@ -15,8 +17,10 @@ import type { AssigneeRef, Issue, Priority, Status } from './schemas'
 export interface IssueEditing {
   members: readonly Member[]
   agents: readonly Agent[]
+  /** The statuses of the workspace in board order (empty while they load). */
+  statuses: readonly Status[]
   setTitle: (issue: Issue, title: string) => void
-  setStatus: (issue: Issue, status: Status) => void
+  setStatus: (issue: Issue, statusId: string) => void
   setPriority: (issue: Issue, priority: Priority) => void
   setAssignee: (issue: Issue, assignee: AssigneeRef | null) => void
 }
@@ -24,6 +28,7 @@ export interface IssueEditing {
 export function useIssueEditing(workspaceId: string): IssueEditing {
   const members = useMembers(workspaceId)
   const agents = useAgents(workspaceId)
+  const statuses = useStatuses(workspaceId)
   const update = useUpdateIssue(workspaceId)
   const assign = useAssignIssue(workspaceId)
 
@@ -32,10 +37,11 @@ export function useIssueEditing(workspaceId: string): IssueEditing {
   return {
     members: members.data ?? [],
     agents: agents.data ?? [],
+    statuses: statuses.data ?? [],
     setTitle: (issue, title) =>
       update.mutate({ issueId: issue.id, changes: { title } }, onError('Could not change the title.')),
-    setStatus: (issue, status) =>
-      update.mutate({ issueId: issue.id, changes: { status } }, onError('Could not change the status.')),
+    setStatus: (issue, statusId) =>
+      update.mutate({ issueId: issue.id, changes: { statusId } }, onError('Could not change the status.')),
     setPriority: (issue, priority) =>
       update.mutate({ issueId: issue.id, changes: { priority } }, onError('Could not change the priority.')),
     setAssignee: (issue, assignee) =>

@@ -109,8 +109,10 @@ giờ đổi (bước 13).
 
 ## 5. Các quyết định thiết kế đáng nhắc
 
-- **Cổng duyệt (review gate)**: agent chỉ chuyển issue sang "in review"; chỉ người mới chuyển sang "done". Gửi lại
-  kèm nhận xét tạo đúng một task mới, chạy tiếp cùng phiên và cùng thư mục.
+- **Cổng duyệt (review gate)**: agent chỉ đặt cờ chờ duyệt (`attention = review`) cho issue; chỉ người mới chuyển sang
+  trạng thái thuộc nhóm "done". Gửi lại kèm nhận xét tạo đúng một task mới, chạy tiếp cùng phiên và cùng thư mục.
+  Cổng duyệt không phụ thuộc tên trạng thái: mỗi workspace tự đặt tên, màu và thứ tự trạng thái, còn quy tắc chỉ nhìn
+  vào nhóm (`todo`, `in_progress`, `done`) của trạng thái; workspace luôn giữ ít nhất một trạng thái mỗi nhóm.
 - **Idempotent theo sự kiện nguồn**: task và comment do một sự kiện sinh ra lưu `source_event_id` (duy nhất), nên
   giao lại sự kiện không sinh thêm gì. Thay cho khoá `(issue, trigger, comment)` ban đầu trong kế hoạch.
 - **Claim task bằng một câu SQL** với `FOR UPDATE SKIP LOCKED` và lease 60 giây: hai daemon không bao giờ nhận cùng
@@ -155,7 +157,7 @@ Những điều dưới đây là quyết định phạm vi, không phải sơ s
 **Daemon và agent**
 
 - Daemon đăng ký ở các workspace người dùng đang có **lúc khởi động**; tham gia workspace mới cần khởi động lại daemon.
-- Huỷ task để issue ở trạng thái hiện tại (thường là "in progress") cho tới khi ai đó chuyển.
+- Huỷ task để issue ở trạng thái hiện tại (thường là nhóm "in progress") cho tới khi ai đó chuyển.
 - `AgentTaskStarted` và `AgentTaskCompleted` chạy trên hai thread; về lý thuyết chúng có thể đổi chỗ nếu đến cách
   nhau vài mili giây và để issue ở "in progress". Chưa thấy xảy ra trong thực tế.
 - Hai sự kiện đua nhau có thể làm một listener vi phạm khoá duy nhất; Modulith giao lại và lần sau bỏ qua.

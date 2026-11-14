@@ -16,6 +16,8 @@ import com.orchestragent.testsupport.IntegrationTest;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -48,6 +50,7 @@ class IssueApiTest extends IntegrationTest {
     private String workspaceId;
     private String projectId;
     private String base;
+    private final Map<String, String> statusIds = new HashMap<>();
 
     @BeforeEach
     void setUp() throws Exception {
@@ -70,6 +73,27 @@ class IssueApiTest extends IntegrationTest {
         join(colleague, colleagueEmail, "member");
         base = "/api/workspaces/" + workspaceId + "/issues";
         projectId = createProject(workspaceId, owner, "WEB");
+        loadStatuses();
+    }
+
+    /** Reads the starting statuses of the workspace and adds two more, so tests have columns to spare. */
+    private void loadStatuses() throws Exception {
+        String statuses = "/api/workspaces/" + workspaceId + "/statuses";
+        String listed = mvc.perform(get(statuses).cookie(owner)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        statusIds.put("todo", JsonPath.<List<String>>read(listed, "$[?(@.category=='todo')].id").getFirst());
+        statusIds.put("in_progress", JsonPath.<List<String>>read(listed, "$[?(@.category=='in_progress')].id").getFirst());
+        statusIds.put("done", JsonPath.<List<String>>read(listed, "$[?(@.category=='done')].id").getFirst());
+        statusIds.put("backlog", addStatus(statuses, "Backlog", "todo"));
+        statusIds.put("in_review", addStatus(statuses, "In review", "in_progress"));
+    }
+
+    private String addStatus(String url, String name, String category) throws Exception {
+        String body = mvc.perform(as(json(post(url),
+                        "{\"name\":\"" + name + "\",\"color\":\"purple\",\"category\":\"" + category + "\"}"), owner))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------
@@ -120,8 +144,16 @@ class IssueApiTest extends IntegrationTest {
     }
 
     private String createIssue(Cookie by, String title, String status) throws Exception {
-        String body = create(by, "{\"title\":\"" + title + "\",\"status\":\"" + status + "\"}");
+        String body = create(by, "{\"title\":\"" + title + "\",\"statusId\":\"" + sid(status) + "\"}");
         return JsonPath.read(body, "$.id");
+    }
+
+    /**
+     * The ID of a status of the test workspace, by the short name the tests use: the starting statuses
+     * (todo, in_progress, done) and two more the setup adds (backlog, in_review).
+     */
+    private String sid(String code) {
+        return statusIds.get(code);
     }
 
     private String listBody(String query) throws Exception {
@@ -131,8 +163,8 @@ class IssueApiTest extends IntegrationTest {
 
     /** Titles of one board column from top to bottom, ordered by position as the board does. */
     private List<String> column(String statusCode) throws Exception {
-        List<String> titles = JsonPath.read(listBody("?status=" + statusCode), "$.items[*].title");
-        List<Double> positions = JsonPath.read(listBody("?status=" + statusCode), "$.items[*].position");
+        List<String> titles = JsonPath.read(listBody("?status=" + sid(statusCode)), "$.items[*].title");
+        List<Double> positions = JsonPath.read(listBody("?status=" + sid(statusCode)), "$.items[*].position");
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < titles.size(); i++) {
             order.add(i);
@@ -152,7 +184,7 @@ class IssueApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.projectId").value(projectId))
                 .andExpect(jsonPath("$.title").value("First"))
                 .andExpect(jsonPath("$.description").value(""))
-                .andExpect(jsonPath("$.status").value("todo"))
+                .andExpect(jsonPath("$.status.id").value(sid("todo")))
                 .andExpect(jsonPath("$.priority").value("none"))
                 .andExpect(jsonPath("$.assignee").doesNotExist())
                 .andExpect(jsonPath("$.creator.type").value("member"))
@@ -250,7 +282,7 @@ class IssueApiTest extends IntegrationTest {
                 "{\"title\":\"   \"}",
                 "{\"title\":\"" + "x".repeat(201) + "\"}",
                 "{\"title\":\"two\\nlines\"}",
-                "{\"title\":\"ok\",\"status\":\"finished\"}",
+                "{\"title\":\"ok\",\"statusId\":\"" + UUID.randomUUID() + "\"}",
                 "{\"title\":\"ok\",\"priority\":\"critical\"}",
                 "{\"title\":\"ok\",\"assignee\":{\"type\":\"robot\",\"id\":\"" + memberId + "\"}}",
                 "{\"title\":\"ok\",\"assignee\":{\"type\":\"system\",\"id\":\"" + memberId + "\"}}",
@@ -340,18 +372,18 @@ class IssueApiTest extends IntegrationTest {
 
     @Test
     void filtersByStatusPriorityAndAssignee() throws Exception {
-        create(member, "{\"title\":\"a\",\"status\":\"todo\",\"priority\":\"high\",\"assignee\":{\"type\":\"member\",\"id\":\"" + colleagueId + "\"}}");
-        create(member, "{\"title\":\"b\",\"status\":\"done\",\"priority\":\"high\"}");
-        create(member, "{\"title\":\"c\",\"status\":\"todo\",\"priority\":\"low\"}");
+        create(member, "{\"title\":\"a\",\"statusId\":\"" + sid("todo") + "\",\"priority\":\"high\",\"assignee\":{\"type\":\"member\",\"id\":\"" + colleagueId + "\"}}");
+        create(member, "{\"title\":\"b\",\"statusId\":\"" + sid("done") + "\",\"priority\":\"high\"}");
+        create(member, "{\"title\":\"c\",\"statusId\":\"" + sid("todo") + "\",\"priority\":\"low\"}");
 
-        assertThat(titles("?status=todo")).containsExactly("c", "a");
-        assertThat(titles("?status=todo,done")).containsExactly("c", "b", "a");
-        assertThat(titles("?status=todo&status=done")).containsExactly("c", "b", "a");
+        assertThat(titles("?status=" + sid("todo"))).containsExactly("c", "a");
+        assertThat(titles("?status=" + sid("todo") + "," + sid("done"))).containsExactly("c", "b", "a");
+        assertThat(titles("?status=" + sid("todo") + "&status=" + sid("done"))).containsExactly("c", "b", "a");
         assertThat(titles("?priority=high")).containsExactly("b", "a");
         assertThat(titles("?assignee=" + colleagueId)).containsExactly("a");
         assertThat(titles("?unassigned=true")).containsExactly("c", "b");
         assertThat(titles("?assignee=" + colleagueId + "&unassigned=true")).containsExactly("c", "b", "a");
-        assertThat(titles("?status=todo&priority=high")).containsExactly("a");
+        assertThat(titles("?status=" + sid("todo") + "&priority=high")).containsExactly("a");
     }
 
     @Test
@@ -401,15 +433,15 @@ class IssueApiTest extends IntegrationTest {
         String id = createIssue(member, "Old", "todo");
 
         mvc.perform(as(json(patch(base + "/" + id),
-                        "{\"title\":\"New\",\"description\":\"Why\",\"priority\":\"urgent\",\"status\":\"in_progress\"}"), colleague))
+                        "{\"title\":\"New\",\"description\":\"Why\",\"priority\":\"urgent\",\"statusId\":\"" + sid("in_progress") + "\"}"), colleague))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("New"))
                 .andExpect(jsonPath("$.description").value("Why"))
                 .andExpect(jsonPath("$.priority").value("urgent"))
-                .andExpect(jsonPath("$.status").value("in_progress"));
+                .andExpect(jsonPath("$.status.id").value(sid("in_progress")));
         mvc.perform(get(base + "/" + id).cookie(member))
                 .andExpect(jsonPath("$.title").value("New"))
-                .andExpect(jsonPath("$.status").value("in_progress"));
+                .andExpect(jsonPath("$.status.id").value(sid("in_progress")));
     }
 
     @Test
@@ -419,7 +451,7 @@ class IssueApiTest extends IntegrationTest {
         mvc.perform(as(json(patch(base + "/" + id), "{\"priority\":\"low\"}"), member))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Keep"))
-                .andExpect(jsonPath("$.status").value("todo"))
+                .andExpect(jsonPath("$.status.id").value(sid("todo")))
                 .andExpect(jsonPath("$.priority").value("low"));
     }
 
@@ -428,7 +460,7 @@ class IssueApiTest extends IntegrationTest {
         String id = createIssue(member, "Keep", "todo");
 
         for (String body : List.of(
-                "{\"title\":\"\"}", "{\"title\":\"" + "x".repeat(201) + "\"}", "{\"status\":\"finished\"}",
+                "{\"title\":\"\"}", "{\"title\":\"" + "x".repeat(201) + "\"}", "{\"statusId\":\"" + UUID.randomUUID() + "\"}",
                 "{\"priority\":\"critical\"}")) {
             mvc.perform(as(json(patch(base + "/" + id), body), member)).andExpect(status().isBadRequest());
         }
@@ -471,7 +503,7 @@ class IssueApiTest extends IntegrationTest {
         String c = createIssue(member, "c", "todo");
 
         mvc.perform(as(json(post(base + "/" + c + "/move"),
-                        "{\"status\":\"todo\",\"aboveId\":\"" + a + "\",\"belowId\":\"" + b + "\"}"), colleague))
+                        "{\"statusId\":\"" + sid("todo") + "\",\"aboveId\":\"" + a + "\",\"belowId\":\"" + b + "\"}"), colleague))
                 .andExpect(status().isOk());
 
         assertThat(column("todo")).containsExactly("a", "c", "b");
@@ -482,9 +514,9 @@ class IssueApiTest extends IntegrationTest {
         String a = createIssue(member, "a", "todo");
         createIssue(member, "x", "in_review");
 
-        mvc.perform(as(json(post(base + "/" + a + "/move"), "{\"status\":\"in_review\"}"), member))
+        mvc.perform(as(json(post(base + "/" + a + "/move"), "{\"statusId\":\"" + sid("in_review") + "\"}"), member))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("in_review"));
+                .andExpect(jsonPath("$.status.id").value(sid("in_review")));
 
         assertThat(column("in_review")).containsExactly("x", "a");
         assertThat(column("todo")).isEmpty();
@@ -496,10 +528,10 @@ class IssueApiTest extends IntegrationTest {
         String elsewhere = createIssue(member, "e", "done");
 
         mvc.perform(as(json(post(base + "/" + a + "/move"),
-                        "{\"status\":\"todo\",\"aboveId\":\"" + elsewhere + "\"}"), member))
+                        "{\"statusId\":\"" + sid("todo") + "\",\"aboveId\":\"" + elsewhere + "\"}"), member))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("issue.stale_move"));
-        mvc.perform(as(json(post(base + "/" + a + "/move"), "{\"status\":\"nope\"}"), member))
+        mvc.perform(as(json(post(base + "/" + a + "/move"), "{\"statusId\":\"" + UUID.randomUUID() + "\"}"), member))
                 .andExpect(status().isBadRequest());
         mvc.perform(as(json(post(base + "/" + a + "/move"), "{}"), member)).andExpect(status().isBadRequest());
     }
@@ -515,7 +547,7 @@ class IssueApiTest extends IntegrationTest {
             // Always drop directly under "top"; the neighbour below is whatever sits there at the moment.
             String neighbour = firstAfter(top);
             mvc.perform(as(json(post(base + "/" + id + "/move"),
-                            "{\"status\":\"todo\",\"aboveId\":\"" + top + "\",\"belowId\":\"" + neighbour + "\"}"), member))
+                            "{\"statusId\":\"" + sid("todo") + "\",\"aboveId\":\"" + top + "\",\"belowId\":\"" + neighbour + "\"}"), member))
                     .andExpect(status().isOk());
             expected.add(1, "d" + i);
         }
@@ -526,7 +558,7 @@ class IssueApiTest extends IntegrationTest {
 
     /** The ID of the issue directly below {@code above} in the todo column. */
     private String firstAfter(String above) throws Exception {
-        String body = listBody("?status=todo");
+        String body = listBody("?status=" + sid("todo"));
         List<String> ids = JsonPath.read(body, "$.items[*].id");
         List<Double> positions = JsonPath.read(body, "$.items[*].position");
         double abovePosition = positions.get(ids.indexOf(above));
@@ -645,7 +677,7 @@ class IssueApiTest extends IntegrationTest {
         mvc.perform(as(json(put(base + "/" + id + "/assignee"),
                         "{\"assignee\":{\"type\":\"member\",\"id\":\"" + myId + "\"}}"), outsider))
                 .andExpect(status().isNotFound());
-        mvc.perform(as(json(post(base + "/" + id + "/move"), "{\"status\":\"done\"}"), outsider))
+        mvc.perform(as(json(post(base + "/" + id + "/move"), "{\"statusId\":\"" + sid("done") + "\"}"), outsider))
                 .andExpect(status().isNotFound());
         mvc.perform(as(delete(base + "/" + id), outsider)).andExpect(status().isNotFound());
         mvc.perform(get(base + "/" + id + "/comments").cookie(outsider)).andExpect(status().isNotFound());
@@ -655,7 +687,7 @@ class IssueApiTest extends IntegrationTest {
         mvc.perform(get(base + "/" + id).cookie(member))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Private"))
-                .andExpect(jsonPath("$.status").value("todo"))
+                .andExpect(jsonPath("$.status.id").value(sid("todo")))
                 .andExpect(jsonPath("$.assignee").doesNotExist());
         mvc.perform(get(base + "/" + id + "/comments").cookie(member))
                 .andExpect(jsonPath("$.length()").value(1))

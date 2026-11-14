@@ -4,6 +4,8 @@ import com.orchestragent.issue.application.Views.ActorView;
 import com.orchestragent.issue.application.Views.CommentView;
 import com.orchestragent.issue.application.Views.IssuePageView;
 import com.orchestragent.issue.application.Views.IssueView;
+import com.orchestragent.issue.application.Views.StatusRef;
+import com.orchestragent.issue.application.Views.StatusView;
 import com.orchestragent.issue.domain.Actor;
 import com.orchestragent.issue.domain.ActorType;
 import com.orchestragent.shared.error.ValidationException;
@@ -15,7 +17,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Wire format of the issue REST API. Status, priority and actor types travel as lower-case strings. */
+/**
+ * Wire format of the issue REST API. Priority, actor types, status colours and categories and the attention of
+ * an issue travel as lower-case strings. An issue carries its status as an object, so a card needs no lookup.
+ */
 final class IssueDtos {
 
     private IssueDtos() {
@@ -36,21 +41,21 @@ final class IssueDtos {
             @NotNull UUID projectId,
             @NotBlank @Size(max = 200) String title,
             @Size(max = 20_000) String description,
-            String status,
+            UUID statusId,
             String priority,
             @Valid AssigneeRequest assignee) {
     }
 
     /** Every field is optional; a missing field is left as it is. */
     record UpdateIssueRequest(
-            @Size(max = 200) String title, @Size(max = 20_000) String description, String status, String priority) {
+            @Size(max = 200) String title, @Size(max = 20_000) String description, UUID statusId, String priority) {
     }
 
     /** {@code assignee} null means "unassign". */
     record AssignRequest(@Valid AssigneeRequest assignee) {
     }
 
-    record MoveRequest(@NotNull String status, UUID aboveId, UUID belowId) {
+    record MoveRequest(@NotNull UUID statusId, UUID aboveId, UUID belowId) {
     }
 
     /** The reviewer's comment is required: sending work back without saying why helps nobody. */
@@ -67,6 +72,23 @@ final class IssueDtos {
         }
     }
 
+    /** The status of an issue: the colour and category are the lower-case codes. */
+    record StatusRefResponse(UUID id, String name, String color, String category) {
+
+        static StatusRefResponse from(StatusRef ref) {
+            return new StatusRefResponse(ref.id(), ref.name(), ref.color().code(), ref.category().code());
+        }
+    }
+
+    /** A status of the workspace's board; {@code issueCount} says how many issues are in it. */
+    record StatusResponse(UUID id, String name, String color, String category, int position, long issueCount) {
+
+        static StatusResponse from(StatusView view) {
+            return new StatusResponse(
+                    view.id(), view.name(), view.color().code(), view.category().code(), view.position(), view.issueCount());
+        }
+    }
+
     record IssueResponse(
             UUID id,
             UUID projectId,
@@ -74,7 +96,8 @@ final class IssueDtos {
             int number,
             String title,
             String description,
-            String status,
+            StatusRefResponse status,
+            String attention,
             String priority,
             ActorResponse assignee,
             ActorResponse creator,
@@ -90,7 +113,8 @@ final class IssueDtos {
                     view.number(),
                     view.title(),
                     view.description(),
-                    view.status().code(),
+                    StatusRefResponse.from(view.status()),
+                    view.attention() == null ? null : view.attention().code(),
                     view.priority().code(),
                     ActorResponse.from(view.assignee()),
                     ActorResponse.from(view.creator()),

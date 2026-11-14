@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { useMe } from '@/features/auth/hooks'
 import { useAgents } from '@/features/agent/hooks'
+import { useStatuses } from '@/features/status/hooks'
 import { useMembers } from '@/features/workspace/hooks'
 import type { Workspace } from '@/features/workspace/schemas'
 import { messageOf } from '@/shared/api/errors'
@@ -16,6 +17,7 @@ import { useAssignIssue, useDeleteIssue, useUpdateIssue } from '../hooks'
 import { canDeleteIssue } from '../permissions'
 import type { Issue } from '../schemas'
 import { ActorAvatar } from './ActorAvatar'
+import { AttentionBadge } from './AttentionBadge'
 import { AssigneeSelect, PrioritySelect, StatusSelect } from './IssueFields'
 
 function Property({ label, children }: { label: string; children: ReactNode }) {
@@ -32,6 +34,7 @@ export function IssueProperties({ workspace, issue }: { workspace: Workspace; is
   const me = useMe()
   const members = useMembers(workspace.id)
   const agents = useAgents(workspace.id)
+  const statuses = useStatuses(workspace.id)
   const navigate = useNavigate()
   const update = useUpdateIssue(workspace.id)
   const assign = useAssignIssue(workspace.id)
@@ -45,13 +48,17 @@ export function IssueProperties({ workspace, issue }: { workspace: Workspace; is
     <aside aria-label="Details" className="flex w-72 shrink-0 flex-col gap-4">
       <dl className="m-0 flex flex-col gap-4">
         <Property label="Status">
-          <StatusSelect
-            label="Status"
-            value={issue.status}
-            onChange={(status) =>
-              update.mutate({ issueId: issue.id, changes: { status } }, onError('Could not change the status.'))
-            }
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusSelect
+              label="Status"
+              value={issue.status}
+              statuses={statuses.data ?? []}
+              onChange={(statusId) =>
+                update.mutate({ issueId: issue.id, changes: { statusId } }, onError('Could not change the status.'))
+              }
+            />
+            <AttentionBadge attention={issue.attention} />
+          </div>
         </Property>
         <Property label="Priority">
           <PrioritySelect

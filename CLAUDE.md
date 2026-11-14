@@ -8,10 +8,11 @@ that the code alone does not explain.
 
 ## Status
 
-Steps 0 to 13 of `PLAN.md` (and the Home page removal) are implemented and **committed by the human**. **Step 14
-(editable profile: avatar, name, bio; S3 object storage with RustFS) is implemented and not committed yet** (waiting
-for the human's review; it changes `UserView` in identity-contract and the `/api/me` and `/api/auth/verify` responses).
-See "Profile and object storage (step 14)".
+Steps 0 to 14 of `PLAN.md`, the Home page removal and the board/list rework are implemented and **committed by the
+human**. **Step 15 (editable statuses per workspace: add, rename, recolour, reorder, delete; defaults To do, In
+Progress, Done) is implemented and not committed yet** (waiting for the human's review; it changes the issue API and
+the review gate, adds migration `issue/V4__statuses.sql` that drops `issues.status`, and was run on the dev database).
+See "Statuses (step 15)".
 
 | Step | What | Commit |
 | ---- | ---- | ------ |
@@ -29,7 +30,24 @@ See "Profile and object storage (step 14)".
 | 12 | Login rate limit, dev seed data, Playwright E2E, docs | `88090d2` |
 | 13 | Projects, per-project issue keys (changes the daemon API: needs human review) | `67afefd` |
 | - | Home page removed, My Issues is the landing page | `c311004` |
-| 14 | Profile (avatar, name, bio), S3 object storage (RustFS) | not committed |
+| 14 | Profile (avatar, name, bio), S3 object storage (RustFS) | `18579b1` |
+| - | Board and list rework (tall columns, inline editing) | `3fdd22a` |
+| 15 | Editable statuses per workspace (name, colour, category, order), review flag | not committed |
+
+Step 15 run: `./gradlew build` 1086 tests, 0 failures (`:backend:app:test` alone 285; the real-Claude smoke test
+skipped), frontend 521 tests (40 files), E2E 1 test passing;
+`typecheck`, `lint`, `build` clean. 14 backend break-the-rule checks (review gate without the flag, delete the last
+status of a category, unique names, delete without a target, admin-only, attention settled by a status change, closed
+issues not flagged, agent start keeping an in-progress status, review settling the flag, another workspace's status
+reachable, two requests creating the starting statuses, migration attention and order, `moveAll` position) each
+failed the right test; the frontend fork did 12 more (see its list in the step 15 section). By hand (dev backend on
+port 18081 and Vite on 15174, because **ports 8080 and 5173 were held by an older backend and Vite that this session
+could not stop**): V4 ran on the dev database with old data (a `pg_dump` was taken first, outside the repo): 5 To do,
+12 In Progress (6 awaiting review, 1 failed), 4 Done, exactly the folded old counts; board with "Awaiting review" and
+"Agent failed" labels; Statuses page: added "Code review" (purple, In progress), moved it up twice, the board showed
+the column, a real mouse drag moved a card into it, deleting it asked where its issue goes and moved it to the bottom
+of In Progress. Test data left in the dev database: workspace "Home Check", issue WEB-3 "Write the docs" is now in
+In Progress (it was in To do). Not done by hand: a member (non-admin) on the Statuses page, the dark theme.
 
 Step 14 run: `./gradlew build` 1007 tests (884 backend, 123 daemon; the real-Claude smoke test skipped), frontend
 458 tests (37 files), E2E 1 test passing (the jar ran without any `STORAGE_*` set); `typecheck`, `lint`, `build`
@@ -164,6 +182,57 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
   To measure it in the browser pane, widen the viewport first (`resize_window`): off-screen pointer events trigger
   dnd-kit auto-scroll. A hidden pane never finishes Web Animations, so the drop overlay stays there.
 
+## Statuses (step 15)
+
+- Decided by the user: statuses can be added, edited, deleted; each has a colour; scope is the workspace; the defaults
+  are only To do, In Progress, Done. Decided with the user for the review gate: **category + flag** (not roles on
+  statuses, not dropping the gate).
+- **Category** (`todo`, `in_progress`, `done`) is what the workflow reads; names and colours are free. A workspace always
+  keeps at least one status per category (`status.last_in_category`: the last one cannot be deleted or change
+  category), at most 20 statuses (`StatusService.MAX_STATUSES`), names unique ignoring case (unique index on
+  `lower(name)`), 1 to 30 characters. Nine colours as names (`StatusColor`), the UI maps them to tokens.
+- **Review gate by flag:** `Issue.attention` is `review` or `failed` or null (`Attention`). Agent start: first
+  `in_progress` status (the issue stays when already in one) and flag cleared; completed: flag `review`, status
+  untouched; failed: flag `failed`; an issue in the `done` category is never flagged. Approve → first `done`
+  status, send back → first `todo` status; both need `attention == review` (`issue.not_in_review`, 409). **Any status
+  change clears the flag** (`Issue.moveTo`; `ReviewService` also calls `attend(null)` because the target may be the
+  status the issue is already in). No more `blocked`: a failed run shows "Agent failed" and a system comment.
+- `Status` (domain, was an enum) is a class; `StatusId`, `StatusCategory`, `StatusColor`, `StatusRepository`;
+  `Workflow` (application, package-private) is where use cases ask for statuses: `all(ws)` **creates the three
+  defaults when the workspace has none** (needs a writable transaction, so `StatusService.list` is not read-only),
+  `existing(ws)` only reads (views of issues), `require`, `first(ws, category)`. The creation is
+  `INSERT ... ON CONFLICT DO NOTHING` through `JdbcClient`, safe when two requests race
+  (`twoRequestsCreatingTheStartingStatusesAtOnceLeaveOneOfEach`). There is no workspace-created event on purpose.
+- `StatusService`: list/create/update/delete/reorder; admins and owners only (members read). Validates before it
+  changes anything (in-memory fakes keep object identity, see "Pitfalls met in tests"). Delete with issues needs
+  `moveIssuesTo` (`status.in_use` 409 otherwise); `IssueRepository.moveAll` shifts the whole column in one statement
+  (order kept, below the target's last issue, attention cleared) and does not publish one event per issue: the
+  `StatusChanged` event (live event `status.updated`, `{statusId}`) tells browsers to fetch statuses and issues again.
+- Issue API: `status` is an object `{id, name, color, category}` (`StatusRef` in `Views`), `attention` string or null,
+  requests take `statusId`, list filter `status` takes status IDs, move takes `{statusId, aboveId, belowId}`.
+  `IssueDetails` (contract) has `statusCategory` (`todo|in_progress|done`) instead of `status`; `isClosed()` is the
+  `done` category. `IssueUpdated` carries `statusId`.
+- Migration `issue/V4__statuses.sql`: seeds the three statuses for workspaces that already have issues (others get
+  them on first use), folds the seven old statuses (backlog/todo → To do; in progress/in review/blocked → In Progress,
+  with `attention` review/failed; done/cancelled → Done), keeps the order of merged columns (100 million apart per old
+  column), then drops `issues.status`. Composite FK `(workspace_id, status_id)` and no cascade: a status with issues
+  cannot be deleted behind the application's back. `StatusMigrationTest` runs it on old-shape data in a scratch schema.
+- `DevDataSeeder` uses the first status of each category; the old `in review`/`blocked`/`backlog`/`cancelled` seed
+  issues now sit in the three statuses and have no flag.
+- Test helpers: `Fakes.InMemoryStatuses.named(ws, name)` (creates the defaults, adds a "to do" status on demand);
+  integration `TaskWorkflowTestBase.issueState` returns one word (`in_review` for the review flag, `blocked` for the
+  failed flag, else the category) so the workflow tests still read as before; `createStatus`, `firstStatusOf`.
+- Frontend (built by a fork, reviewed by running everything): `features/status` (schemas, api, hooks, palette,
+  `StatusLozenge`, `StatusDot`, `ColorPicker`, `StatusFormDialog`, `DeleteStatusDialog`, `StatusesPage`), route
+  `/w/:slug/settings/statuses`, `canManageStatuses` in `workspace/permissions.ts`. The board has one column per status
+  from the query; filters drop saved status IDs that no longer exist (so browsers lose an old saved status filter once);
+  `fakeServer` answers `GET .../statuses` with the three defaults (the third default next to unread-count and
+  projects); `AttentionBadge` shows "Awaiting review" / "Agent failed" on cards, rows and the detail panel; the palette
+  test reads `src/index.css` from disk because vitest runs with `css: false`. Orange, teal and pink are new tokens.
+- Open points: reordering is by arrow buttons (no drag); no per-project statuses; the colour of a status is chosen from
+  nine fixed colours; ports 8080/5173 may be held by old dev servers: restart them after this migration (an old backend
+  cannot read the migrated database).
+
 ## Profile and object storage (step 14)
 
 - Decided by the user: the avatar shows everywhere a person appears; page at Settings → Profile
@@ -279,8 +348,8 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
   endpoints.
 - Workspace roles: owner manages anyone, admin manages members only, member nobody; always at least one owner.
   `MemberPolicy` (backend) and `permissions.ts` (frontend) share hand-written truth tables.
-- Issues: any status may follow any other; the board has six columns (cancelled only in the list). Drag and drop sends
-  `{status, aboveId, belowId}` and the server computes a float `position` (renumbers a column when neighbours get too
+- Issues: any status may follow any other; the board has one column per status of the workspace (see "Statuses (step
+  15)"). Drag and drop sends `{statusId, aboveId, belowId}` and the server computes a float `position` (renumbers a column when neighbours get too
   close; a stale drop is 409 `issue.stale_move`). Only the creator, admins and owners delete an issue.
 - Agents: an agent runs work on the computer of whoever owns its runtime, so **a person can only point an agent at their
   own runtime** (even an admin). Creator, admins and owners edit, archive, restore (`AgentPolicy`). Active names are
@@ -290,12 +359,13 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
   dispatched or running. Lease is 60 s; runtimes silent for 90 s go offline; a job every 30 s requeues expired leases
   and fails running tasks of offline runtimes (`runtime_offline`). `@Version` on `agent_tasks`. Daemon calls that
   may be retried (start, complete, fail, messages) are idempotent; reports for a cancelled task are ignored.
-- Review gate: task started, issue to in progress; completed, the result becomes an agent comment and the issue goes to
-  in review; failed, a system comment and blocked. An agent can never mark an issue done. Any member approves or
-  sends back (comment required); both need the issue in review. The send-back comment carries `changesRequested` in
-  `CommentAdded`, so it causes exactly one task.
+- Review gate (by category and flag, see "Statuses (step 15)"): task started, issue to the first in-progress status;
+  completed, the result becomes an agent comment and the issue is flagged `review`; failed, a system comment and the
+  flag `failed`. An agent can never mark an issue done. Any member approves or sends back (comment required); both
+  need the flag `review`. The send-back comment carries `changesRequested` in `CommentAdded`, so it causes exactly
+  one task.
 - Realtime: `GET /api/workspaces/{id}/events` (members only). Events say only what changed (`issue.created|updated|deleted`,
-  `comment.created`, `task.updated`, `task.message`); the client invalidates queries and refetches. The `heartbeat`
+  `comment.created`, `project.updated`, `status.updated`, `task.updated`, `task.message`); the client invalidates queries and refetches. The `heartbeat`
   event is a real event (browsers hide SSE comments), and the client treats 60 s of silence as a dead connection.
 - Frontend: every response is parsed with zod, no `as` and no `any` outside `shared/ui` (lint errors). Colours only as
   tokens in `index.css` (a test forbids raw colours). Query keys always contain the workspace ID. `fakeServer` fails any
@@ -311,6 +381,9 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
 - Real stream-json has more message kinds than the parser shows (`system/thinking_tokens`, `rate_limit_event`,
   thinking blocks); they are skipped on purpose. Only one real recording exists (haiku, 2.1.311).
 - Cancelling a task leaves the issue in its current status (usually in progress) until someone moves it.
+- Statuses: a rename or recolour reaches issues through `status.updated` (the client refetches issues); two admins
+  creating a status with the same name at the same moment can still get a unique violation (500) on the second one;
+  deleting a status does not send one `issue.updated` per moved issue.
 - `AgentTaskStarted` and `AgentTaskCompleted` are handled on different threads; in theory they can swap if they arrive
   within milliseconds and leave the issue in progress. Not seen in practice.
 - Two events racing can make one listener hit a unique violation; Modulith redelivers and the next run skips it.

@@ -6,7 +6,6 @@ import com.orchestragent.issue.application.IssueService.CreateIssue;
 import com.orchestragent.issue.application.IssueService.UpdateIssue;
 import com.orchestragent.issue.domain.IssueFilter;
 import com.orchestragent.issue.domain.Priority;
-import com.orchestragent.issue.domain.Status;
 import com.orchestragent.issue.infrastructure.adapter.in.web.IssueDtos.AssignRequest;
 import com.orchestragent.issue.infrastructure.adapter.in.web.IssueDtos.CreateIssueRequest;
 import com.orchestragent.issue.infrastructure.adapter.in.web.IssueDtos.IssueListResponse;
@@ -47,20 +46,23 @@ class IssueController {
         this.review = review;
     }
 
-    /** Filters: repeat or comma-separate {@code project}, {@code status}, {@code priority} and {@code assignee}. */
+    /**
+     * Filters: repeat or comma-separate {@code project}, {@code status} (status IDs), {@code priority} and
+     * {@code assignee}.
+     */
     @GetMapping
     IssueListResponse list(
             CurrentUser user,
             @PathVariable UUID workspaceId,
             @RequestParam(required = false) List<UUID> project,
-            @RequestParam(required = false) List<String> status,
+            @RequestParam(required = false) List<UUID> status,
             @RequestParam(required = false) List<String> priority,
             @RequestParam(required = false) List<UUID> assignee,
             @RequestParam(defaultValue = "false") boolean unassigned,
             @RequestParam(defaultValue = "" + DEFAULT_LIMIT) int limit) {
         IssueFilter filter = new IssueFilter(
                 project == null ? Set.of() : new HashSet<>(project),
-                parse(status, Status::fromCode),
+                status == null ? Set.of() : new HashSet<>(status),
                 parse(priority, Priority::fromCode),
                 assignee == null ? Set.of() : new HashSet<>(assignee),
                 unassigned);
@@ -74,7 +76,7 @@ class IssueController {
                 request.projectId(),
                 request.title(),
                 request.description(),
-                request.status() == null ? null : Status.fromCode(request.status()),
+                request.statusId(),
                 request.priority() == null ? null : Priority.fromCode(request.priority()),
                 request.assignee() == null ? null : request.assignee().toActor());
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -101,7 +103,7 @@ class IssueController {
         UpdateIssue command = new UpdateIssue(
                 request.title(),
                 request.description(),
-                request.status() == null ? null : Status.fromCode(request.status()),
+                request.statusId(),
                 request.priority() == null ? null : Priority.fromCode(request.priority()));
         return IssueResponse.from(issues.update(user.id(), workspaceId, issueId, command));
     }
@@ -123,7 +125,7 @@ class IssueController {
             @PathVariable UUID issueId,
             @Valid @RequestBody MoveRequest request) {
         return IssueResponse.from(issues.move(
-                user.id(), workspaceId, issueId, Status.fromCode(request.status()), request.aboveId(), request.belowId()));
+                user.id(), workspaceId, issueId, request.statusId(), request.aboveId(), request.belowId()));
     }
 
     /** The review gate: a person accepts the agent's work and the issue is done. */

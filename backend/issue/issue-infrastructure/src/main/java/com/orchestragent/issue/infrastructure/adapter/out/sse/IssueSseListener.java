@@ -6,6 +6,7 @@ import com.orchestragent.issue.contract.IssueCreated;
 import com.orchestragent.issue.contract.IssueDeleted;
 import com.orchestragent.issue.contract.IssueUpdated;
 import com.orchestragent.issue.contract.ProjectChanged;
+import com.orchestragent.issue.contract.StatusChanged;
 import com.orchestragent.platform.sse.SseHub;
 import java.util.Set;
 import java.util.UUID;
@@ -25,11 +26,15 @@ class IssueSseListener {
     static final String ISSUE_DELETED = "issue.deleted";
     static final String COMMENT_CREATED = "comment.created";
     static final String PROJECT_UPDATED = "project.updated";
+    static final String STATUS_UPDATED = "status.updated";
 
     record IssueRef(UUID issueId, String key) {
     }
 
     record ProjectRef(UUID projectId) {
+    }
+
+    record StatusRef(UUID statusId) {
     }
 
     record IssueChange(UUID issueId, Set<String> changedFields) {
@@ -69,6 +74,12 @@ class IssueSseListener {
     @ApplicationModuleListener
     void on(ProjectChanged event) {
         hub.publish(event.workspaceId(), PROJECT_UPDATED, new ProjectRef(event.projectId()));
+    }
+
+    /** Added, edited, reordered or deleted: the client fetches the statuses and the issues (which show them) again. */
+    @ApplicationModuleListener
+    void on(StatusChanged event) {
+        hub.publish(event.workspaceId(), STATUS_UPDATED, new StatusRef(event.statusId()));
     }
 
     @ApplicationModuleListener

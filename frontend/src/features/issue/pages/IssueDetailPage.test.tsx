@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
-import { ACM_PROJECT, ACME, ADA, agent, agentId, comment, issue, issueId, member, MIA } from '@/test/fixtures'
+import { ACM_PROJECT, ACME, ADA, agent, agentId, comment, DONE, IN_PROGRESS, issue, issueId, member, MIA, statusRef } from '@/test/fixtures'
 import { fakeServer, json, noContent, problem, type RecordedRequest } from '@/test/fakeServer'
 import { renderRoutes } from '@/test/render'
 import type { Actor, Issue } from '../schemas'
@@ -19,7 +19,7 @@ const ISSUE: Issue = issue({
   number: 7,
   title: 'Fix the login',
   description: 'Users cannot sign in.\nSecond line.',
-  status: 'in_progress',
+  status: statusRef(IN_PROGRESS),
   priority: 'high',
   assignee: { type: 'member', id: MIA.userId, name: 'Mia', avatarUrl: null },
 })
@@ -75,7 +75,7 @@ describe('issue detail page', () => {
       expect(screen.getByText('ACM-7')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Edit description' })).toHaveTextContent('Users cannot sign in.')
       const details = screen.getByRole('complementary', { name: 'Details' })
-      expect(within(details).getByRole('combobox', { name: 'Status' })).toHaveTextContent('In progress')
+      expect(within(details).getByRole('combobox', { name: 'Status' })).toHaveTextContent('In Progress')
       expect(within(details).getByRole('combobox', { name: 'Priority' })).toHaveTextContent('High')
       expect(within(details).getByRole('combobox', { name: 'Assignee' })).toHaveTextContent('Mia')
       expect(within(details).getByText('ada')).toBeInTheDocument()
@@ -233,7 +233,7 @@ describe('issue detail page', () => {
 
   describe('properties', () => {
     it('changes the status', async () => {
-      const server = fakeServer(handlers({ [`PATCH ${BASE}/${ISSUE.id}`]: () => json(200, { ...ISSUE, status: 'done' }) }))
+      const server = fakeServer(handlers({ [`PATCH ${BASE}/${ISSUE.id}`]: () => json(200, { ...ISSUE, status: statusRef(DONE) }) }))
       await openIssue()
       const user = userEvent.setup()
 
@@ -241,7 +241,7 @@ describe('issue detail page', () => {
       await user.click(await screen.findByRole('option', { name: 'Done' }))
 
       await waitFor(() => expect(server.calls(`PATCH ${BASE}/${ISSUE.id}`)).toHaveLength(1))
-      expect(server.calls(`PATCH ${BASE}/${ISSUE.id}`)[0]?.body).toEqual({ status: 'done' })
+      expect(server.calls(`PATCH ${BASE}/${ISSUE.id}`)[0]?.body).toEqual({ statusId: DONE.id })
       await waitFor(() => expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Done'))
     })
 

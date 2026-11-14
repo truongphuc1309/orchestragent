@@ -2,13 +2,35 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
-import { ACM_PROJECT, ACME, ADA, comment, issue, issueId, task, taskId } from '@/test/fixtures'
+import {
+  ACM_PROJECT,
+  ACME,
+  ADA,
+  comment,
+  DONE,
+  IN_PROGRESS,
+  issue,
+  issueId,
+  status,
+  statusId,
+  statusRef,
+  task,
+  taskId,
+  TODO,
+} from '@/test/fixtures'
 import { fakeServer, json, problem, type RecordedRequest } from '@/test/fakeServer'
 import { renderRoutes } from '@/test/render'
 import type { Comment, Issue } from '../schemas'
 
 const BASE = `/api/workspaces/${ACME.id}`
-const IN_REVIEW: Issue = issue({ id: issueId(7), number: 7, title: 'Fix the login', status: 'in_review' })
+/** An issue an agent finished: it waits for a person whatever its status is called. */
+const IN_REVIEW: Issue = issue({
+  id: issueId(7),
+  number: 7,
+  title: 'Fix the login',
+  status: statusRef(IN_PROGRESS),
+  attention: 'review',
+})
 const APPROVE = `POST ${BASE}/issues/${IN_REVIEW.id}/approve`
 const REQUEST_CHANGES = `POST ${BASE}/issues/${IN_REVIEW.id}/request-changes`
 
@@ -44,7 +66,7 @@ describe('review bar', () => {
   })
 
   describe('when it is shown', () => {
-    it('is there for an issue in review, with both choices', async () => {
+    it('is there for an issue an agent finished, with both choices', async () => {
       fakeServer(handlers(() => IN_REVIEW))
       await openIssue()
 
@@ -53,16 +75,38 @@ describe('review bar', () => {
       expect(within(bar).getByRole('button', { name: 'Request changes' })).toBeInTheDocument()
     })
 
-    it.each(['backlog', 'todo', 'in_progress', 'done', 'blocked', 'cancelled'] as const)(
-      'is not there for an issue that is %s',
-      async (status) => {
-        fakeServer(handlers(() => ({ ...IN_REVIEW, status })))
-        await openIssue()
+    it.each([[null], ['failed' as const]])('is not there when the issue needs review from no one (attention: %s)', async (attention) => {
+      fakeServer(handlers(() => ({ ...IN_REVIEW, attention })))
+      await openIssue()
 
-        await waitFor(() => expect(screen.queryByText('Loading the agent runs…')).not.toBeInTheDocument())
-        expect(screen.queryByRole('region', { name: 'Waiting for your review' })).not.toBeInTheDocument()
-      },
-    )
+      await waitFor(() => expect(screen.queryByText('Loading the agent runs…')).not.toBeInTheDocument())
+      expect(screen.queryByRole('region', { name: 'Waiting for your review' })).not.toBeInTheDocument()
+    })
+
+    it('does not depend on the name of the status: one that is called "In review" shows nothing by itself', async () => {
+      const named = status({ id: statusId(30), name: 'In review', color: 'purple', category: 'in_progress' })
+      fakeServer(handlers(() => ({ ...IN_REVIEW, status: statusRef(named), attention: null })))
+      await openIssue()
+
+      await waitFor(() => expect(screen.queryByText('Loading the agent runs…')).not.toBeInTheDocument())
+      expect(screen.queryByRole('region', { name: 'Waiting for your review' })).not.toBeInTheDocument()
+    })
+
+    it('is there for an issue in any status when an agent finished, a custom one included', async () => {
+      const named = status({ id: statusId(30), name: 'QA', color: 'teal', category: 'in_progress' })
+      fakeServer(handlers(() => ({ ...IN_REVIEW, status: statusRef(named) })))
+      await openIssue()
+
+      expect(await screen.findByRole('region', { name: 'Waiting for your review' })).toBeInTheDocument()
+    })
+
+    it('says on the issue that it awaits review, next to its status', async () => {
+      fakeServer(handlers(() => IN_REVIEW))
+      await openIssue()
+
+      const details = screen.getByRole('complementary', { name: 'Details' })
+      expect(await within(details).findByText('Awaiting review')).toBeInTheDocument()
+    })
   })
 
   describe('approving', () => {
@@ -71,7 +115,7 @@ describe('review bar', () => {
       const server = fakeServer(
         handlers(() => current, {
           [APPROVE]: () => {
-            current = { ...IN_REVIEW, status: 'done' }
+            current = { ...IN_REVIEW, status: statusRef(DONE), attention: null }
             return json(200, current)
           },
         }),
@@ -111,7 +155,7 @@ describe('review bar', () => {
         handlers(() => current, {
           [`GET ${BASE}/issues/${IN_REVIEW.id}/comments`]: () => json(200, comments),
           [REQUEST_CHANGES]: () => {
-            current = { ...IN_REVIEW, status: 'todo' }
+            current = { ...IN_REVIEW, status: statusRef(TODO), attention: null }
             comments = [added]
             return json(200, current)
           },
@@ -194,7 +238,7 @@ describe('review bar', () => {
   })
 
   it('appears after an agent finishes, without a reload', async () => {
-    let current: Issue = { ...IN_REVIEW, status: 'in_progress' }
+    let current: Issue = { ...IN_REVIEW, attention: null }
     const runs = task({ id: taskId(1), issueId: IN_REVIEW.id, status: 'running', startedAt: '2026-01-08T10:00:00Z' })
     fakeServer(
       handlers(() => current, {

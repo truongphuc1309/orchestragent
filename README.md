@@ -68,14 +68,14 @@ crosses schemas; a test enforces this.
 
 Every workspace member can create, edit, assign, move and comment on issues; only the creator, admins and owners
 delete one. Every issue belongs to a project and is named by the project key and a number counted per project
-(`WEB-12`, see step 13). Status is one of
-`backlog, todo, in_progress, in_review, done, blocked, cancelled` (any status may follow any other); priority is one of
-`none, low, medium, high, urgent`. Issues can only be assigned to members until agents arrive in step 7.
+(`WEB-12`, see step 13). An issue is in one **status** of its workspace (see "Statuses" below; any status may follow
+any other); priority is one of `none, low, medium, high, urgent`. Issues can only be assigned to members until agents
+arrive in step 7.
 
-REST under `/api/workspaces/{id}/issues`: `GET` (filters `project`, `status`, `priority`, `assignee`, `unassigned`, `limit`;
+REST under `/api/workspaces/{id}/issues`: `GET` (filters `project`, `status` (status IDs), `priority`, `assignee`, `unassigned`, `limit`;
 returns `{items, total}`, newest first, at most 1000), `POST` (`projectId` required), `GET /{issueId}`, `GET /key/{key}`
 (`WEB-12`), `PATCH /{issueId}`,
-`PUT /{issueId}/assignee`, `POST /{issueId}/move` (`{status, aboveId, belowId}`: the server computes the position between
+`PUT /{issueId}/assignee`, `POST /{issueId}/move` (`{statusId, aboveId, belowId}`: the server computes the position between
 the two neighbours and renumbers a column when they get too close; a stale drop answers `409 issue.stale_move`),
 `DELETE /{issueId}`, and `GET|POST /{issueId}/comments`. Other contexts hear about changes through the integration
 events `IssueCreated`, `IssueUpdated`, `IssueAssigneeChanged`, `IssueDeleted` and `CommentAdded` (module `issue-contract`).
@@ -119,11 +119,30 @@ Issues can be assigned to agents: the issue context asks the agent context throu
 the purple spark). The web app has Agents and Runtimes pages; the Runtimes page also explains how to connect a
 computer.
 
+### Statuses (editable, per workspace)
+
+Statuses belong to a workspace: owners and admins add, rename, recolour, reorder and delete them in Settings >
+Statuses (`/w/:slug/settings/statuses`); every member reads them. A new workspace starts with **To do**, **In
+Progress** and **Done** (created the first time something needs them). Each status has a name (1 to 30 characters,
+unique ignoring case), one of nine colours (`gray, blue, green, yellow, orange, red, purple, teal, pink`, mapped to design
+tokens in the UI) and a **category**: `todo`, `in_progress` or `done`. The workflow looks only at the category, and a
+workspace always keeps at least one status of each, so a status that is the last of its category can neither be
+deleted nor change category. A workspace has at most 20 statuses. Deleting a status that has issues needs
+`?moveTo=<status>`: its issues go to the bottom of that column in their old order.
+
+REST under `/api/workspaces/{id}/statuses`: `GET` (with `issueCount` per status), `POST {name, color, category}`,
+`PATCH /{statusId}`, `DELETE /{statusId}?moveTo=`, `PUT /order {ids}` (every status once). An issue carries its status
+as `{id, name, color, category}` and an `attention` (`review`, `failed` or `null`). The live event `status.updated`
+makes browsers fetch the statuses and the issues again. When statuses arrived (migration `issue/V4__statuses.sql`),
+the old seven fixed statuses were folded into the three starting ones: backlog and todo into To do; in progress, in
+review and blocked into In Progress (in review and blocked became `attention: review` and `failed`); done and cancelled
+into Done. Cards of columns that merged kept their order.
+
 ### Agent tasks, the daemon API and the review gate (step 8)
 
 A **task** is one run of an agent on an issue. Tasks are made from what happens on issues (the rules are in
 `TaskPlanner`, one test per row of the table in `PLAN.md`): assigning an issue to an agent queues a task unless the
-issue is done or cancelled; a person's comment queues one unless one is already waiting; sending work back from
+issue is in the "done" category; a person's comment queues one unless one is already waiting; sending work back from
 review queues one (trigger `changes_requested`); comments of agents and of the system never do, so agents cannot set
 each other off in a loop; unassigning, reassigning or deleting cancels the agent's tasks, and so does archiving the
 agent. An issue never has two waiting tasks (a partial unique index), and every event makes at most one task (the task
@@ -143,15 +162,18 @@ own; someone else's runtime or task is "not found". A person who left the worksp
 over the agent (name, instructions, model), the issue, its comments and, when the agent worked on the issue before,
 the session and folder to resume.
 
-**Review gate**: when a task completes, the agent's result becomes a comment of the agent and the issue moves to
-"in review"; when it fails, a system comment says why and the issue moves to "blocked"; when it starts, the issue moves
-to "in progress". An agent can never mark an issue done: a member calls `POST /issues/{id}/approve` (done) or
-`POST /issues/{id}/request-changes {comment}` (back to "to do", the comment is required and starts a new run). Both need
-the issue to be in review.
+**Review gate**: the gate does not depend on the names of the statuses, only on their category and on the issue's
+`attention` flag. When a task completes, the agent's result becomes a comment of the agent and the issue gets
+`attention: "review"` (its status is left alone); when it fails, a system comment says why and the issue gets
+`attention: "failed"`; when it starts, the issue moves to the first status of the "in progress" category (it stays
+where it is when it already is in one) and the flag is cleared. An issue that was already closed (a "done" status) is
+not flagged. An agent can never mark an issue done: a member calls `POST /issues/{id}/approve` (first "done" status)
+or `POST /issues/{id}/request-changes {comment}` (first "to do" status, the comment is required and starts a new
+run). Both need the issue to await review. Any change of status (a drag on the board, an edit) also clears the flag.
 
 Web API under `/api/workspaces/{id}/tasks`: `GET ?issueId=`, `GET /{taskId}/messages?after=`, `POST /{taskId}/cancel`,
 `POST /{taskId}/retry`. The issue page has an "Agent runs" panel (state, duration, tokens, cost, the live log, Cancel
-and Retry) and, for an issue in review, the review bar. The live updates of step 6 carry `task.updated` and
+and Retry) and, for an issue awaiting review, the review bar. The live updates of step 6 carry `task.updated` and
 `task.message`.
 
 ### The daemon (step 9)
@@ -286,7 +308,7 @@ to the browser console.
 
 **Seed data.** With the `dev` profile, an empty database gets a demo user and a workspace on the first start
 (`DevDataSeeder`): sign in as `demo@example.com` with the fixed `DEV_LOGIN_CODE`. The workspace "Demo" has two
-projects ("Web app" `WEB` and "Backend" `API`), eight issues in every status spread over them, and a few comments. It runs once (nothing happens when the demo user exists) and never stops
+projects ("Web app" `WEB` and "Backend" `API`), eight issues in the three starting statuses spread over them, and a few comments. It runs once (nothing happens when the demo user exists) and never stops
 the application if it fails; turn it off with `--orchestragent.dev-seed.enabled=false`. No agent is seeded, because
 an agent needs a runtime and a runtime exists only after a daemon on a computer registers: create the first agent in
 the web app after `orchestragent-daemon start` (see the demo script below).
@@ -294,7 +316,7 @@ the web app after `orchestragent-daemon start` (see the demo script below).
 **End-to-end test** (`e2e/`, Playwright). One story, in a real browser, against the real thing: sign in with the dev
 code, create a workspace, create a project (key `E2E`), connect a daemon (mock provider), create an agent, create an
 issue assigned to it from the Issues page (it becomes `E2E-1`), wait for
-"In review", request changes, wait for "In review" again, approve, see "Done", and find the notification in the inbox.
+"Waiting for your review", request changes, wait for it again, approve, see "Done", and find the notification in the inbox.
 No AI model is called.
 
 ```bash
@@ -447,7 +469,7 @@ sequenceDiagram
         S-->>W: SSE task.message, the live log grows
     end
     D->>S: POST /tasks/{id}/complete (result, tokens, cost)
-    S-->>S: result becomes an agent comment, issue: in review
+    S-->>S: result becomes an agent comment, issue awaits review
     S-->>W: SSE, plus a notification for the creator
     alt approve
         P->>W: Approve
@@ -497,11 +519,13 @@ About ten minutes, with the mock provider (no AI model, no cost). Start with `do
    `orchestragent-daemon start --providers mock`.
 6. Runtimes: the computer appears as online. Agents > Create agent ("Mock Writer", pick the runtime).
 7. Open "Write the API documentation" (or create an issue) and assign it to the agent. Watch the status go to "In
-   progress", the live log fill, the agent's comment appear and the status go to "In review".
-8. Request changes with a comment: a second run starts in the same folder and resumes the same session. When it is in
+   progress", the live log fill, the agent's comment appear and the "Awaiting review" label show up.
+8. Request changes with a comment: a second run starts in the same folder and resumes the same session. When it awaits
    review again, press Approve: the issue is done.
 9. Inbox shows what happened (with a badge while unread), Usage shows runs, tokens and cost per day and per agent.
-10. Put `[mock:fail]` in a comment to see a failed run: the issue goes to "Blocked" with a system comment.
+10. Put `[mock:fail]` in a comment to see a failed run: the issue gets the "Agent failed" label and a system comment.
+11. Settings > Statuses: add a status (name, colour, category), put it where you want it on the board, and delete it
+    again (its issues move to a status you choose).
 
 For a run with the real Claude Code, start the daemon with `--providers claude` instead (it costs money; give it a
 small issue first).

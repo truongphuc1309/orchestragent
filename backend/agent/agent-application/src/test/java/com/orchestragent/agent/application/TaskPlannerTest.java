@@ -125,19 +125,17 @@ class TaskPlannerTest {
     }
 
     @Test
-    void noTaskForADoneOrCancelledIssue() {
-        for (String closed : new String[] {"done", "cancelled"}) {
-            IssueDetails issue = issues.add(workspace, 2, ActorType.AGENT, builder.id().value(), closed);
+    void noTaskForAnIssueInTheDoneCategory() {
+        IssueDetails issue = issues.add(workspace, 2, ActorType.AGENT, builder.id().value(), "done");
 
-            planner.assigneeChanged(assignedTo(issue, builder));
+        planner.assigneeChanged(assignedTo(issue, builder));
 
-            assertThat(tasksOf(issue)).as(closed).isEmpty();
-        }
+        assertThat(tasksOf(issue)).isEmpty();
     }
 
     @Test
-    void everyOtherOpenStatusGetsATask() {
-        for (String open : new String[] {"backlog", "todo", "in_progress", "in_review", "blocked"}) {
+    void everyOtherCategoryGetsATask() {
+        for (String open : new String[] {"todo", "in_progress"}) {
             IssueDetails issue = issues.add(workspace, 3, ActorType.AGENT, builder.id().value(), open);
 
             planner.assigneeChanged(assignedTo(issue, builder));

@@ -234,7 +234,7 @@ final class TaskFakes {
         IssueDetails assign(IssueDetails issue, ActorType type, UUID assigneeId) {
             IssueDetails changed = new IssueDetails(
                     issue.id(), issue.workspaceId(), issue.projectId(), issue.key(), issue.number(), issue.title(), issue.description(),
-                    issue.status(), type, assigneeId,
+                    issue.statusCategory(), type, assigneeId,
                     issue.creatorType(), issue.creatorId());
             byId.put(issue.id(), changed);
             return changed;

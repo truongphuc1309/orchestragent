@@ -3,21 +3,22 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Plus } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
+import { StatusLozenge } from '@/features/status/components/StatusLozenge'
+import type { StatusRef } from '@/features/status/schemas'
 import type { IssueEditing } from '../editing'
-import { STATUS_LABEL, type Issue, type Status } from '../schemas'
-import { StatusLozenge } from './StatusLozenge'
+import type { Issue } from '../schemas'
 import { SortableIssueCard } from './IssueCard'
 
 export const COLUMN_ID_PREFIX = 'column:'
 
 interface Props {
-  status: Status
+  status: StatusRef
   issues: Issue[]
   workspaceSlug: string
   /** Project names by project ID; given when the board mixes projects, so each card names its own. */
   projectNames?: ReadonlyMap<string, string>
   editing: IssueEditing
-  onCreate?: (status: Status) => void
+  onCreate?: (statusId: string) => void
 }
 
 /**
@@ -25,15 +26,15 @@ interface Props {
  * the board; when its cards do not fit, the list of cards scrolls and the heading stays.
  */
 export function BoardColumn({ status, issues, workspaceSlug, projectNames, editing, onCreate }: Props) {
-  const { setNodeRef, isOver } = useDroppable({ id: `${COLUMN_ID_PREFIX}${status}`, data: { status } })
+  const { setNodeRef, isOver } = useDroppable({ id: `${COLUMN_ID_PREFIX}${status.id}`, data: { status: status.id } })
 
   return (
     <section
-      aria-label={STATUS_LABEL[status]}
+      aria-label={status.name}
       className={cn('flex w-72 shrink-0 flex-col gap-2 rounded-md bg-muted p-2', isOver && 'bg-selected')}
     >
       <header className="flex items-center gap-2 px-1">
-        <StatusLozenge status={status} />
+        <StatusLozenge status={status} className="max-w-full truncate" />
         <span className="text-xs text-muted-foreground" aria-label={`${issues.length} issues`}>
           {issues.length}
         </span>
@@ -42,8 +43,8 @@ export function BoardColumn({ status, issues, workspaceSlug, projectNames, editi
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Create issue in ${STATUS_LABEL[status]}`}
-            onClick={() => onCreate(status)}
+            aria-label={`Create issue in ${status.name}`}
+            onClick={() => onCreate(status.id)}
           >
             <Plus />
           </Button>
@@ -59,7 +60,7 @@ export function BoardColumn({ status, issues, workspaceSlug, projectNames, editi
             <SortableIssueCard
               key={issue.id}
               issue={issue}
-              status={status}
+              columnId={status.id}
               workspaceSlug={workspaceSlug}
               projectName={projectNames?.get(issue.projectId)}
               editing={editing}

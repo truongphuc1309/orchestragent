@@ -367,7 +367,7 @@ class DaemonApiTest extends TaskWorkflowTestBase {
         assertStaysTrue(() -> {
             try {
                 assertThat(commentBodies(issue)).doesNotContain("Too late");
-                assertThat(issueStatus(issue)).isNotEqualTo("in_review");
+                assertThat(issueState(issue)).isNotEqualTo("in_review");
             } catch (Exception e) {
                 throw new AssertionError(e);
             }
@@ -475,7 +475,7 @@ class DaemonApiTest extends TaskWorkflowTestBase {
         String task = awaitNewestTask(issue, "queued");
         claim(miaToken, 1, runtimeId);
         start(miaToken, task);
-        awaitIssueStatus(issue, "in_progress");
+        awaitIssueState(issue, "in_progress");
         jdbc.sql("update agent.runtimes set last_heartbeat_at = :at where id = :id")
                 .param("at", Timestamp.from(Instant.now().minusSeconds(200)))
                 .param("id", UUID.fromString(runtimeId))
@@ -488,7 +488,7 @@ class DaemonApiTest extends TaskWorkflowTestBase {
         assertThat(taskStatusFor(miaToken, task)).isEqualTo("failed");
         String body = tasksBody(issue);
         assertThat(JsonPath.<String>read(body, "$[0].failureReason")).isEqualTo("runtime_offline");
-        awaitIssueStatus(issue, "blocked");
+        awaitIssueState(issue, "blocked");
         await().atMost(PATIENCE).untilAsserted(() ->
                 assertThat(commentBodies(issue)).anyMatch(text -> text.contains("its computer went offline")));
     }

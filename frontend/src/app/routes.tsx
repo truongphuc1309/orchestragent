@@ -9,6 +9,7 @@ import { IssuesPage } from '@/features/issue/pages/IssuesPage'
 import { ProfilePage } from '@/features/profile/pages/ProfilePage'
 import { ProjectIssuesPage } from '@/features/project/pages/ProjectIssuesPage'
 import { ProjectsPage } from '@/features/project/pages/ProjectsPage'
+import { StatusesPage } from '@/features/status/pages/StatusesPage'
 import { TokensPage } from '@/features/tokens/pages/TokensPage'
 import { UsagePage } from '@/features/usage/pages/UsagePage'
 import { AcceptInvitationPage } from '@/features/workspace/pages/AcceptInvitationPage'
@@ -44,6 +45,7 @@ export const routes: RouteObject[] = [
           { path: 'usage', element: <UsagePage /> },
           { path: 'settings', element: <Navigate to="members" replace /> },
           { path: 'settings/members', element: <MembersPage /> },
+          { path: 'settings/statuses', element: <StatusesPage /> },
           { path: 'settings/tokens', element: <TokensPage /> },
           { path: 'settings/profile', element: <ProfilePage /> },
         ],

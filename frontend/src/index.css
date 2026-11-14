@@ -61,6 +61,12 @@
     --color-lozenge-danger-foreground: var(--lozenge-danger-foreground);
     --color-lozenge-discovery: var(--lozenge-discovery);
     --color-lozenge-discovery-foreground: var(--lozenge-discovery-foreground);
+    --color-lozenge-orange: var(--lozenge-orange);
+    --color-lozenge-orange-foreground: var(--lozenge-orange-foreground);
+    --color-lozenge-teal: var(--lozenge-teal);
+    --color-lozenge-teal-foreground: var(--lozenge-teal-foreground);
+    --color-lozenge-pink: var(--lozenge-pink);
+    --color-lozenge-pink-foreground: var(--lozenge-pink-foreground);
 
     /* Issue priority icons */
     --color-priority-urgent: var(--priority-urgent);
@@ -135,6 +141,12 @@
     --lozenge-danger-foreground: #ae2e24;
     --lozenge-discovery: #dfd8fd;
     --lozenge-discovery-foreground: #5e4db2;
+    --lozenge-orange: #fedec8;
+    --lozenge-orange-foreground: #a54800;
+    --lozenge-teal: #c6edfb;
+    --lozenge-teal-foreground: #206a83;
+    --lozenge-pink: #fdd0ec;
+    --lozenge-pink-foreground: #943d73;
 
     --priority-urgent: #c9372c;
     --priority-high: #e56910;
@@ -197,6 +209,12 @@
     --lozenge-danger-foreground: #fd9891;
     --lozenge-discovery: #352c63;
     --lozenge-discovery-foreground: #b8acf6;
+    --lozenge-orange: #4d2a0b;
+    --lozenge-orange-foreground: #fca56a;
+    --lozenge-teal: #164555;
+    --lozenge-teal-foreground: #9dd9ee;
+    --lozenge-pink: #50253f;
+    --lozenge-pink-foreground: #f797d2;
 
     --priority-urgent: #f15b50;
     --priority-high: #f38a3f;

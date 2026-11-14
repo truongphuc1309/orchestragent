@@ -5,6 +5,7 @@ import { connectEventStream } from '@/shared/api/eventStream'
 import { inboxKeys } from '@/features/inbox/hooks'
 import { issueKeys } from '@/features/issue/hooks'
 import { projectKeys } from '@/features/project/hooks'
+import { statusKeys } from '@/features/status/keys'
 import { taskKeys } from '@/features/task/hooks'
 import { usageKeys } from '@/features/usage/hooks'
 import { queryKeys } from './hooks'
@@ -17,6 +18,7 @@ import { queryKeys } from './hooks'
 const issueEvent = z.object({ issueId: z.uuid() })
 const taskEvent = z.object({ issueId: z.uuid(), taskId: z.uuid() })
 const projectEvent = z.object({ projectId: z.uuid() })
+const statusEvent = z.object({ statusId: z.uuid() })
 const EVENT_NAMES = [
   'issue.created',
   'issue.updated',
@@ -26,6 +28,7 @@ const EVENT_NAMES = [
   'task.message',
   'inbox.updated',
   'project.updated',
+  'status.updated',
 ] as const
 
 /**
@@ -76,6 +79,13 @@ export function applyWorkspaceEvent(queryClient: QueryClient, workspaceId: strin
       // A project was created, renamed, archived or restored: the project lists, pages and pickers.
       if (projectEvent.safeParse(data).success) {
         void queryClient.invalidateQueries({ queryKey: projectKeys.all(workspaceId) })
+      }
+      break
+    case 'status.updated':
+      // A status was added, renamed, recoloured, reordered or deleted: the statuses, and the issues that carry them.
+      if (statusEvent.safeParse(data).success) {
+        void queryClient.invalidateQueries({ queryKey: statusKeys.all(workspaceId) })
+        void queryClient.invalidateQueries({ queryKey: issueKeys.all(workspaceId) })
       }
       break
   }

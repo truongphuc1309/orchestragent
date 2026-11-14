@@ -10,8 +10,10 @@ import com.orchestragent.issue.domain.CommentRepository;
 import com.orchestragent.issue.domain.Issue;
 import com.orchestragent.issue.domain.IssueId;
 import com.orchestragent.issue.domain.IssueRepository;
+import com.orchestragent.issue.domain.Status;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -24,17 +26,20 @@ class IssueDirectoryService implements IssueDirectory {
     private final IssueRepository issues;
     private final CommentRepository comments;
     private final ActorNames names;
+    private final Workflow workflow;
 
-    IssueDirectoryService(IssueRepository issues, CommentRepository comments, ActorNames names) {
+    IssueDirectoryService(IssueRepository issues, CommentRepository comments, ActorNames names, Workflow workflow) {
         this.issues = issues;
         this.comments = comments;
         this.names = names;
+        this.workflow = workflow;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<IssueDetails> find(UUID workspaceId, UUID issueId) {
-        return issues.find(workspaceId, new IssueId(issueId)).map(IssueDirectoryService::details);
+        Map<UUID, Status> statuses = workflow.existing(workspaceId);
+        return issues.find(workspaceId, new IssueId(issueId)).map(issue -> details(issue, statuses));
     }
 
     @Override
@@ -62,7 +67,8 @@ class IssueDirectoryService implements IssueDirectory {
                 .toList();
     }
 
-    private static IssueDetails details(Issue issue) {
+    private static IssueDetails details(Issue issue, Map<UUID, Status> statuses) {
+        Status status = statuses.get(issue.statusId().value());
         Actor assignee = issue.assignee();
         return new IssueDetails(
                 issue.id().value(),
@@ -72,7 +78,7 @@ class IssueDirectoryService implements IssueDirectory {
                 issue.number(),
                 issue.title(),
                 issue.description(),
-                issue.status().code(),
+                status.category().code(),
                 assignee == null ? null : contract(assignee.type()),
                 assignee == null ? null : assignee.id(),
                 contract(issue.creator().type()),

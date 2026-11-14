@@ -1,8 +1,10 @@
 package com.orchestragent.issue.application;
 
 import com.orchestragent.issue.domain.ActorType;
+import com.orchestragent.issue.domain.Attention;
 import com.orchestragent.issue.domain.Priority;
-import com.orchestragent.issue.domain.Status;
+import com.orchestragent.issue.domain.StatusCategory;
+import com.orchestragent.issue.domain.StatusColor;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +23,17 @@ public final class Views {
     public record ActorView(ActorType type, UUID id, String name, String avatarUrl) {
     }
 
-    /** {@code key} is {@code WEB-12}: the key of the project and {@code number}. */
+    /** The status of an issue, as much of it as a card or a row needs. */
+    public record StatusRef(UUID id, String name, StatusColor color, StatusCategory category) {
+    }
+
+    /** A status of the workspace's board; {@code issueCount} is how many issues are in it. */
+    public record StatusView(
+            UUID id, String name, StatusColor color, StatusCategory category, int position, long issueCount) {
+    }
+
+    /** {@code key} is {@code WEB-12}: the key of the project and {@code number}. {@code attention} is
+     * why a person is needed (an agent's work awaits review, or its run failed), or null. */
     public record IssueView(
             UUID id,
             UUID workspaceId,
@@ -30,7 +42,8 @@ public final class Views {
             int number,
             String title,
             String description,
-            Status status,
+            StatusRef status,
+            Attention attention,
             Priority priority,
             ActorView assignee,
             ActorView creator,

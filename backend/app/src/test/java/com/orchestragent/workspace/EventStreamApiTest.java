@@ -200,7 +200,11 @@ class EventStreamApiTest extends IntegrationTest {
         mvc.perform(as(json(put(base + "/" + issueId + "/assignee"),
                         "{\"assignee\":{\"type\":\"member\",\"id\":\"" + ownerId + "\"}}"), owner))
                 .andExpect(status().isOk());
-        mvc.perform(as(json(post(base + "/" + issueId + "/move"), "{\"status\":\"done\"}"), owner))
+        String doneId = JsonPath.<List<String>>read(
+                        mvc.perform(get("/api/workspaces/" + workspaceId + "/statuses").cookie(owner)).andReturn().getResponse().getContentAsString(),
+                        "$[?(@.category=='done')].id")
+                .getFirst();
+        mvc.perform(as(json(post(base + "/" + issueId + "/move"), "{\"statusId\":\"" + doneId + "\"}"), owner))
                 .andExpect(status().isOk());
         mvc.perform(as(json(post(base + "/" + issueId + "/comments"), "{\"body\":\"hello\"}"), owner))
                 .andExpect(status().isCreated());
@@ -223,6 +227,30 @@ class EventStreamApiTest extends IntegrationTest {
         assertThat(changes).anySatisfy(fields -> assertThat(fields).contains("status").contains("position"));
         assertThat(events.stream().filter(e -> e.name().equals("comment.created")).findFirst().orElseThrow().field("$.commentId"))
                 .isNotBlank();
+    }
+
+    @Test
+    void everyChangeToTheStatusesIsAnnouncedSoTabsFetchThemAndTheirIssuesAgain() throws Exception {
+        String base = "/api/workspaces/" + workspaceId + "/statuses";
+        String listed = mvc.perform(get(base).cookie(owner)).andReturn().getResponse().getContentAsString();
+        String todo = JsonPath.read(listed, "$[0].id");
+        String inProgress = JsonPath.read(listed, "$[1].id");
+        String done = JsonPath.read(listed, "$[2].id");
+        MvcResult stream = listen(workspaceId, member);
+
+        String created = JsonPath.read(
+                mvc.perform(as(json(post(base), "{\"name\":\"Review\",\"color\":\"purple\",\"category\":\"in_progress\"}"), owner))
+                        .andExpect(status().isCreated())
+                        .andReturn().getResponse().getContentAsString(),
+                "$.id");
+        mvc.perform(as(json(patch(base + "/" + created), "{\"color\":\"red\"}"), owner)).andExpect(status().isOk());
+        mvc.perform(as(json(put(base + "/order"),
+                        "{\"ids\":[\"" + created + "\",\"" + todo + "\",\"" + inProgress + "\",\"" + done + "\"]}"), owner))
+                .andExpect(status().isOk());
+        mvc.perform(as(delete(base + "/" + created), owner)).andExpect(status().isNoContent());
+
+        awaitNames(stream, "status.updated", "status.updated", "status.updated", "status.updated");
+        assertThat(received(stream)).allSatisfy(event -> assertThat(event.field("$.statusId")).isNotBlank());
     }
 
     @Test

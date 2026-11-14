@@ -5,8 +5,9 @@ import { Link } from 'react-router'
 import { cn } from '@/shared/lib/utils'
 import { assigneeRef } from '../assignee'
 import type { IssueEditing } from '../editing'
-import type { Issue, Status } from '../schemas'
+import type { Issue } from '../schemas'
 import { ActorAvatar } from './ActorAvatar'
+import { AttentionBadge } from './AttentionBadge'
 import { EditableTitleLink } from './EditableTitleLink'
 import { AssigneeSelect, PrioritySelect } from './IssueFields'
 import { PriorityIcon } from './PriorityIcon'
@@ -45,6 +46,11 @@ export function IssueCardView({ issue, workspaceSlug, projectName, editing, drag
         <Link to={href} className={cn(TITLE_CLASS, 'text-foreground no-underline hover:no-underline')} draggable={false}>
           {issue.title}
         </Link>
+      )}
+      {issue.attention !== null && (
+        <div>
+          <AttentionBadge attention={issue.attention} />
+        </div>
       )}
       {projectName !== undefined && (
         <span className="flex items-center gap-1 text-xs text-muted-foreground" title={`Project: ${projectName}`}>
@@ -92,16 +98,16 @@ export function IssueCardView({ issue, workspaceSlug, projectName, editing, drag
 }
 
 /**
- * A card that can be dragged inside its column and into other columns. {@code status} is the column the card is
- * shown in: while it is dragged that may already be another column than the issue's status.
+ * A card that can be dragged inside its column and into other columns. {@code columnId} is the status ID of the
+ * column the card is shown in: while it is dragged that may already be another column than the issue's status.
  */
 export function SortableIssueCard({
-  status,
+  columnId,
   ...card
-}: Omit<CardProps, 'dragging'> & { status: Status }) {
+}: Omit<CardProps, 'dragging'> & { columnId: string }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.issue.id,
-    data: { status },
+    data: { status: columnId },
   })
   const { onKeyDown, ...pointerListeners } = listeners ?? {}
 

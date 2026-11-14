@@ -175,9 +175,37 @@ public abstract class TaskWorkflowTestBase extends IntegrationTest {
         return createIssue(title, "todo");
     }
 
-    protected String createIssue(String title, String statusCode) throws Exception {
+    /** An issue in the first status of the category ({@code todo}, {@code in_progress} or {@code done}). */
+    protected String createIssue(String title, String category) throws Exception {
+        return createIssueIn(title, firstStatusOf(category));
+    }
+
+    protected String createIssueIn(String title, String statusId) throws Exception {
         return JsonPath.read(
-                mvc.perform(as(json(post(issuesBase), "{\"projectId\":\"" + projectIn(workspaceId, mia) + "\",\"title\":\"" + title + "\",\"description\":\"Details of " + title + "\",\"status\":\"" + statusCode + "\"}"), mia))
+                mvc.perform(as(json(post(issuesBase), "{\"projectId\":\"" + projectIn(workspaceId, mia) + "\",\"title\":\"" + title + "\",\"description\":\"Details of " + title + "\",\"statusId\":\"" + statusId + "\"}"), mia))
+                        .andExpect(status().isCreated())
+                        .andReturn().getResponse().getContentAsString(),
+                "$.id");
+    }
+
+    /** The ID of the first status of the workspace that is in the category. */
+    protected String firstStatusOf(String category) throws Exception {
+        return JsonPath.<List<String>>read(
+                        mvc.perform(get(statusesBase()).cookie(mia)).andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString(),
+                        "$[?(@.category=='" + category + "')].id")
+                .getFirst();
+    }
+
+    protected String statusesBase() {
+        return "/api/workspaces/" + workspaceId + "/statuses";
+    }
+
+    /** Adds a status as the owner and returns its ID. */
+    protected String createStatus(String name, String color, String category) throws Exception {
+        return JsonPath.read(
+                mvc.perform(as(json(post(statusesBase()),
+                                "{\"name\":\"" + name + "\",\"color\":\"" + color + "\",\"category\":\"" + category + "\"}"), olivia))
                         .andExpect(status().isCreated())
                         .andReturn().getResponse().getContentAsString(),
                 "$.id");
@@ -199,11 +227,19 @@ public abstract class TaskWorkflowTestBase extends IntegrationTest {
                 .andExpect(status().isCreated());
     }
 
-    protected String issueStatus(String issueId) throws Exception {
-        return JsonPath.read(
-                mvc.perform(get(issuesBase + "/" + issueId).cookie(mia)).andExpect(status().isOk())
-                        .andReturn().getResponse().getContentAsString(),
-                "$.status");
+    /**
+     * Where the issue is in the workflow, in one word: {@code in_review} when an agent's work awaits a decision,
+     * {@code blocked} when its run failed, otherwise the category of the status ({@code todo},
+     * {@code in_progress} or {@code done}).
+     */
+    protected String issueState(String issueId) throws Exception {
+        String body = mvc.perform(get(issuesBase + "/" + issueId).cookie(mia)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String attention = JsonPath.read(body, "$.attention");
+        if (attention != null) {
+            return "review".equals(attention) ? "in_review" : "blocked";
+        }
+        return JsonPath.read(body, "$.status.category");
     }
 
     protected String tasksBody(String issueId) throws Exception {
@@ -250,8 +286,8 @@ public abstract class TaskWorkflowTestBase extends IntegrationTest {
         }
     }
 
-    protected void awaitIssueStatus(String issueId, String statusCode) {
-        await().atMost(PATIENCE).untilAsserted(() -> assertThat(issueStatus(issueId)).isEqualTo(statusCode));
+    protected void awaitIssueState(String issueId, String state) {
+        await().atMost(PATIENCE).untilAsserted(() -> assertThat(issueState(issueId)).isEqualTo(state));
     }
 
     /** Asserts that something does not happen: the state has to hold for a moment, not just right now. */

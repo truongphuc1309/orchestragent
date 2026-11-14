@@ -2,6 +2,7 @@ import { formatDate } from '@/shared/lib/format'
 import { assigneeRef } from '../assignee'
 import { useIssueEditing } from '../editing'
 import type { Issue } from '../schemas'
+import { AttentionBadge } from './AttentionBadge'
 import { EditableTitleLink } from './EditableTitleLink'
 import { AssigneeSelect, PrioritySelect, StatusSelect } from './IssueFields'
 
@@ -43,7 +44,7 @@ export function IssueList({
                 Project
               </th>
             )}
-            <th scope="col" className="w-36 px-3 py-2 font-semibold">
+            <th scope="col" className="w-52 px-3 py-2 font-semibold">
               Status
             </th>
             <th scope="col" className="w-48 px-3 py-2 font-semibold">
@@ -79,12 +80,16 @@ export function IssueList({
                 </td>
               )}
               <td className="px-1 py-1">
-                <StatusSelect
-                  compact
-                  label="Status"
-                  value={issue.status}
-                  onChange={(status) => editing.setStatus(issue, status)}
-                />
+                <div className="flex items-center gap-1">
+                  <StatusSelect
+                    compact
+                    label="Status"
+                    value={issue.status}
+                    statuses={editing.statuses}
+                    onChange={(statusId) => editing.setStatus(issue, statusId)}
+                  />
+                  <AttentionBadge attention={issue.attention} />
+                </div>
               </td>
               <td className="px-1 py-1">
                 <AssigneeSelect

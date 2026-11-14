@@ -22,7 +22,8 @@ public final class Issue {
     private final Instant createdAt;
     private String title;
     private String description;
-    private Status status;
+    private StatusId statusId;
+    private Attention attention;
     private Priority priority;
     private Actor assignee;
     private double position;
@@ -35,7 +36,8 @@ public final class Issue {
             IssueKey key,
             String title,
             String description,
-            Status status,
+            StatusId statusId,
+            Attention attention,
             Priority priority,
             Actor assignee,
             Actor creator,
@@ -48,7 +50,8 @@ public final class Issue {
         this.key = Objects.requireNonNull(key, "key");
         this.title = Objects.requireNonNull(title, "title");
         this.description = Objects.requireNonNull(description, "description");
-        this.status = Objects.requireNonNull(status, "status");
+        this.statusId = Objects.requireNonNull(statusId, "statusId");
+        this.attention = attention;
         this.priority = Objects.requireNonNull(priority, "priority");
         this.assignee = assignee;
         this.creator = Objects.requireNonNull(creator, "creator");
@@ -63,7 +66,7 @@ public final class Issue {
             int number,
             String title,
             String description,
-            Status status,
+            StatusId statusId,
             Priority priority,
             Actor assignee,
             Actor creator,
@@ -77,7 +80,8 @@ public final class Issue {
                 new IssueKey(project.key(), number),
                 validTitle(title),
                 validDescription(description),
-                status,
+                statusId,
+                null,
                 priority,
                 assignee,
                 creator,
@@ -152,15 +156,29 @@ public final class Issue {
 
     /**
      * Moves the issue to a column and a place in it. Any status may follow any other: people reopen, park
-     * and cancel work freely, and the board is how they do it.
+     * and cancel work freely, and the board is how they do it. Changing status settles whatever needed a
+     * person's attention (a review or a failure): they have acted on the issue.
      */
-    public boolean moveTo(Status newStatus, double newPosition, Instant now) {
-        Objects.requireNonNull(newStatus, "newStatus");
-        if (newStatus == status && Double.compare(newPosition, position) == 0) {
+    public boolean moveTo(StatusId newStatusId, double newPosition, Instant now) {
+        Objects.requireNonNull(newStatusId, "newStatusId");
+        if (newStatusId.equals(statusId) && Double.compare(newPosition, position) == 0) {
             return false;
         }
-        status = newStatus;
+        if (!newStatusId.equals(statusId)) {
+            attention = null;
+        }
+        statusId = newStatusId;
         position = newPosition;
+        updatedAt = now;
+        return true;
+    }
+
+    /** Asks for a person's attention, or (with null) says nothing is needed any more. */
+    public boolean attend(Attention newAttention, Instant now) {
+        if (newAttention == attention) {
+            return false;
+        }
+        attention = newAttention;
         updatedAt = now;
         return true;
     }
@@ -202,8 +220,13 @@ public final class Issue {
         return description;
     }
 
-    public Status status() {
-        return status;
+    public StatusId statusId() {
+        return statusId;
+    }
+
+    /** Why the issue needs a person right now, or null when it does not. */
+    public Attention attention() {
+        return attention;
     }
 
     public Priority priority() {

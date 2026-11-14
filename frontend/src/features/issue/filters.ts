@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { z } from 'zod'
-import { prioritySchema, statusSchema, type Priority, type Status } from './schemas'
+import { prioritySchema, type Priority } from './schemas'
 
 /** Which issues to show. An empty list means "any" for that field. */
 export interface IssueFilters {
   /** Project IDs. */
   projects: string[]
-  statuses: Status[]
+  /** Status IDs. */
+  statuses: string[]
   priorities: Priority[]
   /** User IDs of members. */
   assignees: string[]
@@ -27,12 +28,23 @@ export function hasFilters(filters: IssueFilters): boolean {
   )
 }
 
+/**
+ * The filters without the statuses that do not exist (any more) in the workspace: a status deleted since the
+ * filter was saved must neither show as chosen nor be asked of the server. Returns the same object when nothing
+ * had to go.
+ */
+export function pruneStatuses(filters: IssueFilters, knownStatusIds: ReadonlySet<string>): IssueFilters {
+  const kept = filters.statuses.filter((id) => knownStatusIds.has(id))
+  return kept.length === filters.statuses.length ? filters : { ...filters, statuses: kept }
+}
+
 export type IssueView = 'board' | 'list'
 
 const filtersSchema = z.object({
   // Filters saved before projects existed have no project list: they mean "every project".
   projects: z.array(z.string()).default([]),
-  statuses: z.array(statusSchema),
+  // Status IDs; one that no longer exists is dropped when the statuses are known (see pruneStatuses).
+  statuses: z.array(z.string()),
   priorities: z.array(prioritySchema),
   assignees: z.array(z.string()),
   unassigned: z.boolean(),

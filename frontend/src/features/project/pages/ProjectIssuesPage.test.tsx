@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
-import { ACME, ADA, issue, issueId, project, projectId } from '@/test/fixtures'
+import { ACME, ADA, issue, issueId, project, projectId, TODO } from '@/test/fixtures'
 import { fakeServer, json, problem, type RecordedRequest } from '@/test/fakeServer'
 import { renderRoutes } from '@/test/render'
 import { NO_FILTERS, useIssueViewStore } from '@/features/issue/filters'
@@ -68,9 +68,9 @@ describe('project page', () => {
 
   it('keeps the other saved filters, and leaves the Issues page project choice alone', async () => {
     useIssueViewStore.setState({
-      filtersByWorkspace: { [ACME.id]: { ...NO_FILTERS, projects: [API.id], statuses: ['todo'] } },
+      filtersByWorkspace: { [ACME.id]: { ...NO_FILTERS, projects: [API.id], statuses: [TODO.id] } },
     })
-    const path = `GET ${WS}/issues?project=${WEB.id}&status=todo&limit=500`
+    const path = `GET ${WS}/issues?project=${WEB.id}&status=${TODO.id}&limit=500`
     const server = fakeServer(handlers(WEB, { [path]: () => json(200, { items: [WEB_ISSUE], total: 1 }) }))
     renderRoutes(routes, ['/w/acme/projects/WEB'])
     const user = userEvent.setup()

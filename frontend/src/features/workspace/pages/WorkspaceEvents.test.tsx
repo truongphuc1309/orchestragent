@@ -1,13 +1,27 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
-import { ACM_PROJECT, ACME, ADA, comment, GLOBEX, issue, issueId, project, projectId } from '@/test/fixtures'
+import {
+  ACM_PROJECT,
+  ACME,
+  ADA,
+  comment,
+  DEFAULT_STATUSES,
+  GLOBEX,
+  issue,
+  issueId,
+  project,
+  projectId,
+  statusRef,
+  TODO,
+} from '@/test/fixtures'
 import { FakeEventSource } from '@/test/fakeEventSource'
 import { fakeServer, json, problem } from '@/test/fakeServer'
 import { renderRoutes } from '@/test/render'
 import { useIssueViewStore } from '@/features/issue/filters'
 import type { Comment } from '@/features/issue/schemas'
 import type { Project } from '@/features/project/schemas'
+import type { Status } from '@/features/status/schemas'
 
 const ISSUES = `/api/workspaces/${ACME.id}/issues`
 const STREAM = `/api/workspaces/${ACME.id}/events`
@@ -18,7 +32,8 @@ const SECOND = issue({ id: issueId(2), number: 2, title: 'Second issue' })
 function liveServer() {
   const comments: Comment[] = []
   const projects: Project[] = []
-  const state = { issues: [FIRST], comments, detail: FIRST, detailGone: false, projects }
+  const statuses: Status[] = [...DEFAULT_STATUSES]
+  const state = { issues: [FIRST], comments, detail: FIRST, detailGone: false, projects, statuses }
   const server = fakeServer({
     'GET /api/me': () => json(200, ADA),
     'GET /api/workspaces': () => json(200, [ACME, GLOBEX]),
@@ -31,6 +46,7 @@ function liveServer() {
     [`GET ${ISSUES}/${FIRST.id}/comments`]: () => json(200, state.comments),
     [`GET /api/workspaces/${ACME.id}/projects?includeArchived=true`]: () => json(200, [ACM_PROJECT]),
     [`GET /api/workspaces/${ACME.id}/projects`]: () => json(200, state.projects),
+    [`GET /api/workspaces/${ACME.id}/statuses`]: () => json(200, state.statuses),
   })
   return { state, server }
 }
@@ -105,6 +121,52 @@ describe('live updates of a workspace', () => {
     act(() => stream().emit('project.updated', { projectId: projectId(5) }))
 
     expect(await within(nav).findByRole('link', { name: 'Mobile app' })).toHaveAttribute('href', '/w/acme/projects/MOB')
+  })
+
+  it('renames and recolours a column, and the cards that carry the status, when someone edits a status', async () => {
+    const { state } = liveServer()
+    renderRoutes(routes, ['/w/acme/issues'])
+    await screen.findByText('First issue')
+    expect(screen.getByRole('region', { name: 'To do' })).toBeInTheDocument()
+
+    const renamed = { ...TODO, name: 'Backlog', color: 'purple' as const }
+    state.statuses = [renamed, ...DEFAULT_STATUSES.slice(1)]
+    state.issues = [{ ...FIRST, status: statusRef(renamed) }]
+    act(() => stream().emit('status.updated', { statusId: TODO.id }))
+
+    const column = await screen.findByRole('region', { name: 'Backlog' })
+    expect(screen.queryByRole('region', { name: 'To do' })).not.toBeInTheDocument()
+    expect(within(column).getByText('First issue')).toBeInTheDocument()
+    expect(within(column).getByText('Backlog')).toHaveClass('bg-lozenge-discovery')
+  })
+
+  it('refreshes the status an issue carries, as the list shows it', async () => {
+    useIssueViewStore.setState({ view: 'list' })
+    const { state } = liveServer()
+    renderRoutes(routes, ['/w/acme/issues'])
+    const table = await screen.findByRole('table')
+    expect(within(table).getByRole('combobox', { name: 'Status' })).toHaveTextContent('To do')
+
+    const renamed = { ...TODO, name: 'Backlog' }
+    state.statuses = [renamed, ...DEFAULT_STATUSES.slice(1)]
+    state.issues = [{ ...FIRST, status: statusRef(renamed) }]
+    act(() => stream().emit('status.updated', { statusId: TODO.id }))
+
+    await waitFor(() => expect(within(table).getByRole('combobox', { name: 'Status' })).toHaveTextContent('Backlog'))
+  })
+
+  it('ignores a status event that does not say which status changed', async () => {
+    const { state, server } = liveServer()
+    renderRoutes(routes, ['/w/acme/issues'])
+    await screen.findByText('First issue')
+    const before = server.calls(`GET /api/workspaces/${ACME.id}/statuses`).length
+
+    state.statuses = [{ ...TODO, name: 'Backlog' }, ...DEFAULT_STATUSES.slice(1)]
+    act(() => stream().emit('status.updated', { nonsense: true }))
+
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(server.calls(`GET /api/workspaces/${ACME.id}/statuses`)).toHaveLength(before)
+    expect(screen.getByRole('region', { name: 'To do' })).toBeInTheDocument()
   })
 
   it('removes an issue deleted by someone else from the board', async () => {

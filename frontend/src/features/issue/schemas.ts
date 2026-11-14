@@ -1,21 +1,12 @@
 import { z } from 'zod'
+import { statusRefSchema } from '@/features/status/schemas'
 
-export const statusSchema = z.enum(['backlog', 'todo', 'in_progress', 'in_review', 'done', 'blocked', 'cancelled'])
-export type Status = z.infer<typeof statusSchema>
-export const STATUSES: readonly Status[] = statusSchema.options
-
-export const STATUS_LABEL: Record<Status, string> = {
-  backlog: 'Backlog',
-  todo: 'To do',
-  in_progress: 'In progress',
-  in_review: 'In review',
-  done: 'Done',
-  blocked: 'Blocked',
-  cancelled: 'Cancelled',
-}
-
-/** The board has six columns; cancelled issues only show in the list. */
-export const BOARD_STATUSES: readonly Status[] = ['backlog', 'todo', 'in_progress', 'in_review', 'blocked', 'done']
+/**
+ * Why an issue needs a person although nobody moved it: an agent finished and its work awaits review, or the
+ * agent's run failed. It goes away when the issue changes status, a new run starts, or the review is done.
+ */
+export const attentionSchema = z.enum(['review', 'failed'])
+export type Attention = z.infer<typeof attentionSchema>
 
 export const prioritySchema = z.enum(['none', 'low', 'medium', 'high', 'urgent'])
 export type Priority = z.infer<typeof prioritySchema>
@@ -51,7 +42,8 @@ export const issueSchema = z.object({
   number: z.number().int(),
   title: z.string(),
   description: z.string(),
-  status: statusSchema,
+  status: statusRefSchema,
+  attention: attentionSchema.nullable(),
   priority: prioritySchema,
   assignee: actorSchema.nullable(),
   creator: actorSchema,
@@ -90,7 +82,8 @@ export const createIssueFormSchema = z.object({
   projectId: z.string().min(1, 'Choose a project'),
   title: titleSchema,
   description: z.string().max(MAX_DESCRIPTION, `Use at most ${MAX_DESCRIPTION} characters`),
-  status: statusSchema,
+  /** The status ID, or the empty string until the statuses are known: the server then picks the first to-do one. */
+  statusId: z.string(),
   priority: prioritySchema,
   /** The assignee as encoded by assignee.ts (member:<id>, agent:<id>), or the empty string for nobody. */
   assignee: z.string(),
@@ -119,14 +112,15 @@ export interface NewIssue {
   projectId: string
   title: string
   description: string
-  status: Status
+  /** Null: the server picks the first status of the "to do" category. */
+  statusId: string | null
   priority: Priority
   assignee: AssigneeRef | null
 }
 
-/** Where a dragged issue lands: a column and the issues directly above and below the drop spot. */
+/** Where a dragged issue lands: a column (a status ID) and the issues directly above and below the drop spot. */
 export interface MoveTarget {
-  status: Status
+  statusId: string
   aboveId: string | null
   belowId: string | null
 }

@@ -5,6 +5,7 @@ import {
   FolderKanban,
   Inbox,
   KeyRound,
+  ListChecks,
   Server,
   UserRound,
   Users,
@@ -101,6 +102,9 @@ export function WorkspaceSidebar({ current, workspaces }: { current: Workspace; 
         <p className="mt-4 mb-1 px-2 text-xs font-semibold text-muted-foreground uppercase">Settings</p>
         <SidebarLink to={`${base}/settings/members`} icon={Users}>
           Members
+        </SidebarLink>
+        <SidebarLink to={`${base}/settings/statuses`} icon={ListChecks}>
+          Statuses
         </SidebarLink>
         <SidebarLink to={`${base}/settings/tokens`} icon={KeyRound}>
           API tokens

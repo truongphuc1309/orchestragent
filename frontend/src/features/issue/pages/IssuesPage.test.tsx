@@ -3,21 +3,40 @@ import userEvent from '@testing-library/user-event'
 import { z } from 'zod'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
-import { ACM_PROJECT, ACME, ADA, agent, agentId, issue, issueId, member, MIA, project, projectId } from '@/test/fixtures'
+import {
+  ACM_PROJECT,
+  ACME,
+  ADA,
+  agent,
+  agentId,
+  DEFAULT_STATUSES,
+  DONE,
+  IN_PROGRESS,
+  issue,
+  issueId,
+  member,
+  MIA,
+  project,
+  projectId,
+  status,
+  statusId,
+  statusRef,
+  TODO,
+} from '@/test/fixtures'
 import type { Agent } from '@/features/agent/schemas'
 import { fakeServer, json, problem } from '@/test/fakeServer'
 import { renderRoutes } from '@/test/render'
 import { NO_FILTERS, useIssueViewStore } from '../filters'
-import { prioritySchema, statusSchema, type Actor, type Issue } from '../schemas'
+import { prioritySchema, type Actor, type Issue } from '../schemas'
 
 const MEMBERS = [member({ userId: ADA.id, name: 'ada', role: 'owner' }), member({ userId: MIA.userId, name: 'Mia' })]
 
-const PLAN = issue({ id: issueId(1), number: 1, title: 'Write the plan', status: 'todo', position: 1024, priority: 'high' })
+const PLAN = issue({ id: issueId(1), number: 1, title: 'Write the plan', status: statusRef(TODO), position: 1024, priority: 'high' })
 const LOGIN = issue({
   id: issueId(2),
   number: 2,
   title: 'Fix the login',
-  status: 'todo',
+  status: statusRef(TODO),
   position: 512,
   assignee: { type: 'member', id: MIA.userId, name: 'Mia', avatarUrl: null },
 })
@@ -25,8 +44,8 @@ const LOGIN = issue({
 const ISSUES: Issue[] = [
   PLAN,
   LOGIN,
-  issue({ id: issueId(3), number: 3, title: 'Ship it', status: 'done', position: 1024, priority: 'urgent' }),
-  issue({ id: issueId(4), number: 4, title: 'Dropped idea', status: 'cancelled', position: 1024 }),
+  issue({ id: issueId(3), number: 3, title: 'Ship it', status: statusRef(DONE), position: 1024, priority: 'urgent' }),
+  issue({ id: issueId(4), number: 4, title: 'Dropped idea', status: statusRef(DONE), position: 2048 }),
 ]
 
 const ISSUES_PATH = `/api/workspaces/${ACME.id}/issues`
@@ -77,28 +96,88 @@ describe('issues page', () => {
   })
 
   describe('board', () => {
-    it('shows the six columns with each issue in its column, ordered by position', async () => {
+    it('shows a column for each default status with each issue in its column, ordered by position', async () => {
       fakeServer(baseHandlers())
       renderRoutes(routes, ['/w/acme/issues'])
 
       await screen.findByText('Write the plan')
-      for (const name of ['Backlog', 'To do', 'In progress', 'In review', 'Blocked', 'Done']) {
+      for (const name of ['To do', 'In Progress', 'Done']) {
         expect(screen.getByRole('region', { name })).toBeInTheDocument()
       }
       expect(cardsIn('To do')).toEqual(['Fix the login', 'Write the plan'])
-      expect(cardsIn('Done')).toEqual(['Ship it'])
-      expect(cardsIn('Backlog')).toEqual([])
+      expect(cardsIn('Done')).toEqual(['Ship it', 'Dropped idea'])
+      expect(cardsIn('In Progress')).toEqual([])
       expect(screen.getByRole('region', { name: 'To do' })).toHaveTextContent('2')
+      // The old fixed columns are gone.
+      for (const name of ['Backlog', 'In review', 'Blocked', 'Cancelled']) {
+        expect(screen.queryByRole('region', { name })).not.toBeInTheDocument()
+      }
     })
 
-    it('leaves cancelled issues off the board', async () => {
-      fakeServer(baseHandlers())
+    it('shows the columns the workspace made up, in its order, with their colours', async () => {
+      const BLOCKED = status({ id: statusId(20), name: 'Blocked', color: 'red', category: 'in_progress' })
+      const stuck = issue({ id: issueId(8), number: 8, title: 'Waiting for legal', status: statusRef(BLOCKED), position: 1024 })
+      fakeServer({
+        ...baseHandlers([stuck, ...ISSUES]),
+        [`GET /api/workspaces/${ACME.id}/statuses`]: () => json(200, [TODO, BLOCKED, IN_PROGRESS, DONE]),
+      })
       renderRoutes(routes, ['/w/acme/issues'])
 
-      await screen.findByText('Write the plan')
+      await screen.findByText('Waiting for legal')
 
-      expect(screen.queryByText('Dropped idea')).not.toBeInTheDocument()
-      expect(screen.queryByRole('region', { name: 'Cancelled' })).not.toBeInTheDocument()
+      const names = ['To do', 'Blocked', 'In Progress', 'Done']
+      const shown = screen
+        .getAllByRole('region')
+        .map((region) => region.getAttribute('aria-label') ?? '')
+        .filter((name) => names.includes(name))
+      expect(shown).toEqual(names)
+      expect(cardsIn('Blocked')).toEqual(['Waiting for legal'])
+      // The lozenge of the column heading wears the colour the workspace chose.
+      expect(within(screen.getByRole('region', { name: 'Blocked' })).getByText('Blocked')).toHaveClass(
+        'bg-lozenge-danger',
+        'text-lozenge-danger-foreground',
+      )
+    })
+
+    it('marks a card that waits for a person: an agent finished, or its run failed', async () => {
+      const waiting = issue({
+        id: issueId(8),
+        number: 8,
+        title: 'Agent is done',
+        status: statusRef(IN_PROGRESS),
+        attention: 'review',
+      })
+      const failed = issue({
+        id: issueId(9),
+        number: 9,
+        title: 'Agent gave up',
+        status: statusRef(IN_PROGRESS),
+        attention: 'failed',
+      })
+      fakeServer(baseHandlers([waiting, failed, ...ISSUES]))
+      renderRoutes(routes, ['/w/acme/issues'])
+
+      await screen.findByText('Agent is done')
+
+      expect(within(cardOf('Agent is done')).getByText('Awaiting review')).toBeInTheDocument()
+      expect(within(cardOf('Agent gave up')).getByText('Agent failed')).toBeInTheDocument()
+      expect(within(cardOf('Write the plan')).queryByText('Awaiting review')).not.toBeInTheDocument()
+    })
+
+    it('waits for the statuses and says when they cannot be loaded', async () => {
+      let healthy = false
+      fakeServer({
+        ...baseHandlers(),
+        [`GET /api/workspaces/${ACME.id}/statuses`]: () => (healthy ? json(200, DEFAULT_STATUSES) : problem(500, {})),
+      })
+      renderRoutes(routes, ['/w/acme/issues'])
+      const user = userEvent.setup()
+
+      expect(await screen.findByText('Could not load the statuses.')).toBeInTheDocument()
+      healthy = true
+      await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+      expect(await screen.findByText('Write the plan')).toBeInTheDocument()
     })
 
     it('shows the key, priority and assignee on a card and links to the issue', async () => {
@@ -154,7 +233,7 @@ describe('issues page', () => {
   })
 
   describe('list view', () => {
-    it('switches to a table that includes cancelled issues, and remembers the choice', async () => {
+    it('switches to a table with every issue, and remembers the choice', async () => {
       fakeServer(baseHandlers())
       renderRoutes(routes, ['/w/acme/issues'])
       const user = userEvent.setup()
@@ -193,12 +272,18 @@ describe('issues page', () => {
     const MIA_ACTOR: Actor = { type: 'member', id: MIA.userId, name: 'Mia', avatarUrl: null }
     const changesSchema = z.object({
       title: z.string().optional(),
-      status: statusSchema.optional(),
+      statusId: z.string().optional(),
       priority: prioritySchema.optional(),
     })
     const assignSchema = z.object({ assignee: z.object({ id: z.string() }).nullable() })
     const PATCH = (id: string) => `PATCH ${ISSUES_PATH}/${id}`
     const ASSIGN = (id: string) => `PUT ${ISSUES_PATH}/${id}/assignee`
+
+    /** The issue fields a PATCH body changes: a status ID becomes the status it names. */
+    const applied = ({ statusId: id, ...rest }: z.infer<typeof changesSchema>): Partial<Issue> => {
+      const named = DEFAULT_STATUSES.find((candidate) => candidate.id === id)
+      return named === undefined ? rest : { ...rest, status: statusRef(named) }
+    }
 
     /** A server that applies the change it is sent, like the real one, so the refetched list shows it. */
     function editableServer(extra: Record<string, () => Response> = {}) {
@@ -210,8 +295,8 @@ describe('issues page', () => {
       return fakeServer({
         ...baseHandlers(),
         [LIST]: () => json(200, { items, total: items.length }),
-        [PATCH(PLAN.id)]: (request) => change(PLAN.id, changesSchema.parse(request.body)),
-        [PATCH(LOGIN.id)]: (request) => change(LOGIN.id, changesSchema.parse(request.body)),
+        [PATCH(PLAN.id)]: (request) => change(PLAN.id, applied(changesSchema.parse(request.body))),
+        [PATCH(LOGIN.id)]: (request) => change(LOGIN.id, applied(changesSchema.parse(request.body))),
         [ASSIGN(PLAN.id)]: (request) =>
           change(PLAN.id, { assignee: assignSchema.parse(request.body).assignee === null ? null : MIA_ACTOR }),
         [ASSIGN(LOGIN.id)]: () => change(LOGIN.id, { assignee: null }),
@@ -328,7 +413,7 @@ describe('issues page', () => {
       await user.click(row().getByRole('combobox', { name: 'Status' }))
       await user.click(await screen.findByRole('option', { name: 'Done' }))
       await waitFor(() => expect(server.calls(PATCH(PLAN.id))).toHaveLength(1))
-      expect(server.calls(PATCH(PLAN.id))[0]?.body).toEqual({ status: 'done' })
+      expect(server.calls(PATCH(PLAN.id))[0]?.body).toEqual({ statusId: DONE.id })
       await waitFor(() => expect(row().getByRole('combobox', { name: 'Status' })).toHaveTextContent('Done'))
 
       await user.click(row().getByRole('combobox', { name: 'Priority' }))
@@ -353,7 +438,7 @@ describe('issues page', () => {
     it('asks the server for the chosen statuses and remembers them for this workspace', async () => {
       const server = fakeServer({
         ...baseHandlers(),
-        [`GET ${ISSUES_PATH}?status=todo&limit=500`]: () => json(200, { items: [ISSUES[0], ISSUES[1]], total: 2 }),
+        [`GET ${ISSUES_PATH}?status=${TODO.id}&limit=500`]: () => json(200, { items: [ISSUES[0], ISSUES[1]], total: 2 }),
       })
       renderRoutes(routes, ['/w/acme/issues'])
       const user = userEvent.setup()
@@ -364,9 +449,47 @@ describe('issues page', () => {
       await user.keyboard('{Escape}')
 
       await waitFor(() => expect(screen.queryByText('Ship it')).not.toBeInTheDocument())
-      expect(server.calls(`GET ${ISSUES_PATH}?status=todo&limit=500`)).toHaveLength(1)
-      expect(useIssueViewStore.getState().filtersByWorkspace[ACME.id]?.statuses).toEqual(['todo'])
+      expect(server.calls(`GET ${ISSUES_PATH}?status=${TODO.id}&limit=500`)).toHaveLength(1)
+      expect(useIssueViewStore.getState().filtersByWorkspace[ACME.id]?.statuses).toEqual([TODO.id])
       expect(screen.getByRole('button', { name: 'Status: 1 selected' })).toBeInTheDocument()
+    })
+
+    it('offers every status of the workspace in the status filter, custom ones included', async () => {
+      const BLOCKED = status({ id: statusId(20), name: 'Blocked', color: 'red', category: 'in_progress' })
+      const path = `GET ${ISSUES_PATH}?status=${BLOCKED.id}&limit=500`
+      const server = fakeServer({
+        ...baseHandlers(),
+        [`GET /api/workspaces/${ACME.id}/statuses`]: () => json(200, [TODO, BLOCKED, IN_PROGRESS, DONE]),
+        [path]: () => json(200, { items: [], total: 0 }),
+      })
+      renderRoutes(routes, ['/w/acme/issues'])
+      const user = userEvent.setup()
+      await screen.findByText('Write the plan')
+
+      await user.click(screen.getByRole('button', { name: 'Status' }))
+      const options = await screen.findAllByRole('menuitemcheckbox')
+      expect(options.map((option) => option.textContent)).toEqual(['To do', 'Blocked', 'In Progress', 'Done'])
+      await user.click(screen.getByRole('menuitemcheckbox', { name: 'Blocked' }))
+
+      await waitFor(() => expect(server.calls(path)).toHaveLength(1))
+    })
+
+    it('drops a saved status filter whose status does not exist any more, before asking for the issues', async () => {
+      const gone = statusId(99)
+      useIssueViewStore.setState({
+        filtersByWorkspace: { [ACME.id]: { ...NO_FILTERS, statuses: [gone, TODO.id] } },
+      })
+      const server = fakeServer({
+        ...baseHandlers(),
+        [`GET ${ISSUES_PATH}?status=${TODO.id}&limit=500`]: () => json(200, { items: [ISSUES[0]], total: 1 }),
+      })
+      renderRoutes(routes, ['/w/acme/issues'])
+
+      await screen.findByText('Write the plan')
+
+      expect(screen.getByRole('button', { name: 'Status: 1 selected' })).toBeInTheDocument()
+      expect(server.requests.some((request) => request.path.includes(gone))).toBe(false)
+      expect(server.calls(`GET ${ISSUES_PATH}?status=${TODO.id}&limit=500`)).toHaveLength(1)
     })
 
     it('combines status, priority and assignee in one request', async () => {
@@ -374,14 +497,14 @@ describe('issues page', () => {
         filtersByWorkspace: {
           [ACME.id]: {
             projects: [],
-            statuses: ['todo', 'done'],
+            statuses: [TODO.id, DONE.id],
             priorities: ['high'],
             assignees: [MIA.userId],
             unassigned: true,
           },
         },
       })
-      const path = `GET ${ISSUES_PATH}?status=todo&status=done&priority=high&assignee=${MIA.userId}&unassigned=true&limit=500`
+      const path = `GET ${ISSUES_PATH}?status=${TODO.id}&status=${DONE.id}&priority=high&assignee=${MIA.userId}&unassigned=true&limit=500`
       const server = fakeServer({ ...baseHandlers(), [path]: () => json(200, { items: [], total: 0 }) })
       renderRoutes(routes, ['/w/acme/issues'])
 
@@ -408,11 +531,11 @@ describe('issues page', () => {
     it('says when nothing matches the filters', async () => {
       useIssueViewStore.setState({
         view: 'list',
-        filtersByWorkspace: { [ACME.id]: { ...NO_FILTERS, statuses: ['blocked'] } },
+        filtersByWorkspace: { [ACME.id]: { ...NO_FILTERS, statuses: [IN_PROGRESS.id] } },
       })
       fakeServer({
         ...baseHandlers(),
-        [`GET ${ISSUES_PATH}?status=blocked&limit=500`]: () => json(200, { items: [], total: 0 }),
+        [`GET ${ISSUES_PATH}?status=${IN_PROGRESS.id}&limit=500`]: () => json(200, { items: [], total: 0 }),
       })
       renderRoutes(routes, ['/w/acme/issues'])
 
@@ -438,7 +561,7 @@ describe('issues page', () => {
     })
 
     it('does not carry filters over to another workspace', async () => {
-      useIssueViewStore.setState({ filtersByWorkspace: { 'some-other-workspace': { ...NO_FILTERS, statuses: ['done'] } } })
+      useIssueViewStore.setState({ filtersByWorkspace: { 'some-other-workspace': { ...NO_FILTERS, statuses: [DONE.id] } } })
       fakeServer(baseHandlers())
       renderRoutes(routes, ['/w/acme/issues'])
 
@@ -581,7 +704,7 @@ describe('issues page', () => {
         projectId: ACM_PROJECT.id,
         title: 'New work',
         description: 'Some details',
-        status: 'todo',
+        statusId: TODO.id,
         priority: 'high',
         assignee: { type: 'member', id: MIA.userId },
       })
@@ -590,21 +713,21 @@ describe('issues page', () => {
     })
 
     it('starts in the column whose plus button was used and sends no assignee when none is chosen', async () => {
-      const created = issue({ id: issueId(9), number: 9, title: 'Started', status: 'in_progress' })
+      const created = issue({ id: issueId(9), number: 9, title: 'Started', status: statusRef(IN_PROGRESS) })
       const server = fakeServer({ ...baseHandlers(), [`POST ${ISSUES_PATH}`]: () => json(201, created) })
       renderRoutes(routes, ['/w/acme/issues'])
       const user = userEvent.setup()
       await screen.findByText('Write the plan')
 
-      await user.click(screen.getByRole('button', { name: 'Create issue in In progress' }))
+      await user.click(screen.getByRole('button', { name: 'Create issue in In Progress' }))
       const dialog = await screen.findByRole('dialog', { name: 'Create issue' })
-      expect(within(dialog).getByRole('combobox', { name: 'Status' })).toHaveTextContent('In progress')
+      expect(within(dialog).getByRole('combobox', { name: 'Status' })).toHaveTextContent('In Progress')
       await user.type(within(dialog).getByLabelText('Title'), 'Started')
       await user.click(within(dialog).getByRole('button', { name: 'Create' }))
 
       await waitFor(() => expect(server.calls(`POST ${ISSUES_PATH}`)).toHaveLength(1))
       const body = server.calls(`POST ${ISSUES_PATH}`)[0]?.body
-      expect(body).toMatchObject({ title: 'Started', status: 'in_progress', priority: 'none' })
+      expect(body).toMatchObject({ title: 'Started', statusId: IN_PROGRESS.id, priority: 'none' })
       expect(body).not.toHaveProperty('assignee')
     })
 

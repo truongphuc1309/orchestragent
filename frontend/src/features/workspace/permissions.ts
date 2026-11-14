@@ -34,4 +34,9 @@ export function canManageInvitations(actor: Role): boolean {
   return atLeast(actor, 'admin')
 }
 
+/** Statuses are a setting of the workspace: only admins and owners add, change, order and delete them. */
+export function canManageStatuses(actor: Role): boolean {
+  return atLeast(actor, 'admin')
+}
+
 export const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member' }

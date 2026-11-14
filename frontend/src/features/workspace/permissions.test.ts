@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canChangeRole, canInvite, canManageInvitations, canRemove } from './permissions'
+import { canChangeRole, canInvite, canManageInvitations, canManageStatuses, canRemove } from './permissions'
 import { ROLES, type Role } from './schemas'
 
 /**
@@ -72,5 +72,13 @@ describe('permissions', () => {
     expect(canManageInvitations('owner')).toBe(true)
     expect(canManageInvitations('admin')).toBe(true)
     expect(canManageInvitations('member')).toBe(false)
+  })
+
+  it.each<[Role, boolean]>([
+    ['owner', true],
+    ['admin', true],
+    ['member', false],
+  ])('%s managing statuses -> %s', (actor, allowed) => {
+    expect(canManageStatuses(actor)).toBe(allowed)
   })
 })

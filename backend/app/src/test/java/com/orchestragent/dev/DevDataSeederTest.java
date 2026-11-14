@@ -21,7 +21,7 @@ class DevDataSeederTest extends IntegrationTest {
     DevDataSeeder seeder;
 
     @Test
-    void theDemoUserCanSignInAndFindsAWorkspaceWithIssuesInEveryKindOfStatus() throws Exception {
+    void theDemoUserCanSignInAndFindsAWorkspaceWithIssuesInEveryStartingStatus() throws Exception {
         Cookie session = verifyCode(DevDataSeeder.DEMO_EMAIL, "424242").andExpect(status().isOk())
                 .andReturn().getResponse().getCookie("oa_session");
 
@@ -32,8 +32,8 @@ class DevDataSeederTest extends IntegrationTest {
 
         String issues = mvc.perform(get("/api/workspaces/" + workspaceId + "/issues").cookie(session))
                 .andReturn().getResponse().getContentAsString();
-        List<String> statuses = JsonPath.read(issues, "$.items[*].status");
-        assertThat(statuses).hasSize(8).contains("backlog", "todo", "in_progress", "in_review", "done", "blocked", "cancelled");
+        List<String> statuses = JsonPath.read(issues, "$.items[*].status.name");
+        assertThat(statuses).hasSize(8).contains("To do", "In Progress", "Done");
 
         String projects = mvc.perform(get("/api/workspaces/" + workspaceId + "/projects").cookie(session))
                 .andReturn().getResponse().getContentAsString();

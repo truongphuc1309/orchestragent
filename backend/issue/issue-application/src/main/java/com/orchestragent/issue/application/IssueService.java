@@ -3,6 +3,7 @@ package com.orchestragent.issue.application;
 import com.orchestragent.issue.application.ActorNames.Lookup;
 import com.orchestragent.issue.application.Views.IssuePageView;
 import com.orchestragent.issue.application.Views.IssueView;
+import com.orchestragent.issue.application.Views.StatusRef;
 import com.orchestragent.issue.application.port.AgentDirectory;
 import com.orchestragent.issue.domain.Actor;
 import com.orchestragent.issue.domain.ActorType;
@@ -19,6 +20,8 @@ import com.orchestragent.issue.domain.Project;
 import com.orchestragent.issue.domain.ProjectId;
 import com.orchestragent.issue.domain.ProjectRepository;
 import com.orchestragent.issue.domain.Status;
+import com.orchestragent.issue.domain.StatusCategory;
+import com.orchestragent.issue.domain.StatusId;
 import com.orchestragent.shared.error.ConflictException;
 import com.orchestragent.shared.error.ForbiddenException;
 import com.orchestragent.shared.error.NotFoundException;
@@ -59,6 +62,7 @@ public class IssueService {
     private final WorkspaceAccess access;
     private final AgentDirectory agents;
     private final ActorNames names;
+    private final Workflow workflow;
     private final IssueEvents events;
     private final Clock clock;
 
@@ -69,6 +73,7 @@ public class IssueService {
             WorkspaceAccess access,
             AgentDirectory agents,
             ActorNames names,
+            Workflow workflow,
             IssueEvents events,
             Clock clock) {
         this.issues = issues;
@@ -77,23 +82,26 @@ public class IssueService {
         this.access = access;
         this.agents = agents;
         this.names = names;
+        this.workflow = workflow;
         this.events = events;
         this.clock = clock;
     }
 
-    /** What to put in a new issue. The project is required; null status and priority mean the defaults (todo, none). */
+    /** What to put in a new issue. The project is required; null status and priority mean the defaults (the first to-do status, none). */
     public record CreateIssue(
-            UUID projectId, String title, String description, Status status, Priority priority, Actor assignee) {
+            UUID projectId, String title, String description, UUID statusId, Priority priority, Actor assignee) {
     }
 
     /** Fields to change; null means "leave as it is". The assignee has its own call. */
-    public record UpdateIssue(String title, String description, Status status, Priority priority) {
+    public record UpdateIssue(String title, String description, UUID statusId, Priority priority) {
     }
 
     @Transactional
     public IssueView create(UUID userId, UUID workspaceId, CreateIssue command) {
         access.requireMember(workspaceId, userId);
-        Status status = command.status() == null ? Status.TODO : command.status();
+        Status status = command.statusId() == null
+                ? workflow.first(workspaceId, StatusCategory.TODO)
+                : workflow.require(workspaceId, command.statusId());
         Priority priority = command.priority() == null ? Priority.NONE : command.priority();
         // Everything is checked before a number is taken, so a refused issue leaves no gap in the numbering.
         Project project = activeProject(workspaceId, command.projectId());
@@ -106,11 +114,11 @@ public class IssueService {
                 numbers.next(workspaceId, project.id()).orElseThrow(IssueService::projectArchived),
                 command.title(),
                 command.description(),
-                status,
+                status.id(),
                 priority,
                 command.assignee(),
                 Actor.member(userId),
-                bottomOf(workspaceId, status),
+                bottomOf(workspaceId, status.id()),
                 clock.instant());
         issues.save(issue);
 
@@ -141,7 +149,8 @@ public class IssueService {
         access.requireMember(workspaceId, userId);
         IssueList found = issues.list(workspaceId, filter, Math.clamp(limit, 1, MAX_LIST_LIMIT));
         Lookup lookup = names.resolve(workspaceId, actorsOf(found.items()));
-        List<IssueView> items = found.items().stream().map(issue -> view(issue, lookup)).toList();
+        Map<UUID, Status> statuses = workflow.existing(workspaceId);
+        List<IssueView> items = found.items().stream().map(issue -> view(issue, lookup, statuses)).toList();
         return new IssuePageView(items, found.total());
     }
 
@@ -162,8 +171,9 @@ public class IssueService {
         if (command.priority() != null && issue.changePriority(command.priority(), now)) {
             changed.add("priority");
         }
-        if (command.status() != null && command.status() != issue.status()) {
-            issue.moveTo(command.status(), bottomOf(workspaceId, command.status()), now);
+        if (command.statusId() != null && !command.statusId().equals(issue.statusId().value())) {
+            StatusId target = workflow.require(workspaceId, command.statusId()).id();
+            issue.moveTo(target, bottomOf(workspaceId, target), now);
             changed.add("status");
             changed.add("position");
         }
@@ -197,16 +207,17 @@ public class IssueService {
      * can never write an arbitrary number.
      */
     @Transactional
-    public IssueView move(UUID userId, UUID workspaceId, UUID issueId, Status status, UUID aboveId, UUID belowId) {
+    public IssueView move(UUID userId, UUID workspaceId, UUID issueId, UUID statusId, UUID aboveId, UUID belowId) {
         access.requireMember(workspaceId, userId);
         Issue issue = load(workspaceId, issueId);
+        StatusId status = workflow.require(workspaceId, statusId).id();
         double position = positionBetween(workspaceId, issue, status, aboveId, belowId);
 
-        Status previousStatus = issue.status();
+        StatusId previousStatus = issue.statusId();
         if (issue.moveTo(status, position, clock.instant())) {
             issues.save(issue);
             Set<String> changed = new LinkedHashSet<>();
-            if (previousStatus != status) {
+            if (!previousStatus.equals(status)) {
                 changed.add("status");
             }
             changed.add("position");
@@ -231,12 +242,12 @@ public class IssueService {
 
     // ---- positions ---------------------------------------------------------------------------------------
 
-    private double bottomOf(UUID workspaceId, Status status) {
+    private double bottomOf(UUID workspaceId, StatusId status) {
         OptionalDouble max = issues.maxPosition(workspaceId, status);
         return Positions.append(max.isPresent() ? max.getAsDouble() : null);
     }
 
-    private double positionBetween(UUID workspaceId, Issue moving, Status target, UUID aboveId, UUID belowId) {
+    private double positionBetween(UUID workspaceId, Issue moving, StatusId target, UUID aboveId, UUID belowId) {
         if (aboveId == null && belowId == null) {
             return bottomOf(workspaceId, target);
         }
@@ -255,7 +266,7 @@ public class IssueService {
                 .orElseThrow(() -> new IllegalStateException("No room between neighbours after renumbering"));
     }
 
-    private Double neighbourPosition(UUID workspaceId, Issue moving, Status target, UUID neighbourId) {
+    private Double neighbourPosition(UUID workspaceId, Issue moving, StatusId target, UUID neighbourId) {
         if (neighbourId == null) {
             return null;
         }
@@ -263,7 +274,7 @@ public class IssueService {
             throw new ValidationException("issue.invalid_move", "An issue cannot be placed next to itself");
         }
         Issue neighbour = issues.find(workspaceId, new IssueId(neighbourId)).orElseThrow(IssueService::staleMove);
-        if (neighbour.status() != target) {
+        if (!neighbour.statusId().equals(target)) {
             throw staleMove();
         }
         return neighbour.position();
@@ -278,7 +289,7 @@ public class IssueService {
     }
 
     /** Renumbers the column without the moving issue and returns the new positions by issue ID. */
-    private Map<UUID, Double> renumberColumn(UUID workspaceId, Issue moving, Status target) {
+    private Map<UUID, Double> renumberColumn(UUID workspaceId, Issue moving, StatusId target) {
         Map<UUID, Double> positions = new HashMap<>();
         double next = Positions.STEP;
         for (Issue other : issues.findByStatus(workspaceId, target)) {
@@ -323,10 +334,14 @@ public class IssueService {
     }
 
     private IssueView view(Issue issue) {
-        return view(issue, names.resolve(issue.workspaceId(), actorsOf(List.of(issue))));
+        return view(issue, names.resolve(issue.workspaceId(), actorsOf(List.of(issue))), workflow.existing(issue.workspaceId()));
     }
 
-    private static IssueView view(Issue issue, Lookup lookup) {
+    private static IssueView view(Issue issue, Lookup lookup, Map<UUID, Status> statuses) {
+        Status status = statuses.get(issue.statusId().value());
+        if (status == null) {
+            throw new IllegalStateException("Issue " + issue.id().value() + " has a status that does not exist");
+        }
         return new IssueView(
                 issue.id().value(),
                 issue.workspaceId(),
@@ -335,7 +350,8 @@ public class IssueService {
                 issue.number(),
                 issue.title(),
                 issue.description(),
-                issue.status(),
+                new StatusRef(status.id().value(), status.name(), status.color(), status.category()),
+                issue.attention(),
                 issue.priority(),
                 lookup.view(issue.assignee()),
                 lookup.view(issue.creator()),

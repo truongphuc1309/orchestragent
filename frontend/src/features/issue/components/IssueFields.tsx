@@ -1,5 +1,8 @@
 import type { Member } from '@/features/workspace/schemas'
 import { Sparkles } from 'lucide-react'
+import { StatusDot } from '@/features/status/components/StatusDot'
+import { StatusLozenge } from '@/features/status/components/StatusLozenge'
+import type { StatusRef } from '@/features/status/schemas'
 import type { Agent } from '@/features/agent/schemas'
 import { cn } from '@/shared/lib/utils'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select'
@@ -8,17 +11,12 @@ import {
   PRIORITIES,
   PRIORITY_LABEL,
   prioritySchema,
-  STATUSES,
-  STATUS_LABEL,
-  statusSchema,
   type Actor,
   type AssigneeRef,
   type Priority,
-  type Status,
 } from '../schemas'
 import { ActorAvatar } from './ActorAvatar'
 import { PriorityIcon } from './PriorityIcon'
-import { StatusLozenge } from './StatusLozenge'
 
 interface FieldProps<T> {
   value: T
@@ -33,31 +31,34 @@ interface FieldProps<T> {
 /** Classes of the trigger of a compact field. */
 const COMPACT_TRIGGER = 'border-transparent px-1.5 hover:bg-accent dark:bg-transparent'
 
-export function StatusSelect({ value, onChange, label, disabled, className, compact }: FieldProps<Status>) {
+/**
+ * Picks the status of an issue among the statuses of the workspace. {@code value} is the current status, or
+ * undefined while it is not known yet (a form waiting for the statuses); the menu lists {@code statuses} in board
+ * order, each with its colour.
+ */
+export function StatusSelect({
+  value,
+  statuses,
+  onChange,
+  label,
+  disabled,
+  className,
+  compact,
+}: Omit<FieldProps<string>, 'value'> & { value: StatusRef | undefined; statuses: readonly StatusRef[] }) {
   return (
-    <Select
-      value={value}
-      disabled={disabled}
-      onValueChange={(next) => {
-        const parsed = statusSchema.safeParse(next)
-        if (parsed.success) {
-          onChange(parsed.data)
-        }
-      }}
-    >
+    <Select value={value?.id ?? ''} disabled={disabled} onValueChange={onChange}>
       <SelectTrigger
         aria-label={label}
         size={compact ? 'sm' : 'default'}
         className={cn(compact && COMPACT_TRIGGER, className)}
       >
-        <SelectValue>
-          <StatusLozenge status={value} />
-        </SelectValue>
+        <SelectValue placeholder="Status">{value && <StatusLozenge status={value} />}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {STATUSES.map((status) => (
-          <SelectItem key={status} value={status}>
-            {STATUS_LABEL[status]}
+        {statuses.map((status) => (
+          <SelectItem key={status.id} value={status.id}>
+            <StatusDot color={status.color} />
+            {status.name}
           </SelectItem>
         ))}
       </SelectContent>

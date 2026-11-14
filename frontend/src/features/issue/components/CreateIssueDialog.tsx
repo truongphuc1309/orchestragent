@@ -5,6 +5,8 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { useAgents } from '@/features/agent/hooks'
 import { useProjects } from '@/features/project/hooks'
+import { useStatuses } from '@/features/status/hooks'
+import { firstOfCategory } from '@/features/status/schemas'
 import { useMembers } from '@/features/workspace/hooks'
 import type { Workspace } from '@/features/workspace/schemas'
 import { messageOf } from '@/shared/api/errors'
@@ -17,20 +19,20 @@ import { Textarea } from '@/shared/ui/textarea'
 import { decodeAssignee, encodeAssignee } from '../assignee'
 import { useCreateIssue } from '../hooks'
 import { useIssueViewStore } from '../filters'
-import { createIssueFormSchema, type CreateIssueForm, type Status } from '../schemas'
+import { createIssueFormSchema, type CreateIssueForm } from '../schemas'
 import { AssigneeSelect, PrioritySelect, StatusSelect } from './IssueFields'
 
 interface Props {
   workspace: Workspace
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The column the dialog was opened from; new issues start there. */
-  initialStatus?: Status
+  /** The ID of the status of the column the dialog was opened from; new issues start there. */
+  initialStatusId?: string
   /** The project page the dialog was opened from; otherwise the project of the last issue created here. */
   initialProjectId?: string
 }
 
-export function CreateIssueDialog({ workspace, open, onOpenChange, initialStatus = 'todo', initialProjectId }: Props) {
+export function CreateIssueDialog({ workspace, open, onOpenChange, initialStatusId, initialProjectId }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
@@ -41,7 +43,7 @@ export function CreateIssueDialog({ workspace, open, onOpenChange, initialStatus
         {/* The content unmounts when the dialog closes, so every opening starts with an empty form. */}
         <CreateIssueFormView
           workspace={workspace}
-          initialStatus={initialStatus}
+          initialStatusId={initialStatusId}
           initialProjectId={initialProjectId}
           onClose={() => onOpenChange(false)}
         />
@@ -52,14 +54,15 @@ export function CreateIssueDialog({ workspace, open, onOpenChange, initialStatus
 
 interface FormProps {
   workspace: Workspace
-  initialStatus: Status
+  initialStatusId: string | undefined
   initialProjectId: string | undefined
   onClose: () => void
 }
 
-function CreateIssueFormView({ workspace, initialStatus, initialProjectId, onClose }: FormProps) {
+function CreateIssueFormView({ workspace, initialStatusId, initialProjectId, onClose }: FormProps) {
   const members = useMembers(workspace.id)
   const agents = useAgents(workspace.id)
+  const statuses = useStatuses(workspace.id)
   // Active projects only: an archived project takes no new issues.
   const projects = useProjects(workspace.id)
   const lastProjectId = useIssueViewStore((state) => state.lastProjectByWorkspace[workspace.id])
@@ -72,6 +75,11 @@ function CreateIssueFormView({ workspace, initialStatus, initialProjectId, onClo
   )
   const defaultProjectId = preferred ?? active[0]?.id
   const noProject = projects.isSuccess && active.length === 0
+  const allStatuses = statuses.data ?? []
+  // The column the dialog was opened from, else the first "to do" status (what the server would choose too).
+  const defaultStatusId =
+    (allStatuses.some((status) => status.id === initialStatusId) ? initialStatusId : undefined) ??
+    firstOfCategory(allStatuses, 'todo')?.id
 
   const form = useForm<CreateIssueForm>({
     resolver: zodResolver(createIssueFormSchema),
@@ -79,7 +87,7 @@ function CreateIssueFormView({ workspace, initialStatus, initialProjectId, onClo
       projectId: defaultProjectId ?? '',
       title: '',
       description: '',
-      status: initialStatus,
+      statusId: defaultStatusId ?? '',
       priority: 'none',
       assignee: '',
     },
@@ -94,6 +102,12 @@ function CreateIssueFormView({ workspace, initialStatus, initialProjectId, onClo
       form.setValue('projectId', defaultProjectId)
     }
   }, [defaultProjectId, form])
+  // The same for the statuses.
+  useEffect(() => {
+    if (defaultStatusId !== undefined && form.getValues('statusId') === '') {
+      form.setValue('statusId', defaultStatusId)
+    }
+  }, [defaultStatusId, form])
 
   const submit = form.handleSubmit((values) =>
     create.mutate(
@@ -101,7 +115,7 @@ function CreateIssueFormView({ workspace, initialStatus, initialProjectId, onClo
         projectId: values.projectId,
         title: values.title,
         description: values.description,
-        status: values.status,
+        statusId: values.statusId === '' ? null : values.statusId,
         priority: values.priority,
         assignee: decodeAssignee(values.assignee),
       },
@@ -185,11 +199,17 @@ function CreateIssueFormView({ workspace, initialStatus, initialProjectId, onClo
       <div className="grid grid-cols-3 gap-3">
         <Controller
           control={form.control}
-          name="status"
+          name="statusId"
           render={({ field }) => (
             <div className="flex flex-col gap-1.5">
               <Label>Status</Label>
-              <StatusSelect value={field.value} onChange={field.onChange} label="Status" className="w-full" />
+              <StatusSelect
+                value={allStatuses.find((status) => status.id === field.value)}
+                statuses={allStatuses}
+                onChange={field.onChange}
+                label="Status"
+                className="w-full"
+              />
             </div>
           )}
         />

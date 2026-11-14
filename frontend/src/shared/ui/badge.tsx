@@ -5,8 +5,8 @@ import { Slot } from "radix-ui"
 
 /*
  * Jira "lozenge": a small UPPERCASE label with a soft background and darker text of the same tone.
- * Status mapping (PLAN.md): backlog/todo/cancelled -> neutral, in_progress -> info, in_review -> discovery,
- * done -> success, blocked -> danger. Agents use discovery (purple).
+ * Issue statuses choose their own colour (features/status/palette.ts, which also uses the orange, teal and pink
+ * tokens); "awaiting review" and agents use discovery (purple), "agent failed" danger.
  */
 const badgeVariants = cva(
   "group/badge inline-flex h-4 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-transparent px-1 text-[11px] leading-none font-bold tracking-wide whitespace-nowrap uppercase transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:pointer-events-none [&>svg]:size-3",

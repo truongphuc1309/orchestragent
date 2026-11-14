@@ -9,6 +9,7 @@ import com.orchestragent.issue.application.Fakes.InMemoryComments;
 import com.orchestragent.issue.application.Fakes.InMemoryIssues;
 import com.orchestragent.issue.application.Fakes.InMemoryNumbers;
 import com.orchestragent.issue.application.Fakes.InMemoryProjects;
+import com.orchestragent.issue.application.Fakes.InMemoryStatuses;
 import com.orchestragent.issue.application.IssueService.CreateIssue;
 import com.orchestragent.issue.application.Views.IssueView;
 import com.orchestragent.issue.contract.ActorType;
@@ -17,7 +18,10 @@ import com.orchestragent.issue.contract.IssueUpdated;
 import com.orchestragent.issue.domain.Comment;
 import com.orchestragent.issue.domain.Issue;
 import com.orchestragent.issue.domain.IssueId;
+import com.orchestragent.issue.domain.Attention;
 import com.orchestragent.issue.domain.Status;
+import com.orchestragent.issue.domain.StatusCategory;
+import com.orchestragent.issue.domain.StatusColor;
 import com.orchestragent.workspace.contract.WorkspaceRole;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,9 +40,11 @@ class AgentRunReactionsTest {
     private final FakeAgents agents = new FakeAgents();
     private final List<Object> published = new ArrayList<>();
     private final IssueEvents events = new IssueEvents(published::add, Fakes.clock());
-    private final IssueService issueService =
-            new IssueService(issues, projects, new InMemoryNumbers(projects), access, agents, new ActorNames(users, agents), events, Fakes.clock());
-    private final AgentRunReactions reactions = new AgentRunReactions(issues, comments, events, Fakes.clock());
+    private final InMemoryStatuses statuses = new InMemoryStatuses();
+    private final Workflow workflow = new Workflow(statuses, Fakes.clock());
+    private final IssueService issueService = new IssueService(
+            issues, projects, new InMemoryNumbers(projects), access, agents, new ActorNames(users, agents), workflow, events, Fakes.clock());
+    private final AgentRunReactions reactions = new AgentRunReactions(issues, comments, workflow, events, Fakes.clock());
 
     private final UUID workspace = UUID.randomUUID();
     private final UUID member = users.add("Mia").id();
@@ -47,8 +53,32 @@ class AgentRunReactionsTest {
 
     {
         access.join(workspace, member, WorkspaceRole.MEMBER);
-        issue = issueService.create(member, workspace, new CreateIssue(projects.defaultIn(workspace), "Fix it", null, Status.TODO, null, null));
+        issue = issueService.create(member, workspace, new CreateIssue(projects.defaultIn(workspace), "Fix it", null, todo(), null, null));
         published.clear();
+    }
+
+    private UUID todo() {
+        return statuses.named(workspace, "To do");
+    }
+
+    private UUID inProgress() {
+        return statuses.named(workspace, "In Progress");
+    }
+
+    private UUID done() {
+        return statuses.named(workspace, "Done");
+    }
+
+    /** A second status of the "in progress" category, placed after the starting ones. */
+    private UUID codeReview() {
+        statuses.named(workspace, "To do");
+        Status added = Status.create(workspace, "Code review", StatusColor.PURPLE, StatusCategory.IN_PROGRESS, 4, Fakes.clock().instant());
+        statuses.save(added);
+        return added.id().value();
+    }
+
+    private void moveIssueTo(UUID statusId) {
+        stored().moveTo(new com.orchestragent.issue.domain.StatusId(statusId), 1, Fakes.clock().instant());
     }
 
     private Issue stored() {
@@ -62,17 +92,29 @@ class AgentRunReactionsTest {
     // ---- started -----------------------------------------------------------------------------------------
 
     @Test
-    void whenTheAgentStartsTheIssueMovesToInProgress() {
+    void whenTheAgentStartsTheIssueMovesToTheFirstInProgressStatus() {
         reactions.taskStarted(workspace, issue.id(), agentId);
 
-        assertThat(stored().status()).isEqualTo(Status.IN_PROGRESS);
+        assertThat(stored().statusId().value()).isEqualTo(inProgress());
         assertThat(published).filteredOn(IssueUpdated.class::isInstance).singleElement().satisfies(event -> {
             IssueUpdated updated = (IssueUpdated) event;
-            assertThat(updated.status()).isEqualTo("in_progress");
+            assertThat(updated.statusId()).isEqualTo(inProgress());
             assertThat(updated.changedFields()).contains("status");
             assertThat(updated.actorType()).isEqualTo(ActorType.AGENT);
             assertThat(updated.actorId()).isEqualTo(agentId);
         });
+    }
+
+    @Test
+    void anIssueAlreadyInAnInProgressStatusStaysThere() {
+        UUID review = codeReview();
+        moveIssueTo(review);
+        published.clear();
+
+        reactions.taskStarted(workspace, issue.id(), agentId);
+
+        assertThat(stored().statusId().value()).isEqualTo(review);
+        assertThat(published).isEmpty();
     }
 
     @Test
@@ -87,31 +129,57 @@ class AgentRunReactionsTest {
 
     @Test
     void anIssueThatIsDoneGoesBackToInProgressWhenTheAgentWorksOnItAgain() {
-        issues.find(workspace, new IssueId(issue.id())).orElseThrow().moveTo(Status.DONE, 1, Fakes.clock().instant());
+        moveIssueTo(done());
 
         reactions.taskStarted(workspace, issue.id(), agentId);
 
-        assertThat(stored().status()).isEqualTo(Status.IN_PROGRESS);
+        assertThat(stored().statusId().value()).isEqualTo(inProgress());
     }
 
     @Test
     void theMovedIssueGoesToTheBottomOfItsColumn() {
-        IssueView waiting = issueService.create(member, workspace, new CreateIssue(projects.defaultIn(workspace), "Already working", null, Status.IN_PROGRESS, null, null));
+        IssueView waiting = issueService.create(member, workspace, new CreateIssue(projects.defaultIn(workspace), "Already working", null, inProgress(), null, null));
 
         reactions.taskStarted(workspace, issue.id(), agentId);
 
         assertThat(stored().position()).isGreaterThan(issues.find(workspace, new IssueId(waiting.id())).orElseThrow().position());
     }
 
+    @Test
+    void aNewRunSettlesTheAttentionOfThePreviousOne() {
+        reactions.taskFailed(UUID.randomUUID(), workspace, issue.id(), agentId, "agent_error", "boom");
+        assertThat(stored().attention()).isEqualTo(Attention.FAILED);
+
+        reactions.taskStarted(workspace, issue.id(), agentId);
+
+        assertThat(stored().attention()).isNull();
+    }
+
+    @Test
+    void aNewRunClearsTheAttentionOfAnIssueThatIsAlreadyInProgress() {
+        reactions.taskStarted(workspace, issue.id(), agentId);
+        reactions.taskCompleted(UUID.randomUUID(), workspace, issue.id(), agentId, "Result");
+        assertThat(stored().attention()).isEqualTo(Attention.REVIEW);
+        published.clear();
+
+        reactions.taskStarted(workspace, issue.id(), agentId);
+
+        assertThat(stored().attention()).isNull();
+        assertThat(published).filteredOn(IssueUpdated.class::isInstance).singleElement().satisfies(event ->
+                assertThat(((IssueUpdated) event).changedFields()).containsExactly("attention"));
+    }
+
     // ---- completed ---------------------------------------------------------------------------------------
 
     @Test
-    void whenTheAgentCompletesItsResultBecomesACommentOfTheAgentAndTheIssueGoesToReview() {
+    void whenTheAgentCompletesItsResultBecomesACommentOfTheAgentAndTheIssueAsksForReview() {
         UUID eventId = UUID.randomUUID();
 
+        reactions.taskStarted(workspace, issue.id(), agentId);
         reactions.taskCompleted(eventId, workspace, issue.id(), agentId, "  I fixed the login bug.\n\nSee the diff. ");
 
-        assertThat(stored().status()).isEqualTo(Status.IN_REVIEW);
+        assertThat(stored().attention()).isEqualTo(Attention.REVIEW);
+        assertThat(stored().statusId().value()).as("the status is left alone").isEqualTo(inProgress());
         assertThat(commentsOnIssue()).singleElement().satisfies(comment -> {
             assertThat(comment.authorType()).isEqualTo(com.orchestragent.issue.domain.ActorType.AGENT);
             assertThat(comment.authorId()).isEqualTo(agentId);
@@ -133,7 +201,18 @@ class AgentRunReactionsTest {
         reactions.taskCompleted(eventId, workspace, issue.id(), agentId, "Result");
 
         assertThat(commentsOnIssue()).hasSize(1);
-        assertThat(stored().status()).isEqualTo(Status.IN_REVIEW);
+        assertThat(stored().attention()).isEqualTo(Attention.REVIEW);
+    }
+
+    @Test
+    void anIssueClosedWhileTheAgentWorkedIsNotFlaggedForReview() {
+        moveIssueTo(done());
+
+        reactions.taskCompleted(UUID.randomUUID(), workspace, issue.id(), agentId, "Result");
+
+        assertThat(stored().attention()).isNull();
+        assertThat(stored().statusId().value()).isEqualTo(done());
+        assertThat(commentsOnIssue()).as("the result is still written").hasSize(1);
     }
 
     @Test
@@ -163,12 +242,13 @@ class AgentRunReactionsTest {
     // ---- failed ------------------------------------------------------------------------------------------
 
     @Test
-    void whenTheAgentFailsASystemCommentSaysWhyAndTheIssueIsBlocked() {
+    void whenTheAgentFailsASystemCommentSaysWhyAndTheIssueIsMarkedAsFailed() {
         UUID eventId = UUID.randomUUID();
 
         reactions.taskFailed(eventId, workspace, issue.id(), agentId, "timeout", "The tool did not answer for 30 minutes.");
 
-        assertThat(stored().status()).isEqualTo(Status.BLOCKED);
+        assertThat(stored().attention()).isEqualTo(Attention.FAILED);
+        assertThat(stored().statusId().value()).as("the status is left alone").isEqualTo(todo());
         assertThat(commentsOnIssue()).singleElement().satisfies(comment -> {
             assertThat(comment.authorType()).isEqualTo(com.orchestragent.issue.domain.ActorType.SYSTEM);
             assertThat(comment.authorId()).isNull();
@@ -188,6 +268,16 @@ class AgentRunReactionsTest {
 
         reactions.taskFailed(eventId, workspace, issue.id(), agentId, "agent_error", "boom");
 
+        assertThat(commentsOnIssue()).hasSize(1);
+    }
+
+    @Test
+    void anIssueClosedWhileTheAgentWorkedIsNotMarkedAsFailed() {
+        moveIssueTo(done());
+
+        reactions.taskFailed(UUID.randomUUID(), workspace, issue.id(), agentId, "agent_error", "boom");
+
+        assertThat(stored().attention()).isNull();
         assertThat(commentsOnIssue()).hasSize(1);
     }
 
@@ -225,7 +315,8 @@ class AgentRunReactionsTest {
         reactions.taskStarted(UUID.randomUUID(), issue.id(), agentId);
         reactions.taskCompleted(UUID.randomUUID(), UUID.randomUUID(), issue.id(), agentId, "Done");
 
-        assertThat(stored().status()).isEqualTo(Status.TODO);
+        assertThat(stored().statusId().value()).isEqualTo(todo());
+        assertThat(stored().attention()).isNull();
         assertThat(comments.stored).isEmpty();
     }
 }

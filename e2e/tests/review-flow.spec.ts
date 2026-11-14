@@ -4,7 +4,7 @@ import { LOGIN_CODE } from '../support/env'
 
 /**
  * The whole product in one story: a person signs in, makes a workspace, connects a computer, creates an agent
- * and gives it an issue. The mock provider does the work, the issue lands in review, the person sends it back
+ * and gives it an issue. The mock provider does the work, the issue asks for review, the person sends it back
  * once, then approves it.
  */
 test('a person and an agent finish an issue together', async ({ page, context }) => {
@@ -119,7 +119,7 @@ function runCards(page: Page) {
 /** The issue page updates by itself (server-sent events); no reload is needed to see the review bar. */
 async function waitForReview(page: Page): Promise<void> {
   await expect(page.getByText('Waiting for your review')).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('In review')
+  await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('In Progress')
 }
 
 /** Creates an API token for the signed-in user, the way the settings page does, and returns its secret. */

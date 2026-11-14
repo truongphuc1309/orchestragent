@@ -3,6 +3,7 @@ import type { Task, TaskMessage } from '@/features/task/schemas'
 import type { Agent, Runtime } from '@/features/agent/schemas'
 import type { Comment, Issue } from '@/features/issue/schemas'
 import type { Project } from '@/features/project/schemas'
+import type { Status, StatusRef } from '@/features/status/schemas'
 import type { Invitation, Member, Workspace } from '@/features/workspace/schemas'
 
 /** Sample API data shared by the tests. IDs are fixed so assertions stay readable. */
@@ -75,12 +76,32 @@ export function project(overrides: Partial<Project> & Pick<Project, 'key' | 'nam
 /** The project the sample issues are in, unless a test says otherwise: their keys are ACM-1, ACM-2... */
 export const ACM_PROJECT: Project = project({ id: projectId(1), key: 'ACM', name: 'Acme app' })
 
+export function statusId(n: number): string {
+  return `0198f1c0-0000-7000-8000-0000000007${String(n).padStart(2, '0')}`
+}
+
+export function status(overrides: Partial<Status> & Pick<Status, 'id' | 'name'>): Status {
+  return { color: 'gray', category: 'todo', issueCount: 0, ...overrides }
+}
+
+/** What a status looks like inside an issue: without the count. */
+export function statusRef({ id, name, color, category }: Status): StatusRef {
+  return { id, name, color, category }
+}
+
+/** The three statuses every workspace starts with, in board order. */
+export const TODO: Status = status({ id: statusId(1), name: 'To do', color: 'gray', category: 'todo' })
+export const IN_PROGRESS: Status = status({ id: statusId(2), name: 'In Progress', color: 'blue', category: 'in_progress' })
+export const DONE: Status = status({ id: statusId(3), name: 'Done', color: 'green', category: 'done' })
+export const DEFAULT_STATUSES: readonly Status[] = [TODO, IN_PROGRESS, DONE]
+
 export function issue(overrides: Partial<Issue> & Pick<Issue, 'id' | 'number' | 'title'>): Issue {
   return {
     projectId: ACM_PROJECT.id,
     key: `${ACM_PROJECT.key}-${overrides.number}`,
     description: '',
-    status: 'todo',
+    status: statusRef(TODO),
+    attention: null,
     priority: 'none',
     assignee: null,
     creator: { type: 'member', id: ADA.id, name: ADA.name, avatarUrl: null },

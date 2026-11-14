@@ -4,15 +4,15 @@ import { Link } from 'react-router'
 import { useAgents } from '@/features/agent/hooks'
 import { useProjects } from '@/features/project/hooks'
 import type { Project } from '@/features/project/schemas'
+import { useStatuses } from '@/features/status/hooks'
 import { useMembers } from '@/features/workspace/hooks'
 import { useWorkspace } from '@/features/workspace/workspaceContext'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { hasFilters, useIssueFilters, useIssueViewStore, type IssueFilters } from '../filters'
+import { hasFilters, pruneStatuses, useIssueFilters, useIssueViewStore, type IssueFilters } from '../filters'
 import { useIssues } from '../hooks'
-import type { Status } from '../schemas'
 import { CreateIssueDialog } from './CreateIssueDialog'
 import { IssueBoard } from './IssueBoard'
 import { IssueFiltersBar } from './IssueFiltersBar'
@@ -36,8 +36,13 @@ export function IssuesView({ project, heading, notice }: Props) {
   const view = useIssueViewStore((state) => state.view)
   const setView = useIssueViewStore((state) => state.setView)
   const setFilters = useIssueViewStore((state) => state.setFilters)
-  const filters: IssueFilters = project ? { ...saved, projects: [project.id] } : saved
-  const issues = useIssues(workspace.id, filters)
+  const statuses = useStatuses(workspace.id)
+  // A saved filter may name a status that was deleted since: it is dropped as soon as the statuses are known.
+  const knownStatusIds = useMemo(() => new Set((statuses.data ?? []).map((status) => status.id)), [statuses.data])
+  const savedFilters = statuses.isSuccess ? pruneStatuses(saved, knownStatusIds) : saved
+  const filters: IssueFilters = project ? { ...savedFilters, projects: [project.id] } : savedFilters
+  // The issues wait for the statuses: a board needs its columns, and the filter needs to know which statuses exist.
+  const issues = useIssues(workspace.id, filters, statuses.isSuccess)
   const members = useMembers(workspace.id)
   const agents = useAgents(workspace.id)
   // Archived projects too: their issues still show, so they need a name and a filter entry.
@@ -46,7 +51,7 @@ export function IssuesView({ project, heading, notice }: Props) {
     () => new Map((projects.data ?? []).map((candidate) => [candidate.id, candidate.name])),
     [projects.data],
   )
-  const [creating, setCreating] = useState<{ status: Status } | null>(null)
+  const [creating, setCreating] = useState<{ statusId?: string } | null>(null)
 
   const canCreate = project === undefined || !project.archived
   const noProjects = project === undefined && projects.isSuccess && projects.data.length === 0
@@ -62,7 +67,7 @@ export function IssuesView({ project, heading, notice }: Props) {
       <div className="flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">{heading}</div>
         {canCreate && (
-          <Button onClick={() => setCreating({ status: 'todo' })}>
+          <Button onClick={() => setCreating({})}>
             <Plus />
             Create issue
           </Button>
@@ -76,6 +81,7 @@ export function IssuesView({ project, heading, notice }: Props) {
           onChange={changeFilters}
           members={members.data ?? []}
           agents={agents.data ?? []}
+          statuses={statuses.data ?? []}
           projects={project ? undefined : (projects.data ?? [])}
         />
         <Tabs value={view} onValueChange={(value) => setView(value === 'list' ? 'list' : 'board')}>
@@ -99,6 +105,13 @@ export function IssuesView({ project, heading, notice }: Props) {
           </p>
           <Button asChild>
             <Link to={`/w/${workspace.slug}/projects`}>Create a project first</Link>
+          </Button>
+        </div>
+      ) : statuses.isError ? (
+        <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
+          Could not load the statuses.
+          <Button variant="secondary" size="sm" onClick={() => void statuses.refetch()}>
+            Try again
           </Button>
         </div>
       ) : issues.isPending ? (
@@ -127,8 +140,9 @@ export function IssuesView({ project, heading, notice }: Props) {
               workspaceId={workspace.id}
               workspaceSlug={workspace.slug}
               issues={issues.data.items}
+              statuses={statuses.data ?? []}
               projectNames={project ? undefined : projectNames}
-              onCreate={canCreate ? (status) => setCreating({ status }) : undefined}
+              onCreate={canCreate ? (statusId) => setCreating({ statusId }) : undefined}
             />
           ) : issues.data.items.length === 0 ? (
             <p className="rounded-md border border-dashed p-6 text-center text-muted-foreground">
@@ -153,7 +167,7 @@ export function IssuesView({ project, heading, notice }: Props) {
         workspace={workspace}
         open={creating !== null}
         onOpenChange={(open) => !open && setCreating(null)}
-        initialStatus={creating?.status}
+        initialStatusId={creating?.statusId}
         initialProjectId={project?.id}
       />
     </div>

@@ -19,20 +19,24 @@ import { messageOf } from '@/shared/api/errors'
 import { boardColumns, columnOf, dropInto, moveAcross, targetOf, type BoardColumns } from '../board'
 import { useIssueEditing } from '../editing'
 import { useMoveIssue } from '../hooks'
-import { BOARD_STATUSES, statusSchema, type Issue, type Status } from '../schemas'
+import type { StatusRef } from '@/features/status/schemas'
+import type { Issue } from '../schemas'
 import { BoardColumn, COLUMN_ID_PREFIX } from './BoardColumn'
 import { IssueCardView } from './IssueCard'
 
-const dropDataSchema = z.object({ status: statusSchema })
+/** What a column and a card carry as drag data: the ID of the status of the column they are in. */
+const dropDataSchema = z.object({ status: z.string() })
 
 interface Props {
   workspaceId: string
   workspaceSlug: string
   issues: Issue[]
+  /** One column for each, in this order. */
+  statuses: readonly StatusRef[]
   /** Project names by project ID; given when the issues come from several projects (each card names its project). */
   projectNames?: ReadonlyMap<string, string>
   /** Missing when no issue can be created here (an archived project): the columns then have no "+" button. */
-  onCreate?: (status: Status) => void
+  onCreate?: (statusId: string) => void
 }
 
 /**
@@ -51,8 +55,8 @@ interface Arrangement {
 /** Rects of the columns change while cards move between them, so dnd-kit measures them all the time. */
 const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } }
 
-/** The kanban board: six columns, cards dragged with the mouse, touch or keyboard. */
-export function IssueBoard({ workspaceId, workspaceSlug, issues, projectNames, onCreate }: Props) {
+/** The kanban board: a column for each status of the workspace, cards dragged with the mouse, touch or keyboard. */
+export function IssueBoard({ workspaceId, workspaceSlug, issues, statuses, projectNames, onCreate }: Props) {
   const move = useMoveIssue(workspaceId)
   const editing = useIssueEditing(workspaceId)
   const [dragged, setDragged] = useState<Issue | null>(null)
@@ -63,7 +67,7 @@ export function IssueBoard({ workspaceId, workspaceSlug, issues, projectNames, o
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  const fromIssues = useMemo(() => boardColumns(issues), [issues])
+  const fromIssues = useMemo(() => boardColumns(issues, statuses), [issues, statuses])
   const byId = useMemo(() => new Map(issues.map((issue) => [issue.id, issue])), [issues])
   const shown =
     arrangement !== null && (arrangement.dragging || arrangement.base === issues) ? arrangement.columns : fromIssues
@@ -112,7 +116,7 @@ export function IssueBoard({ workspaceId, workspaceSlug, issues, projectNames, o
     }
     const overId = String(over.id)
     const overCard = overId.startsWith(COLUMN_ID_PREFIX) ? null : overId
-    const final = dropInto(columns, activeId, data.data.status, overCard, picked.status)
+    const final = dropInto(columns, activeId, data.data.status, overCard, picked.status.id)
     const target = columnOf(final, activeId) === null ? null : targetOf(fromIssues, final, activeId)
     if (target === null) {
       setArrangement(null)
@@ -143,11 +147,11 @@ export function IssueBoard({ workspaceId, workspaceSlug, issues, projectNames, o
     >
       {/* As tall as the room the page leaves (at least 20rem): the columns stretch to it and scroll inside. */}
       <div className="relative flex min-h-80 flex-1 items-stretch gap-3 overflow-x-auto pb-2">
-        {BOARD_STATUSES.map((status) => (
+        {statuses.map((status) => (
           <BoardColumn
-            key={status}
+            key={status.id}
             status={status}
-            issues={shown[status].flatMap((id) => byId.get(id) ?? [])}
+            issues={(shown[status.id] ?? []).flatMap((id) => byId.get(id) ?? [])}
             workspaceSlug={workspaceSlug}
             projectNames={projectNames}
             editing={editing}

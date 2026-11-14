@@ -33,9 +33,12 @@ class IssueEntity {
     @Column(nullable = false)
     private String description;
 
-    /** Lower-case code, for example in_progress. */
-    @Column(nullable = false)
-    private String status;
+    @Column(name = "status_id", nullable = false)
+    private UUID statusId;
+
+    /** Lower-case code (review or failed), or null when no person is needed. */
+    @Column
+    private String attention;
 
     @Column(nullable = false)
     private String priority;
@@ -72,7 +75,8 @@ class IssueEntity {
             int number,
             String title,
             String description,
-            String status,
+            UUID statusId,
+            String attention,
             String priority,
             String assigneeType,
             UUID assigneeId,
@@ -88,7 +92,8 @@ class IssueEntity {
         this.number = number;
         this.title = title;
         this.description = description;
-        this.status = status;
+        this.statusId = statusId;
+        this.attention = attention;
         this.priority = priority;
         this.assigneeType = assigneeType;
         this.assigneeId = assigneeId;
@@ -103,7 +108,8 @@ class IssueEntity {
     void update(
             String title,
             String description,
-            String status,
+            UUID statusId,
+            String attention,
             String priority,
             String assigneeType,
             UUID assigneeId,
@@ -111,7 +117,8 @@ class IssueEntity {
             Instant updatedAt) {
         this.title = title;
         this.description = description;
-        this.status = status;
+        this.statusId = statusId;
+        this.attention = attention;
         this.priority = priority;
         this.assigneeType = assigneeType;
         this.assigneeId = assigneeId;
@@ -147,8 +154,12 @@ class IssueEntity {
         return description;
     }
 
-    String getStatus() {
-        return status;
+    UUID getStatusId() {
+        return statusId;
+    }
+
+    String getAttention() {
+        return attention;
     }
 
     String getPriority() {

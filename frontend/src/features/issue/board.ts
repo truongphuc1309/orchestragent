@@ -1,5 +1,6 @@
 import { arrayMove } from '@dnd-kit/sortable'
-import { STATUSES, type Issue, type MoveTarget, type Status } from './schemas'
+import type { StatusRef } from '@/features/status/schemas'
+import type { Issue, MoveTarget } from './schemas'
 
 /** Gap used when an issue goes above the first or below the last one; the server uses the same number. */
 const STEP = 1024
@@ -8,9 +9,9 @@ export function byPosition(a: Issue, b: Issue): number {
   return a.position - b.position || a.createdAt.localeCompare(b.createdAt)
 }
 
-/** The issues of one status from top to bottom. */
-export function column(issues: readonly Issue[], status: Status): Issue[] {
-  return issues.filter((issue) => issue.status === status).sort(byPosition)
+/** The issues of one status (by ID) from top to bottom. */
+export function column(issues: readonly Issue[], statusId: string): Issue[] {
+  return issues.filter((issue) => issue.status.id === statusId).sort(byPosition)
 }
 
 /** Position for an issue dropped between two neighbours (the same arithmetic as the server). */
@@ -27,20 +28,21 @@ export function positionBetween(above: number | null, below: number | null): num
   return above + (below - above) / 2
 }
 
-/** The card IDs of every column from top to bottom: the board as it is shown. */
-export type BoardColumns = Record<Status, string[]>
+/** The card IDs of every column (by status ID) from top to bottom: the board as it is shown. */
+export type BoardColumns = Record<string, string[]>
 
-export function boardColumns(issues: readonly Issue[]): BoardColumns {
-  const columns: BoardColumns = { backlog: [], todo: [], in_progress: [], in_review: [], done: [], blocked: [], cancelled: [] }
-  for (const status of STATUSES) {
-    columns[status] = column(issues, status).map((issue) => issue.id)
+/** One column per status; an issue whose status is not among them (a stale list) is not on the board. */
+export function boardColumns(issues: readonly Issue[], statuses: readonly StatusRef[]): BoardColumns {
+  const columns: BoardColumns = {}
+  for (const status of statuses) {
+    columns[status.id] = column(issues, status.id).map((issue) => issue.id)
   }
   return columns
 }
 
-/** The column a card is shown in, or null when it is not on the board. */
-export function columnOf(columns: BoardColumns, id: string): Status | null {
-  return STATUSES.find((status) => columns[status].includes(id)) ?? null
+/** The column (a status ID) a card is shown in, or null when it is not on the board. */
+export function columnOf(columns: BoardColumns, id: string): string | null {
+  return Object.keys(columns).find((statusId) => columns[statusId]?.includes(id)) ?? null
 }
 
 /**
@@ -51,7 +53,7 @@ export function columnOf(columns: BoardColumns, id: string): Status | null {
 export function moveAcross(
   columns: BoardColumns,
   activeId: string,
-  overStatus: Status,
+  overStatus: string,
   overId: string | null,
   below = false,
 ): BoardColumns {
@@ -59,12 +61,12 @@ export function moveAcross(
   if (from === null || from === overStatus) {
     return columns
   }
-  const target = columns[overStatus]
+  const target = columns[overStatus] ?? []
   const overIndex = overId === null ? -1 : target.indexOf(overId)
   const insertAt = overIndex < 0 ? target.length : overIndex + (below ? 1 : 0)
   return {
     ...columns,
-    [from]: columns[from].filter((id) => id !== activeId),
+    [from]: (columns[from] ?? []).filter((id) => id !== activeId),
     [overStatus]: [...target.slice(0, insertAt), activeId, ...target.slice(insertAt)],
   }
 }
@@ -77,9 +79,9 @@ export function moveAcross(
 export function dropInto(
   columns: BoardColumns,
   activeId: string,
-  overStatus: Status,
+  overStatus: string,
   overId: string | null,
-  startStatus: Status,
+  startStatus: string,
 ): BoardColumns {
   const from = columnOf(columns, activeId)
   if (from === null || overId === activeId) {
@@ -88,7 +90,7 @@ export function dropInto(
   if (from !== overStatus) {
     return moveAcross(columns, activeId, overStatus, overId)
   }
-  const cards = columns[from]
+  const cards = columns[from] ?? []
   const oldIndex = cards.indexOf(activeId)
   if (overId === null) {
     return from === startStatus ? { ...columns, [from]: arrayMove(cards, oldIndex, cards.length - 1) } : columns
@@ -99,39 +101,61 @@ export function dropInto(
 
 /** What the server is asked to do to get from {@code before} to {@code after}, or null when the card did not move. */
 export function targetOf(before: BoardColumns, after: BoardColumns, activeId: string): MoveTarget | null {
-  const status = columnOf(after, activeId)
-  if (status === null) {
+  const statusId = columnOf(after, activeId)
+  if (statusId === null) {
     return null
   }
-  const neighbours = (columns: BoardColumns, inColumn: Status) => {
-    const cards = columns[inColumn]
+  const neighbours = (columns: BoardColumns, inColumn: string) => {
+    const cards = columns[inColumn] ?? []
     const index = cards.indexOf(activeId)
     return { aboveId: cards[index - 1] ?? null, belowId: cards[index + 1] ?? null }
   }
-  const now = neighbours(after, status)
-  if (columnOf(before, activeId) === status) {
-    const then = neighbours(before, status)
+  const now = neighbours(after, statusId)
+  if (columnOf(before, activeId) === statusId) {
+    const then = neighbours(before, statusId)
     if (then.aboveId === now.aboveId && then.belowId === now.belowId) {
       return null
     }
   }
-  return { status, ...now }
+  return { statusId, ...now }
 }
 
 /** What a finished drag means: the column and the neighbours, or null when nothing changed. */
-export function moveTarget(issues: readonly Issue[], activeId: string, overStatus: Status, overId: string | null): MoveTarget | null {
+export function moveTarget(
+  issues: readonly Issue[],
+  statuses: readonly StatusRef[],
+  activeId: string,
+  overStatus: string,
+  overId: string | null,
+): MoveTarget | null {
   const active = issues.find((issue) => issue.id === activeId)
   if (active === undefined) {
     return null
   }
-  const before = boardColumns(issues)
-  return targetOf(before, dropInto(before, activeId, overStatus, overId, active.status), activeId)
+  const before = boardColumns(issues, statuses)
+  return targetOf(before, dropInto(before, activeId, overStatus, overId, active.status.id), activeId)
 }
 
-/** The issue as it will look after a move, before the server confirms. */
-export function applyMove(issues: readonly Issue[], issueId: string, target: MoveTarget): Issue[] {
+/**
+ * The issue as it will look after a move, before the server confirms. {@code statuses} gives the new status its
+ * name and colour; when it is not known the issue keeps the old one until the server answers.
+ */
+export function applyMove(
+  issues: readonly Issue[],
+  issueId: string,
+  target: MoveTarget,
+  statuses: readonly StatusRef[],
+): Issue[] {
   const above = issues.find((issue) => issue.id === target.aboveId)?.position ?? null
   const below = issues.find((issue) => issue.id === target.belowId)?.position ?? null
   const position = positionBetween(above, below)
-  return issues.map((issue) => (issue.id === issueId ? { ...issue, status: target.status, position } : issue))
+  const status = statuses.find((candidate) => candidate.id === target.statusId)
+  return issues.map((issue) => {
+    if (issue.id !== issueId) {
+      return issue
+    }
+    // A new status also ends whatever waited for a person (the server clears it the same way).
+    const changed = issue.status.id !== target.statusId
+    return { ...issue, status: changed ? (status ?? issue.status) : issue.status, attention: changed ? null : issue.attention, position }
+  })
 }

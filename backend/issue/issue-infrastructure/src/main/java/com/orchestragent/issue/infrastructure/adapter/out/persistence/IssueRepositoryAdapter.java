@@ -8,13 +8,17 @@ import com.orchestragent.issue.domain.IssueId;
 import com.orchestragent.issue.domain.IssueKey;
 import com.orchestragent.issue.domain.IssueList;
 import com.orchestragent.issue.domain.IssueRepository;
+import com.orchestragent.issue.domain.Positions;
 import com.orchestragent.issue.domain.Priority;
 import com.orchestragent.issue.domain.ProjectId;
 import com.orchestragent.issue.domain.ProjectKey;
-import com.orchestragent.issue.domain.Status;
+import com.orchestragent.issue.domain.Attention;
+import com.orchestragent.issue.domain.StatusId;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.UUID;
@@ -22,6 +26,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -31,10 +36,30 @@ class IssueRepositoryAdapter implements IssueRepository {
     private static final Sort NEWEST_FIRST =
             Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"));
 
-    private final IssueJpaRepository jpa;
+    /**
+     * Moves a whole column in one statement. Every moved issue is shifted by the same amount, which keeps
+     * their order and puts the first of them one step below the target's last issue (positions may be
+     * negative, so the shift starts from the moved column's smallest position); the attention is settled
+     * because the status changed under them, which is what a person's move does too.
+     */
+    private static final String MOVE_ALL = """
+            UPDATE issue.issues
+            SET status_id = :to,
+                attention = NULL,
+                position = position
+                    + COALESCE((SELECT MAX(position) FROM issue.issues WHERE workspace_id = :workspaceId AND status_id = :to), 0)
+                    - (SELECT MIN(position) FROM issue.issues WHERE workspace_id = :workspaceId AND status_id = :from)
+                    + :step,
+                updated_at = now()
+            WHERE workspace_id = :workspaceId AND status_id = :from
+            """;
 
-    IssueRepositoryAdapter(IssueJpaRepository jpa) {
+    private final IssueJpaRepository jpa;
+    private final JdbcClient jdbc;
+
+    IssueRepositoryAdapter(IssueJpaRepository jpa, JdbcClient jdbc) {
         this.jpa = jpa;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -43,7 +68,8 @@ class IssueRepositoryAdapter implements IssueRepository {
                 existing -> existing.update(
                         issue.title(),
                         issue.description(),
-                        issue.status().code(),
+                        issue.statusId().value(),
+                        attention(issue),
                         issue.priority().code(),
                         assigneeType(issue),
                         issue.assignee() == null ? null : issue.assignee().id(),
@@ -57,7 +83,8 @@ class IssueRepositoryAdapter implements IssueRepository {
                         issue.number(),
                         issue.title(),
                         issue.description(),
-                        issue.status().code(),
+                        issue.statusId().value(),
+                        attention(issue),
                         issue.priority().code(),
                         assigneeType(issue),
                         issue.assignee() == null ? null : issue.assignee().id(),
@@ -92,17 +119,36 @@ class IssueRepositoryAdapter implements IssueRepository {
     }
 
     @Override
-    public List<Issue> findByStatus(UUID workspaceId, Status status) {
-        return jpa.findByWorkspaceIdAndStatusOrderByPositionAscCreatedAtAsc(workspaceId, status.code()).stream()
+    public List<Issue> findByStatus(UUID workspaceId, StatusId statusId) {
+        return jpa.findByWorkspaceIdAndStatusIdOrderByPositionAscCreatedAtAsc(workspaceId, statusId.value()).stream()
                 .map(IssueRepositoryAdapter::toDomain)
                 .toList();
     }
 
     @Override
-    public OptionalDouble maxPosition(UUID workspaceId, Status status) {
-        return jpa.maxPosition(workspaceId, status.code())
+    public OptionalDouble maxPosition(UUID workspaceId, StatusId statusId) {
+        return jpa.maxPosition(workspaceId, statusId.value())
                 .map(OptionalDouble::of)
                 .orElseGet(OptionalDouble::empty);
+    }
+
+    @Override
+    public Map<UUID, Long> countByStatus(UUID workspaceId) {
+        Map<UUID, Long> counts = new HashMap<>();
+        for (Object[] row : jpa.countByStatus(workspaceId)) {
+            counts.put((UUID) row[0], (Long) row[1]);
+        }
+        return counts;
+    }
+
+    @Override
+    public int moveAll(UUID workspaceId, StatusId from, StatusId to) {
+        return jdbc.sql(MOVE_ALL)
+                .param("workspaceId", workspaceId)
+                .param("from", from.value())
+                .param("to", to.value())
+                .param("step", Positions.STEP)
+                .update();
     }
 
     private static Specification<IssueEntity> matching(UUID workspaceId, IssueFilter filter) {
@@ -112,8 +158,8 @@ class IssueRepositoryAdapter implements IssueRepository {
             if (!filter.projectIds().isEmpty()) {
                 all.add(root.get("projectId").in(filter.projectIds()));
             }
-            if (!filter.statuses().isEmpty()) {
-                all.add(root.get("status").in(filter.statuses().stream().map(Status::code).toList()));
+            if (!filter.statusIds().isEmpty()) {
+                all.add(root.get("statusId").in(filter.statusIds()));
             }
             if (!filter.priorities().isEmpty()) {
                 all.add(root.get("priority").in(filter.priorities().stream().map(Priority::code).toList()));
@@ -132,6 +178,10 @@ class IssueRepositoryAdapter implements IssueRepository {
         };
     }
 
+    private static String attention(Issue issue) {
+        return issue.attention() == null ? null : issue.attention().code();
+    }
+
     private static String assigneeType(Issue issue) {
         return issue.assignee() == null ? null : issue.assignee().type().code();
     }
@@ -147,7 +197,8 @@ class IssueRepositoryAdapter implements IssueRepository {
                 new IssueKey(new ProjectKey(entity.getProjectKey()), entity.getNumber()),
                 entity.getTitle(),
                 entity.getDescription(),
-                Status.fromCode(entity.getStatus()),
+                new StatusId(entity.getStatusId()),
+                entity.getAttention() == null ? null : Attention.fromCode(entity.getAttention()),
                 Priority.fromCode(entity.getPriority()),
                 assignee,
                 new Actor(ActorType.fromCode(entity.getCreatorType()), entity.getCreatorId()),

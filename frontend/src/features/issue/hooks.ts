@@ -15,6 +15,8 @@ import {
 } from './api'
 import { applyMove } from './board'
 import type { IssueFilters } from './filters'
+import { statusKeys } from '@/features/status/keys'
+import type { Status } from '@/features/status/schemas'
 import type { AssigneeRef, Issue, IssueList, MoveTarget, NewIssue } from './schemas'
 
 /** Every key contains the workspace ID, so issues of two workspaces never share cache entries. */
@@ -27,10 +29,12 @@ export const issueKeys = {
   comments: (workspaceId: string, issueId: string) => [...issueKeys.all(workspaceId), 'comments', issueId] as const,
 }
 
-export function useIssues(workspaceId: string, filters: IssueFilters) {
+/** {@code enabled} is false while something the request depends on (the statuses of the filter) is not known yet. */
+export function useIssues(workspaceId: string, filters: IssueFilters, enabled = true) {
   return useQuery({
     queryKey: issueKeys.list(workspaceId, filters),
     queryFn: ({ signal }) => listIssues(workspaceId, filters, signal),
+    enabled,
   })
 }
 
@@ -91,8 +95,10 @@ export function useMoveIssue(workspaceId: string) {
     onMutate: async ({ issueId, target }) => {
       await queryClient.cancelQueries({ queryKey: issueKeys.lists(workspaceId) })
       const before = queryClient.getQueriesData<IssueList>({ queryKey: issueKeys.lists(workspaceId) })
+      // The board is only shown once the statuses are loaded, so they are in the cache; they name the new status.
+      const statuses = queryClient.getQueryData<Status[]>(statusKeys.all(workspaceId)) ?? []
       queryClient.setQueriesData<IssueList>({ queryKey: issueKeys.lists(workspaceId) }, (list) =>
-        list === undefined ? list : { ...list, items: applyMove(list.items, issueId, target) },
+        list === undefined ? list : { ...list, items: applyMove(list.items, issueId, target, statuses) },
       )
       return { before }
     },

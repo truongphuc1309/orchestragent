@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/routes'
 import { FakeEventSource } from '@/test/fakeEventSource'
-import { ACM_PROJECT, ACME, ADA, issue, issueId, task, taskId, taskMessage } from '@/test/fixtures'
+import { ACM_PROJECT, ACME, ADA, IN_PROGRESS, issue, issueId, statusRef, task, taskId, taskMessage } from '@/test/fixtures'
 import { fakeServer, json, problem, type RecordedRequest } from '@/test/fakeServer'
 import { renderRoutes } from '@/test/render'
 import type { Task, TaskMessage } from '../schemas'
 
 const BASE = `/api/workspaces/${ACME.id}`
-const ISSUE = issue({ id: issueId(7), number: 7, title: 'Fix the login', status: 'in_progress' })
+const ISSUE = issue({ id: issueId(7), number: 7, title: 'Fix the login', status: statusRef(IN_PROGRESS) })
 const TASKS = `GET ${BASE}/tasks?issueId=${ISSUE.id}`
 const STREAM = `${BASE}/events`
 

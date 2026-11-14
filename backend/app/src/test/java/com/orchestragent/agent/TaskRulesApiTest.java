@@ -55,9 +55,9 @@ class TaskRulesApiTest extends TaskWorkflowTestBase {
     }
 
     @Test
-    void noTaskForAnIssueThatIsDoneOrCancelled() throws Exception {
+    void noTaskForAnIssueInAnyStatusOfTheDoneCategory() throws Exception {
         String done = createIssue("Finished work", "done");
-        String cancelled = createIssue("Dropped work", "cancelled");
+        String cancelled = createIssueIn("Dropped work", createStatus("Cancelled", "red", "done"));
         String open = createIssue("Open work");
 
         assign(done, agentId);

@@ -10,6 +10,7 @@ import com.orchestragent.issue.application.Fakes.FakeUsers;
 import com.orchestragent.issue.application.Fakes.InMemoryIssues;
 import com.orchestragent.issue.application.Fakes.InMemoryNumbers;
 import com.orchestragent.issue.application.Fakes.InMemoryProjects;
+import com.orchestragent.issue.application.Fakes.InMemoryStatuses;
 import com.orchestragent.issue.application.IssueService.CreateIssue;
 import com.orchestragent.issue.application.IssueService.UpdateIssue;
 import com.orchestragent.issue.application.Views.IssuePageView;
@@ -25,7 +26,7 @@ import com.orchestragent.issue.domain.IssueFilter;
 import com.orchestragent.issue.domain.Positions;
 import com.orchestragent.issue.domain.Priority;
 import com.orchestragent.issue.domain.Project;
-import com.orchestragent.issue.domain.Status;
+import com.orchestragent.issue.domain.StatusId;
 import com.orchestragent.shared.error.ConflictException;
 import com.orchestragent.shared.error.ForbiddenException;
 import com.orchestragent.shared.error.NotFoundException;
@@ -47,8 +48,10 @@ class IssueServiceTest {
     private final FakeAgents agents = new FakeAgents();
     private final List<Object> published = new ArrayList<>();
     private final IssueEvents events = new IssueEvents(published::add, Fakes.clock());
+    private final InMemoryStatuses statuses = new InMemoryStatuses();
+    private final Workflow workflow = new Workflow(statuses, Fakes.clock());
     private final IssueService service = new IssueService(
-            issues, projects, new InMemoryNumbers(projects), access, agents, new ActorNames(users, agents), events, Fakes.clock());
+            issues, projects, new InMemoryNumbers(projects), access, agents, new ActorNames(users, agents), workflow, events, Fakes.clock());
 
     private final UserView owner = users.add("Olivia");
     private final UserView admin = users.add("Adam");
@@ -74,17 +77,38 @@ class IssueServiceTest {
         return new CreateIssue(projects.defaultIn(workspaceId), title, null, null, null, null);
     }
 
-    private CreateIssue issue(String title, Status status) {
-        return new CreateIssue(projects.defaultIn(workspace), title, null, status, null, null);
+    private CreateIssue issue(String title, UUID statusId) {
+        return new CreateIssue(projects.defaultIn(workspace), title, null, statusId, null, null);
     }
 
-    private IssueView create(String title, Status status) {
-        return service.create(member.id(), workspace, issue(title, status));
+    private IssueView create(String title, UUID statusId) {
+        return service.create(member.id(), workspace, issue(title, statusId));
     }
 
-    /** IDs of a column from top to bottom, as the board shows them. */
-    private List<String> column(Status status) {
-        return issues.findByStatus(workspace, status).stream().map(Issue::title).toList();
+    // The starting statuses of the workspace, and two more columns so a test has spare ones.
+    private UUID todo() {
+        return statuses.named(workspace, "To do");
+    }
+
+    private UUID inProgress() {
+        return statuses.named(workspace, "In Progress");
+    }
+
+    private UUID done() {
+        return statuses.named(workspace, "Done");
+    }
+
+    private UUID backlog() {
+        return statuses.named(workspace, "Backlog");
+    }
+
+    private UUID inReview() {
+        return statuses.named(workspace, "In review");
+    }
+
+    /** Titles of a column from top to bottom, as the board shows them. */
+    private List<String> column(UUID statusId) {
+        return issues.findByStatus(workspace, new StatusId(statusId)).stream().map(Issue::title).toList();
     }
 
     private <T> List<T> eventsOf(Class<T> type) {
@@ -94,13 +118,62 @@ class IssueServiceTest {
     // ---- create ------------------------------------------------------------------------------------------
 
     @Test
+    void anIssueWithoutAStatusStartsInTheFirstToDoStatusAndTheWorkspaceGetsItsStartingStatuses() {
+        IssueView created = service.create(member.id(), workspace, issue("No status given"));
+
+        assertThat(created.status().id()).isEqualTo(todo());
+        assertThat(created.status().name()).isEqualTo("To do");
+        assertThat(created.attention()).isNull();
+        assertThat(statuses.findAll(workspace)).extracting(com.orchestragent.issue.domain.Status::name)
+                .containsExactly("To do", "In Progress", "Done");
+    }
+
+    @Test
+    void anIssueCannotUseAStatusOfAnotherWorkspaceOrOneThatDoesNotExist() {
+        UUID foreignStatus = statuses.named(otherWorkspace, "To do");
+
+        for (UUID wrong : new UUID[] {foreignStatus, UUID.randomUUID()}) {
+            assertThatThrownBy(() -> service.create(member.id(), workspace, issue("Wrong", wrong)))
+                    .isInstanceOf(ValidationException.class)
+                    .extracting("code")
+                    .isEqualTo("issue.invalid_status");
+        }
+        assertThat(issues.stored).isEmpty();
+    }
+
+    @Test
+    void updatingAndMovingRefuseAStatusOfAnotherWorkspace() {
+        IssueView created = create("Stay", todo());
+        UUID foreignStatus = statuses.named(otherWorkspace, "Done");
+
+        assertThatThrownBy(() -> service.update(member.id(), workspace, created.id(), new UpdateIssue(null, null, foreignStatus, null)))
+                .isInstanceOf(ValidationException.class)
+                .extracting("code")
+                .isEqualTo("issue.invalid_status");
+        assertThatThrownBy(() -> service.move(member.id(), workspace, created.id(), foreignStatus, null, null))
+                .isInstanceOf(ValidationException.class);
+        assertThat(service.get(member.id(), workspace, created.id()).status().id()).isEqualTo(todo());
+    }
+
+    @Test
+    void aManualStatusChangeSettlesWhatNeededAPersonsAttention() {
+        IssueView created = create("Flagged", inProgress());
+        issues.stored.values().iterator().next().attend(com.orchestragent.issue.domain.Attention.FAILED, Fakes.clock().instant());
+        assertThat(service.get(member.id(), workspace, created.id()).attention()).isEqualTo(com.orchestragent.issue.domain.Attention.FAILED);
+
+        IssueView moved = service.move(member.id(), workspace, created.id(), todo(), null, null);
+
+        assertThat(moved.attention()).isNull();
+    }
+
+    @Test
     void createsAnIssueWithDefaultsAndTheCreatorFilledIn() {
         IssueView created = service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "  Fix login  ", "Steps", null, null, null));
 
         assertThat(created.number()).isEqualTo(1);
         assertThat(created.title()).isEqualTo("Fix login");
         assertThat(created.description()).isEqualTo("Steps");
-        assertThat(created.status()).isEqualTo(Status.TODO);
+        assertThat(created.status().id()).isEqualTo(todo());
         assertThat(created.priority()).isEqualTo(Priority.NONE);
         assertThat(created.assignee()).isNull();
         assertThat(created.creator().type()).isEqualTo(ActorType.MEMBER);
@@ -158,14 +231,14 @@ class IssueServiceTest {
 
     @Test
     void newIssuesGoToTheBottomOfTheirColumn() {
-        IssueView first = create("first", Status.TODO);
-        IssueView second = create("second", Status.TODO);
-        IssueView other = create("other column", Status.BACKLOG);
+        IssueView first = create("first", todo());
+        IssueView second = create("second", todo());
+        IssueView other = create("other column", backlog());
 
         assertThat(first.position()).isEqualTo(Positions.STEP);
         assertThat(second.position()).isGreaterThan(first.position());
         assertThat(other.position()).isEqualTo(Positions.STEP);
-        assertThat(column(Status.TODO)).containsExactly("first", "second");
+        assertThat(column(todo())).containsExactly("first", "second");
     }
 
     @Test
@@ -292,7 +365,7 @@ class IssueServiceTest {
                 .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.assign(member.id(), workspace, inOther.id(), null))
                 .isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> service.move(member.id(), workspace, inOther.id(), Status.DONE, null, null))
+        assertThatThrownBy(() -> service.move(member.id(), workspace, inOther.id(), done(), null, null))
                 .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.delete(member.id(), workspace, inOther.id())).isInstanceOf(NotFoundException.class);
         assertThat(service.get(member.id(), otherWorkspace, inOther.id()).title()).isEqualTo("Elsewhere");
@@ -320,17 +393,17 @@ class IssueServiceTest {
 
     @Test
     void listFiltersByStatusPriorityAndAssignee() {
-        service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "a", null, Status.TODO, Priority.HIGH, Actor.member(admin.id())));
-        service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "b", null, Status.DONE, Priority.HIGH, null));
-        service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "c", null, Status.TODO, Priority.LOW, Actor.member(member.id())));
-        service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "d", null, Status.TODO, Priority.HIGH, null));
+        service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "a", null, todo(), Priority.HIGH, Actor.member(admin.id())));
+        service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "b", null, done(), Priority.HIGH, null));
+        service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "c", null, todo(), Priority.LOW, Actor.member(member.id())));
+        service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "d", null, todo(), Priority.HIGH, null));
 
-        assertThat(titles(new IssueFilter(Set.of(), Set.of(Status.TODO), Set.of(), Set.of(), false))).containsExactly("d", "c", "a");
+        assertThat(titles(new IssueFilter(Set.of(), Set.of(todo()), Set.of(), Set.of(), false))).containsExactly("d", "c", "a");
         assertThat(titles(new IssueFilter(Set.of(), Set.of(), Set.of(Priority.HIGH), Set.of(), false))).containsExactly("d", "b", "a");
         assertThat(titles(new IssueFilter(Set.of(), Set.of(), Set.of(), Set.of(admin.id()), false))).containsExactly("a");
         assertThat(titles(new IssueFilter(Set.of(), Set.of(), Set.of(), Set.of(), true))).containsExactly("d", "b");
         assertThat(titles(new IssueFilter(Set.of(), Set.of(), Set.of(), Set.of(member.id()), true))).containsExactly("d", "c", "b");
-        assertThat(titles(new IssueFilter(Set.of(), Set.of(Status.TODO), Set.of(Priority.HIGH), Set.of(), true))).containsExactly("d");
+        assertThat(titles(new IssueFilter(Set.of(), Set.of(todo()), Set.of(Priority.HIGH), Set.of(), true))).containsExactly("d");
     }
 
     @Test
@@ -394,10 +467,10 @@ class IssueServiceTest {
 
         assertThat(updated.title()).isEqualTo("New title");
         assertThat(updated.priority()).isEqualTo(Priority.URGENT);
-        assertThat(updated.status()).isEqualTo(Status.TODO);
+        assertThat(updated.status().id()).isEqualTo(todo());
         assertThat(eventsOf(IssueUpdated.class)).singleElement().satisfies(event -> {
             assertThat(event.changedFields()).containsExactlyInAnyOrder("title", "priority");
-            assertThat(event.status()).isEqualTo("todo");
+            assertThat(event.statusId()).isEqualTo(todo());
             assertThat(event.actorId()).isEqualTo(otherMember.id());
         });
     }
@@ -407,7 +480,7 @@ class IssueServiceTest {
         IssueView created = create("Same", null);
         published.clear();
 
-        service.update(member.id(), workspace, created.id(), new UpdateIssue("Same", "", Status.TODO, Priority.NONE));
+        service.update(member.id(), workspace, created.id(), new UpdateIssue("Same", "", todo(), Priority.NONE));
 
         assertThat(published).isEmpty();
     }
@@ -426,17 +499,17 @@ class IssueServiceTest {
 
     @Test
     void aNewStatusPutsTheIssueAtTheBottomOfTheNewColumn() {
-        IssueView moved = create("moved", Status.TODO);
-        create("waiting", Status.IN_PROGRESS);
+        IssueView moved = create("moved", todo());
+        create("waiting", inProgress());
         published.clear();
 
-        service.update(member.id(), workspace, moved.id(), new UpdateIssue(null, null, Status.IN_PROGRESS, null));
+        service.update(member.id(), workspace, moved.id(), new UpdateIssue(null, null, inProgress(), null));
 
-        assertThat(column(Status.IN_PROGRESS)).containsExactly("waiting", "moved");
-        assertThat(column(Status.TODO)).isEmpty();
+        assertThat(column(inProgress())).containsExactly("waiting", "moved");
+        assertThat(column(todo())).isEmpty();
         assertThat(eventsOf(IssueUpdated.class)).singleElement().satisfies(event -> {
             assertThat(event.changedFields()).contains("status");
-            assertThat(event.status()).isEqualTo("in_progress");
+            assertThat(event.statusId()).isEqualTo(inProgress());
         });
     }
 
@@ -493,91 +566,91 @@ class IssueServiceTest {
 
     @Test
     void movesBetweenTwoNeighboursInTheSameColumn() {
-        IssueView a = create("a", Status.TODO);
-        IssueView b = create("b", Status.TODO);
-        IssueView c = create("c", Status.TODO);
+        IssueView a = create("a", todo());
+        IssueView b = create("b", todo());
+        IssueView c = create("c", todo());
 
-        service.move(member.id(), workspace, c.id(), Status.TODO, a.id(), b.id());
+        service.move(member.id(), workspace, c.id(), todo(), a.id(), b.id());
 
-        assertThat(column(Status.TODO)).containsExactly("a", "c", "b");
+        assertThat(column(todo())).containsExactly("a", "c", "b");
     }
 
     @Test
     void movesToTheTopAndToTheBottom() {
-        IssueView a = create("a", Status.TODO);
-        IssueView b = create("b", Status.TODO);
-        IssueView c = create("c", Status.TODO);
+        IssueView a = create("a", todo());
+        IssueView b = create("b", todo());
+        IssueView c = create("c", todo());
 
-        service.move(member.id(), workspace, c.id(), Status.TODO, null, a.id());
-        assertThat(column(Status.TODO)).containsExactly("c", "a", "b");
+        service.move(member.id(), workspace, c.id(), todo(), null, a.id());
+        assertThat(column(todo())).containsExactly("c", "a", "b");
 
-        service.move(member.id(), workspace, c.id(), Status.TODO, b.id(), null);
-        assertThat(column(Status.TODO)).containsExactly("a", "b", "c");
+        service.move(member.id(), workspace, c.id(), todo(), b.id(), null);
+        assertThat(column(todo())).containsExactly("a", "b", "c");
     }
 
     @Test
     void movesToAnotherColumnBetweenItsIssues() {
-        IssueView moving = create("moving", Status.TODO);
-        IssueView x = create("x", Status.IN_REVIEW);
-        IssueView y = create("y", Status.IN_REVIEW);
+        IssueView moving = create("moving", todo());
+        IssueView x = create("x", inReview());
+        IssueView y = create("y", inReview());
         published.clear();
 
-        IssueView moved = service.move(member.id(), workspace, moving.id(), Status.IN_REVIEW, x.id(), y.id());
+        IssueView moved = service.move(member.id(), workspace, moving.id(), inReview(), x.id(), y.id());
 
-        assertThat(moved.status()).isEqualTo(Status.IN_REVIEW);
-        assertThat(column(Status.IN_REVIEW)).containsExactly("x", "moving", "y");
-        assertThat(column(Status.TODO)).isEmpty();
+        assertThat(moved.status().id()).isEqualTo(inReview());
+        assertThat(column(inReview())).containsExactly("x", "moving", "y");
+        assertThat(column(todo())).isEmpty();
         assertThat(eventsOf(IssueUpdated.class)).singleElement().satisfies(event -> {
             assertThat(event.changedFields()).containsExactlyInAnyOrder("status", "position");
-            assertThat(event.status()).isEqualTo("in_review");
+            assertThat(event.statusId()).isEqualTo(inReview());
         });
     }
 
     @Test
     void droppingInAnEmptyColumnWorks() {
-        IssueView only = create("only", Status.TODO);
+        IssueView only = create("only", todo());
 
-        IssueView moved = service.move(member.id(), workspace, only.id(), Status.DONE, null, null);
+        IssueView moved = service.move(member.id(), workspace, only.id(), done(), null, null);
 
-        assertThat(moved.status()).isEqualTo(Status.DONE);
+        assertThat(moved.status().id()).isEqualTo(done());
         assertThat(moved.position()).isEqualTo(Positions.STEP);
     }
 
     @Test
     void withoutNeighboursTheIssueIsAppendedToTheColumn() {
-        create("first", Status.DONE);
-        IssueView moving = create("moving", Status.TODO);
+        create("first", done());
+        IssueView moving = create("moving", todo());
 
-        service.move(member.id(), workspace, moving.id(), Status.DONE, null, null);
+        service.move(member.id(), workspace, moving.id(), done(), null, null);
 
-        assertThat(column(Status.DONE)).containsExactly("first", "moving");
+        assertThat(column(done())).containsExactly("first", "moving");
     }
 
     @Test
     void movingToWhereItAlreadyIsPublishesNothing() {
-        IssueView a = create("a", Status.TODO);
-        IssueView b = create("b", Status.TODO);
+        IssueView a = create("a", todo());
+        IssueView b = create("b", todo());
         published.clear();
 
         // "b" is already directly below "a" and last, one step apart: dropping it there again is no change.
-        service.move(member.id(), workspace, b.id(), Status.TODO, a.id(), null);
+        service.move(member.id(), workspace, b.id(), todo(), a.id(), null);
 
-        assertThat(column(Status.TODO)).containsExactly("a", "b");
+        assertThat(column(todo())).containsExactly("a", "b");
         assertThat(published).isEmpty();
     }
 
     @Test
     void keepsTheOrderAfterManyDropsIntoTheSameGap() {
-        IssueView top = create("top", Status.TODO);
-        IssueView bottom = create("bottom", Status.TODO);
+        IssueView top = create("top", todo());
+        IssueView bottom = create("bottom", todo());
         List<IssueView> dropped = new ArrayList<>();
         for (int i = 0; i < 60; i++) {
-            dropped.add(create("d" + i, Status.BACKLOG));
+            dropped.add(create("d" + i, backlog()));
         }
 
         // Each drop goes directly below "top", so the gap between "top" and the previous drop halves every time.
         for (IssueView issue : dropped) {
-            service.move(member.id(), workspace, issue.id(), Status.TODO, top.id(), nextBelow(top));
+            service.move(member.id(), workspace, issue.id(), todo(), top.id(), nextBelow(top));
         }
 
         List<String> expected = new ArrayList<>(List.of("top"));
@@ -585,13 +658,13 @@ class IssueServiceTest {
             expected.add("d" + i);
         }
         expected.add("bottom");
-        assertThat(column(Status.TODO)).containsExactlyElementsOf(expected);
-        assertThat(service.get(member.id(), workspace, bottom.id()).status()).isEqualTo(Status.TODO);
+        assertThat(column(todo())).containsExactlyElementsOf(expected);
+        assertThat(service.get(member.id(), workspace, bottom.id()).status().id()).isEqualTo(todo());
     }
 
     /** The ID of the issue that is currently directly below {@code above}, or null when it is last. */
     private UUID nextBelow(IssueView above) {
-        List<Issue> column = issues.findByStatus(workspace, Status.TODO);
+        List<Issue> column = issues.findByStatus(workspace, new StatusId(todo()));
         for (int i = 0; i < column.size() - 1; i++) {
             if (column.get(i).id().value().equals(above.id())) {
                 return column.get(i + 1).id().value();
@@ -602,67 +675,67 @@ class IssueServiceTest {
 
     @Test
     void renumbersTheColumnWhenTwoNeighboursAreTooClose() {
-        IssueView a = create("a", Status.TODO);
-        IssueView b = create("b", Status.TODO);
-        IssueView c = create("c", Status.BACKLOG);
+        IssueView a = create("a", todo());
+        IssueView b = create("b", todo());
+        IssueView c = create("c", backlog());
         // Squeeze "b" against "a" until no position fits between them.
         issues.stored.get(new com.orchestragent.issue.domain.IssueId(b.id())).renumber(
                 issues.stored.get(new com.orchestragent.issue.domain.IssueId(a.id())).position() + 1e-9);
 
-        service.move(member.id(), workspace, c.id(), Status.TODO, a.id(), b.id());
+        service.move(member.id(), workspace, c.id(), todo(), a.id(), b.id());
 
-        assertThat(column(Status.TODO)).containsExactly("a", "c", "b");
+        assertThat(column(todo())).containsExactly("a", "c", "b");
         List<Double> positions =
-                issues.findByStatus(workspace, Status.TODO).stream().map(Issue::position).toList();
+                issues.findByStatus(workspace, new StatusId(todo())).stream().map(Issue::position).toList();
         assertThat(positions).isSorted().doesNotHaveDuplicates();
     }
 
     @Test
     void aStaleMoveIsRefusedWithAConflict() {
-        IssueView a = create("a", Status.TODO);
-        IssueView b = create("b", Status.TODO);
-        IssueView elsewhere = create("elsewhere", Status.DONE);
-        IssueView moving = create("moving", Status.BACKLOG);
+        IssueView a = create("a", todo());
+        IssueView b = create("b", todo());
+        IssueView elsewhere = create("elsewhere", done());
+        IssueView moving = create("moving", backlog());
 
         // A neighbour that has moved to another column since the client loaded the board.
-        assertThatThrownBy(() -> service.move(member.id(), workspace, moving.id(), Status.TODO, elsewhere.id(), null))
+        assertThatThrownBy(() -> service.move(member.id(), workspace, moving.id(), todo(), elsewhere.id(), null))
                 .isInstanceOf(ConflictException.class)
                 .extracting("code")
                 .isEqualTo("issue.stale_move");
         // A neighbour that was deleted.
-        assertThatThrownBy(() -> service.move(member.id(), workspace, moving.id(), Status.TODO, UUID.randomUUID(), null))
+        assertThatThrownBy(() -> service.move(member.id(), workspace, moving.id(), todo(), UUID.randomUUID(), null))
                 .isInstanceOf(ConflictException.class);
         // Neighbours in the wrong order (the board was reordered by someone else).
-        assertThatThrownBy(() -> service.move(member.id(), workspace, moving.id(), Status.TODO, b.id(), a.id()))
+        assertThatThrownBy(() -> service.move(member.id(), workspace, moving.id(), todo(), b.id(), a.id()))
                 .isInstanceOf(ConflictException.class);
-        assertThat(column(Status.BACKLOG)).containsExactly("moving");
+        assertThat(column(backlog())).containsExactly("moving");
     }
 
     @Test
     void anIssueCannotBePlacedNextToItself() {
-        IssueView a = create("a", Status.TODO);
+        IssueView a = create("a", todo());
 
-        assertThatThrownBy(() -> service.move(member.id(), workspace, a.id(), Status.TODO, a.id(), null))
+        assertThatThrownBy(() -> service.move(member.id(), workspace, a.id(), todo(), a.id(), null))
                 .isInstanceOf(ValidationException.class);
     }
 
     @Test
     void aNeighbourFromAnotherWorkspaceIsRefused() {
         access.join(otherWorkspace, member.id(), WorkspaceRole.MEMBER);
-        IssueView foreign = service.create(member.id(), otherWorkspace, new CreateIssue(projects.defaultIn(otherWorkspace), "foreign", null, Status.TODO, null, null));
-        IssueView moving = create("moving", Status.TODO);
+        IssueView foreign = service.create(member.id(), otherWorkspace, new CreateIssue(projects.defaultIn(otherWorkspace), "foreign", null, statuses.named(otherWorkspace, "To do"), null, null));
+        IssueView moving = create("moving", todo());
 
-        assertThatThrownBy(() -> service.move(member.id(), workspace, moving.id(), Status.TODO, foreign.id(), null))
+        assertThatThrownBy(() -> service.move(member.id(), workspace, moving.id(), todo(), foreign.id(), null))
                 .isInstanceOf(ConflictException.class);
     }
 
     @Test
     void anOutsiderCannotMove() {
-        IssueView a = create("a", Status.TODO);
+        IssueView a = create("a", todo());
 
-        assertThatThrownBy(() -> service.move(outsider.id(), workspace, a.id(), Status.DONE, null, null))
+        assertThatThrownBy(() -> service.move(outsider.id(), workspace, a.id(), done(), null, null))
                 .isInstanceOf(NotFoundException.class);
-        assertThat(column(Status.TODO)).containsExactly("a");
+        assertThat(column(todo())).containsExactly("a");
     }
 
     // ---- delete ------------------------------------------------------------------------------------------

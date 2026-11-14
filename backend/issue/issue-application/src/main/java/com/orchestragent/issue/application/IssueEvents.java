@@ -7,6 +7,7 @@ import com.orchestragent.issue.contract.IssueCreated;
 import com.orchestragent.issue.contract.IssueDeleted;
 import com.orchestragent.issue.contract.IssueUpdated;
 import com.orchestragent.issue.contract.ProjectChanged;
+import com.orchestragent.issue.contract.StatusChanged;
 import com.orchestragent.issue.domain.Actor;
 import com.orchestragent.issue.domain.Comment;
 import com.orchestragent.issue.domain.Issue;
@@ -57,7 +58,7 @@ class IssueEvents {
                 issue.workspaceId(),
                 issue.id().value(),
                 changedFields,
-                issue.status().code(),
+                issue.statusId().value(),
                 actorType,
                 actorId));
     }
@@ -85,6 +86,10 @@ class IssueEvents {
     void projectChanged(Project project) {
         publisher.publishEvent(
                 new ProjectChanged(UuidV7.next(), clock.instant(), project.workspaceId(), project.id().value()));
+    }
+
+    void statusChanged(UUID workspaceId, UUID statusId) {
+        publisher.publishEvent(new StatusChanged(UuidV7.next(), clock.instant(), workspaceId, statusId));
     }
 
     void commentAdded(Comment comment) {

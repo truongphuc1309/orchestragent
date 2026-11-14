@@ -159,11 +159,27 @@ class ProjectMigrationTest extends IntegrationTest {
                 + "updated_at) VALUES (gen_random_uuid(), '" + workspace + "', 'DBX', 'Again', '', gen_random_uuid(), now(), now())");
         assertRejected("INSERT INTO issue.projects (id, workspace_id, key, name, description, created_by, created_at, "
                 + "updated_at) VALUES (gen_random_uuid(), '" + workspace + "', 'dbx2', 'Lower', '', gen_random_uuid(), now(), now())");
+        UUID elsewhere = UUID.randomUUID();
         String issue = "INSERT INTO issue.issues (id, workspace_id, project_id, project_key, number, title, description, "
-                + "status, priority, creator_type, creator_id, position, created_at, updated_at) VALUES (gen_random_uuid(), "
-                + "'%s', '" + project + "', '%s', 1, 't', '', 'todo', 'none', 'member', gen_random_uuid(), 1, now(), now())";
-        assertRejected(issue.formatted(workspace, "OTHER"));
-        assertRejected(issue.formatted(UUID.randomUUID(), "DBX"));
+                + "status_id, priority, creator_type, creator_id, position, created_at, updated_at) VALUES (gen_random_uuid(), "
+                + "'%s', '" + project + "', '%s', 1, 't', '', '%s', 'none', 'member', gen_random_uuid(), 1, now(), now())";
+        // Each issue has a status of its own workspace, so only the project reference can be what is refused.
+        assertRejected(issue.formatted(workspace, "OTHER", statusIn(workspace)));
+        assertRejected(issue.formatted(elsewhere, "DBX", statusIn(elsewhere)));
+    }
+
+    /** A status of the workspace, in the live schema, for rows that need one. */
+    private UUID statusIn(UUID workspaceId) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql("INSERT INTO issue.statuses (id, workspace_id, name, color, category, position, created_at, updated_at) "
+                        + "VALUES (:id, :ws, 'To do', 'gray', 'todo', 1, now(), now()) ON CONFLICT DO NOTHING")
+                .param("id", id)
+                .param("ws", workspaceId)
+                .update();
+        return jdbc.sql("SELECT id FROM issue.statuses WHERE workspace_id = :ws AND lower(name) = 'to do'")
+                .param("ws", workspaceId)
+                .query(UUID.class)
+                .single();
     }
 
     private void assertRejected(String sql) {

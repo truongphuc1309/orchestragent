@@ -37,7 +37,7 @@ class CommentServiceTest {
     private final IssueEvents events = new IssueEvents(published::add, Fakes.clock());
     private final ActorNames names = new ActorNames(users, agents);
     private final IssueService issueService =
-            new IssueService(issues, projects, new InMemoryNumbers(projects), access, agents, names, events, Fakes.clock());
+            new IssueService(issues, projects, new InMemoryNumbers(projects), access, agents, names, new Workflow(new Fakes.InMemoryStatuses(), Fakes.clock()), events, Fakes.clock());
     private final CommentService service = new CommentService(comments, issues, access, names, events, Fakes.clock());
 
     private final UserView member = users.add("Mia");

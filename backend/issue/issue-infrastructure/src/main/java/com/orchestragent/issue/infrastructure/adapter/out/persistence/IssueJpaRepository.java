@@ -14,8 +14,11 @@ interface IssueJpaRepository extends JpaRepository<IssueEntity, UUID>, JpaSpecif
 
     Optional<IssueEntity> findByWorkspaceIdAndProjectIdAndNumber(UUID workspaceId, UUID projectId, int number);
 
-    List<IssueEntity> findByWorkspaceIdAndStatusOrderByPositionAscCreatedAtAsc(UUID workspaceId, String status);
+    List<IssueEntity> findByWorkspaceIdAndStatusIdOrderByPositionAscCreatedAtAsc(UUID workspaceId, UUID statusId);
 
-    @Query("select max(i.position) from IssueEntity i where i.workspaceId = :workspaceId and i.status = :status")
-    Optional<Double> maxPosition(@Param("workspaceId") UUID workspaceId, @Param("status") String status);
+    @Query("select max(i.position) from IssueEntity i where i.workspaceId = :workspaceId and i.statusId = :statusId")
+    Optional<Double> maxPosition(@Param("workspaceId") UUID workspaceId, @Param("statusId") UUID statusId);
+
+    @Query("select i.statusId, count(i) from IssueEntity i where i.workspaceId = :workspaceId group by i.statusId")
+    List<Object[]> countByStatus(@Param("workspaceId") UUID workspaceId);
 }

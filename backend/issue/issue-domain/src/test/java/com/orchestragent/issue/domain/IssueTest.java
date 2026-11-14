@@ -8,13 +8,15 @@ import com.orchestragent.shared.error.ValidationException;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 class IssueTest {
 
     private static final Instant T0 = Instant.parse("2026-01-01T10:00:00Z");
     private static final Instant T1 = Instant.parse("2026-01-01T11:00:00Z");
+
+    private static final StatusId TODO = StatusId.generate();
+    private static final StatusId DOING = StatusId.generate();
+    private static final StatusId DONE = StatusId.generate();
 
     private final UUID workspaceId = UUID.randomUUID();
     private final UUID userId = UUID.randomUUID();
@@ -23,7 +25,7 @@ class IssueTest {
 
     private Issue newIssue() {
         return Issue.create(
-                project, 7, "Fix login", "Details", Status.TODO, Priority.MEDIUM, null, Actor.member(userId), 1024, T0);
+                project, 7, "Fix login", "Details", TODO, Priority.MEDIUM, null, Actor.member(userId), 1024, T0);
     }
 
     // ---- creation and validation -------------------------------------------------------------------------
@@ -38,7 +40,8 @@ class IssueTest {
         assertThat(issue.key()).hasToString("WEB-7");
         assertThat(issue.title()).isEqualTo("Fix login");
         assertThat(issue.description()).isEqualTo("Details");
-        assertThat(issue.status()).isEqualTo(Status.TODO);
+        assertThat(issue.statusId()).isEqualTo(TODO);
+        assertThat(issue.attention()).isNull();
         assertThat(issue.priority()).isEqualTo(Priority.MEDIUM);
         assertThat(issue.assignee()).isNull();
         assertThat(issue.creator()).isEqualTo(Actor.member(userId));
@@ -59,7 +62,7 @@ class IssueTest {
     @Test
     void titleIsTrimmed() {
         Issue issue =
-                Issue.create(project, 1, "  Padded  ", "", Status.BACKLOG, Priority.NONE, null, Actor.member(userId), 1, T0);
+                Issue.create(project, 1, "  Padded  ", "", TODO, Priority.NONE, null, Actor.member(userId), 1, T0);
 
         assertThat(issue.title()).isEqualTo("Padded");
     }
@@ -67,7 +70,7 @@ class IssueTest {
     @Test
     void descriptionDefaultsToEmpty() {
         Issue issue =
-                Issue.create(project, 1, "Title", null, Status.BACKLOG, Priority.NONE, null, Actor.member(userId), 1, T0);
+                Issue.create(project, 1, "Title", null, TODO, Priority.NONE, null, Actor.member(userId), 1, T0);
 
         assertThat(issue.description()).isEmpty();
     }
@@ -169,19 +172,24 @@ class IssueTest {
 
     // ---- status and position -----------------------------------------------------------------------------
 
-    @ParameterizedTest
-    @EnumSource(Status.class)
-    void anyStatusCanFollowAnyOther(Status target) {
-        for (Status start : Status.values()) {
-            Issue issue = Issue.create(
-                    project, 1, "T", "", start, Priority.NONE, null, Actor.member(userId), 1024, T0);
+    @Test
+    void anyStatusCanFollowAnyOther() {
+        StatusId[] all = {TODO, DOING, DONE};
+        for (StatusId target : all) {
+            for (StatusId start : all) {
+                if (start.equals(target)) {
+                    continue;
+                }
+                Issue issue = Issue.create(
+                        project, 1, "T", "", start, Priority.NONE, null, Actor.member(userId), 1024, T0);
 
-            boolean changed = issue.moveTo(target, 2048, T1);
+                boolean changed = issue.moveTo(target, 2048, T1);
 
-            assertThat(changed).isTrue();
-            assertThat(issue.status()).isEqualTo(target);
-            assertThat(issue.position()).isEqualTo(2048);
-            assertThat(issue.updatedAt()).isEqualTo(T1);
+                assertThat(changed).isTrue();
+                assertThat(issue.statusId()).isEqualTo(target);
+                assertThat(issue.position()).isEqualTo(2048);
+                assertThat(issue.updatedAt()).isEqualTo(T1);
+            }
         }
     }
 
@@ -189,9 +197,9 @@ class IssueTest {
     void movingWithinTheSameColumnChangesOnlyThePosition() {
         Issue issue = newIssue();
 
-        assertThat(issue.moveTo(Status.TODO, 1536, T1)).isTrue();
+        assertThat(issue.moveTo(TODO, 1536, T1)).isTrue();
 
-        assertThat(issue.status()).isEqualTo(Status.TODO);
+        assertThat(issue.statusId()).isEqualTo(TODO);
         assertThat(issue.position()).isEqualTo(1536);
     }
 
@@ -199,9 +207,44 @@ class IssueTest {
     void movingToTheSameSpotChangesNothing() {
         Issue issue = newIssue();
 
-        assertThat(issue.moveTo(Status.TODO, 1024, T1)).isFalse();
+        assertThat(issue.moveTo(TODO, 1024, T1)).isFalse();
 
         assertThat(issue.updatedAt()).isEqualTo(T0);
+    }
+
+    // ---- attention ---------------------------------------------------------------------------------------
+
+    @Test
+    void attentionIsSetAndClearedAndReportsRealChangesOnly() {
+        Issue issue = newIssue();
+
+        assertThat(issue.attend(null, T1)).as("nothing to clear").isFalse();
+        assertThat(issue.attend(Attention.REVIEW, T1)).isTrue();
+        assertThat(issue.attention()).isEqualTo(Attention.REVIEW);
+        assertThat(issue.updatedAt()).isEqualTo(T1);
+        assertThat(issue.attend(Attention.REVIEW, T1)).as("already asking").isFalse();
+        assertThat(issue.attend(null, T1)).isTrue();
+        assertThat(issue.attention()).isNull();
+    }
+
+    @Test
+    void changingStatusSettlesTheAttention() {
+        Issue issue = newIssue();
+        issue.attend(Attention.FAILED, T1);
+
+        issue.moveTo(DOING, 2048, T1);
+
+        assertThat(issue.attention()).isNull();
+    }
+
+    @Test
+    void reorderingInsideAColumnKeepsTheAttention() {
+        Issue issue = newIssue();
+        issue.attend(Attention.REVIEW, T1);
+
+        issue.moveTo(TODO, 1536, T1);
+
+        assertThat(issue.attention()).isEqualTo(Attention.REVIEW);
     }
 
     @Test
@@ -214,32 +257,23 @@ class IssueTest {
         assertThat(issue.updatedAt()).isEqualTo(T0);
     }
 
-    @Test
-    void onlyDoneAndCancelledCountAsClosed() {
-        for (Status status : Status.values()) {
-            assertThat(status.isClosed()).isEqualTo(status == Status.DONE || status == Status.CANCELLED);
-        }
-    }
-
     // ---- codes -------------------------------------------------------------------------------------------
 
     @Test
-    void statusAndPriorityCodesRoundTripThroughLowerCaseNames() {
-        for (Status status : Status.values()) {
-            assertThat(Status.fromCode(status.code())).isEqualTo(status);
-        }
+    void priorityAndAttentionCodesRoundTripThroughLowerCaseNames() {
         for (Priority priority : Priority.values()) {
             assertThat(Priority.fromCode(priority.code())).isEqualTo(priority);
         }
-        assertThat(Status.IN_PROGRESS.code()).isEqualTo("in_progress");
-        assertThat(Status.fromCode(" Done ")).isEqualTo(Status.DONE);
+        for (Attention attention : Attention.values()) {
+            assertThat(Attention.fromCode(attention.code())).isEqualTo(attention);
+        }
+        assertThat(Attention.fromCode(" Review ")).isEqualTo(Attention.REVIEW);
     }
 
     @Test
     void unknownCodesAreValidationErrors() {
-        assertThatThrownBy(() -> Status.fromCode("finished")).isInstanceOf(ValidationException.class);
-        assertThatThrownBy(() -> Status.fromCode(null)).isInstanceOf(ValidationException.class);
         assertThatThrownBy(() -> Priority.fromCode("critical")).isInstanceOf(ValidationException.class);
+        assertThatThrownBy(() -> Attention.fromCode("stuck")).isInstanceOf(ValidationException.class);
         assertThatThrownBy(() -> ActorType.fromCode("robot")).isInstanceOf(ValidationException.class);
     }
 

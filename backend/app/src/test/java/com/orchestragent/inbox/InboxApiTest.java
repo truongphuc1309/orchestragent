@@ -108,7 +108,7 @@ class InboxApiTest extends TaskWorkflowTestBase {
     void theCreatorIsToldWhenTheAgentFinishesAndWhenItFails() throws Exception {
         String done = createIssue("Finish me");
         complete(miaToken, runAgentOn(done), "All done", "s-1");
-        awaitIssueStatus(done, "in_review");
+        awaitIssueState(done, "in_review");
 
         String broken = createIssue("Break me");
         fail(miaToken, runAgentOn(broken), "It broke", "timeout");

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { hasFilters, NO_FILTERS, useIssueViewStore } from './filters'
+import { hasFilters, NO_FILTERS, pruneStatuses, useIssueViewStore } from './filters'
 
 const KEY = 'orchestragent.issueView'
 
@@ -15,6 +15,27 @@ describe('issue view store', () => {
     expect(hasFilters({ ...NO_FILTERS, priorities: ['high'] })).toBe(true)
     expect(hasFilters({ ...NO_FILTERS, assignees: ['x'] })).toBe(true)
     expect(hasFilters({ ...NO_FILTERS, unassigned: true })).toBe(true)
+  })
+
+  describe('pruneStatuses', () => {
+    const known = new Set(['s-1', 's-2'])
+
+    it('keeps the statuses that exist and drops the ones that do not', () => {
+      const filters = { ...NO_FILTERS, statuses: ['s-2', 'gone', 's-1'], priorities: ['high' as const] }
+
+      expect(pruneStatuses(filters, known)).toEqual({ ...filters, statuses: ['s-2', 's-1'] })
+    })
+
+    it('drops the codes of the fixed statuses filters saved before statuses were editable', () => {
+      expect(pruneStatuses({ ...NO_FILTERS, statuses: ['todo', 'in_review'] }, known).statuses).toEqual([])
+    })
+
+    it('returns the same object when nothing has to go', () => {
+      const filters = { ...NO_FILTERS, statuses: ['s-1'] }
+
+      expect(pruneStatuses(filters, known)).toBe(filters)
+      expect(pruneStatuses(NO_FILTERS, known)).toBe(NO_FILTERS)
+    })
   })
 
   it('keeps filters separately per workspace', () => {
@@ -94,7 +115,7 @@ describe('issue view store', () => {
   })
 
   it.each([
-    ['an unknown status', { view: 'board', filtersByWorkspace: { w: { ...NO_FILTERS, statuses: ['finished'] } } }],
+    ['statuses that are not a list', { view: 'board', filtersByWorkspace: { w: { ...NO_FILTERS, statuses: 'finished' } } }],
     ['an unknown view', { view: 'calendar', filtersByWorkspace: {} }],
     ['the wrong shape', 'nonsense'],
   ])('ignores stored data with %s instead of breaking', async (_name, state) => {

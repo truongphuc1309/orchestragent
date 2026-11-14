@@ -15,7 +15,12 @@ import com.orchestragent.issue.domain.Project;
 import com.orchestragent.issue.domain.ProjectId;
 import com.orchestragent.issue.domain.ProjectKey;
 import com.orchestragent.issue.domain.ProjectRepository;
+import com.orchestragent.issue.domain.Positions;
 import com.orchestragent.issue.domain.Status;
+import com.orchestragent.issue.domain.StatusCategory;
+import com.orchestragent.issue.domain.StatusColor;
+import com.orchestragent.issue.domain.StatusId;
+import com.orchestragent.issue.domain.StatusRepository;
 import com.orchestragent.shared.error.ForbiddenException;
 import com.orchestragent.shared.error.NotFoundException;
 import com.orchestragent.workspace.contract.WorkspaceAccess;
@@ -78,7 +83,7 @@ final class Fakes {
             List<Issue> matching = stored.values().stream()
                     .filter(issue -> issue.workspaceId().equals(workspaceId))
                     .filter(issue -> filter.projectIds().isEmpty() || filter.projectIds().contains(issue.projectId().value()))
-                    .filter(issue -> filter.statuses().isEmpty() || filter.statuses().contains(issue.status()))
+                    .filter(issue -> filter.statusIds().isEmpty() || filter.statusIds().contains(issue.statusId().value()))
                     .filter(issue -> filter.priorities().isEmpty() || filter.priorities().contains(issue.priority()))
                     .filter(issue -> !filter.filtersAssignee() || matchesAssignee(issue, filter))
                     .sorted(Comparator.comparing(Issue::createdAt).thenComparing(issue -> issue.id().value()).reversed())
@@ -93,16 +98,106 @@ final class Fakes {
         }
 
         @Override
-        public List<Issue> findByStatus(UUID workspaceId, Status status) {
+        public List<Issue> findByStatus(UUID workspaceId, StatusId status) {
             return stored.values().stream()
-                    .filter(issue -> issue.workspaceId().equals(workspaceId) && issue.status() == status)
+                    .filter(issue -> issue.workspaceId().equals(workspaceId) && issue.statusId().equals(status))
                     .sorted(Comparator.comparingDouble(Issue::position).thenComparing(Issue::createdAt))
                     .toList();
         }
 
         @Override
-        public OptionalDouble maxPosition(UUID workspaceId, Status status) {
+        public OptionalDouble maxPosition(UUID workspaceId, StatusId status) {
             return findByStatus(workspaceId, status).stream().mapToDouble(Issue::position).max();
+        }
+
+        @Override
+        public Map<UUID, Long> countByStatus(UUID workspaceId) {
+            Map<UUID, Long> counts = new HashMap<>();
+            stored.values().stream()
+                    .filter(issue -> issue.workspaceId().equals(workspaceId))
+                    .forEach(issue -> counts.merge(issue.statusId().value(), 1L, Long::sum));
+            return counts;
+        }
+
+        /** Like the real statement: a shift that keeps the order and starts one step below the target's last issue. */
+        @Override
+        public int moveAll(UUID workspaceId, StatusId from, StatusId to) {
+            List<Issue> moving = findByStatus(workspaceId, from);
+            if (moving.isEmpty()) {
+                return 0;
+            }
+            double shift = maxPosition(workspaceId, to).orElse(0) - moving.get(0).position() + Positions.STEP;
+            for (Issue issue : moving) {
+                issue.moveTo(to, issue.position() + shift, clock().instant());
+            }
+            return moving.size();
+        }
+    }
+
+    /** The statuses of every workspace. {@link #named} finds one by name, adding it (in "to do") when absent. */
+    static final class InMemoryStatuses implements StatusRepository {
+
+        final Map<StatusId, Status> stored = new LinkedHashMap<>();
+
+        /** The ID of the status called {@code name}; the starting statuses are created first, others on demand. */
+        UUID named(UUID workspaceId, String name) {
+            if (findAll(workspaceId).isEmpty()) {
+                insertIfAbsent(Status.defaults(workspaceId, clock().instant()));
+            }
+            return findAll(workspaceId).stream()
+                    .filter(status -> status.name().equalsIgnoreCase(name))
+                    .findFirst()
+                    .orElseGet(() -> {
+                        Status added = Status.create(
+                                workspaceId,
+                                name,
+                                StatusColor.GRAY,
+                                StatusCategory.TODO,
+                                findAll(workspaceId).size() + 1,
+                                clock().instant());
+                        save(added);
+                        return added;
+                    })
+                    .id()
+                    .value();
+        }
+
+        @Override
+        public void save(Status status) {
+            stored.put(status.id(), status);
+        }
+
+        @Override
+        public void delete(Status status) {
+            stored.remove(status.id());
+        }
+
+        @Override
+        public Optional<Status> find(UUID workspaceId, StatusId id) {
+            return Optional.ofNullable(stored.get(id)).filter(status -> status.workspaceId().equals(workspaceId));
+        }
+
+        @Override
+        public List<Status> findAll(UUID workspaceId) {
+            return stored.values().stream()
+                    .filter(status -> status.workspaceId().equals(workspaceId))
+                    .sorted(Comparator.comparingInt(Status::position))
+                    .toList();
+        }
+
+        @Override
+        public boolean nameExists(UUID workspaceId, String name, StatusId except) {
+            return findAll(workspaceId).stream()
+                    .anyMatch(status -> status.name().equalsIgnoreCase(name) && !status.id().equals(except));
+        }
+
+        @Override
+        public void insertIfAbsent(List<Status> statuses) {
+            for (Status status : statuses) {
+                if (!nameExists(status.workspaceId(), status.name(), null)) {
+                    save(status);
+                }
+            }
         }
     }
 

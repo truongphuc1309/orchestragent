@@ -29,7 +29,7 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
         assertThat(claimedTaskIds(claim(miaToken, 1, runtimeId))).containsExactly(task);
         start(miaToken, task);
         complete(miaToken, task, output, sessionId);
-        awaitIssueStatus(issue, "in_review");
+        awaitIssueState(issue, "in_review");
         return task;
     }
 
@@ -41,23 +41,25 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
         comment(max, issue, "Users cannot sign in on mobile.");
         assign(issue, agentId);
         String task = awaitNewestTask(issue, "queued");
-        assertThat(issueStatus(issue)).as("assigning alone does not move the issue").isEqualTo("todo");
+        assertThat(issueState(issue)).as("assigning alone does not move the issue").isEqualTo("todo");
 
         claim(miaToken, 1, runtimeId);
         start(miaToken, task);
-        awaitIssueStatus(issue, "in_progress");
+        awaitIssueState(issue, "in_progress");
         sendMessages(miaToken, task, "[{\"seq\":0,\"type\":\"text\",\"content\":\"Looking into it\"}]");
         complete(miaToken, task, "I fixed the login on mobile.", "session-1");
 
-        awaitIssueStatus(issue, "in_review");
+        awaitIssueState(issue, "in_review");
         await().atMost(PATIENCE).untilAsserted(() -> assertThat(commentBodies(issue)).contains("I fixed the login on mobile."));
         assertThat(commentAuthorTypes(issue)).containsExactly("member", "agent");
         assertThat(taskStatuses(issue)).containsExactly("completed");
 
         mvc.perform(as(post(issuesBase + "/" + issue + "/approve"), max))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("done"));
-        assertThat(issueStatus(issue)).isEqualTo("done");
+                .andExpect(jsonPath("$.status.category").value("done"))
+                .andExpect(jsonPath("$.status.name").value("Done"))
+                .andExpect(jsonPath("$.attention").doesNotExist());
+        assertThat(issueState(issue)).isEqualTo("done");
     }
 
     @Test
@@ -69,7 +71,7 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
 
         assertStaysTrue(() -> {
             try {
-                assertThat(issueStatus(issue)).isEqualTo("in_review");
+                assertThat(issueState(issue)).isEqualTo("in_review");
             } catch (Exception e) {
                 throw new AssertionError(e);
             }
@@ -84,7 +86,8 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
 
         mvc.perform(as(json(post(issuesBase + "/" + issue + "/request-changes"), "{\"comment\":\"Please add a test.\"}"), olivia))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("todo"));
+                .andExpect(jsonPath("$.status.category").value("todo"))
+                .andExpect(jsonPath("$.attention").doesNotExist());
 
         awaitTaskCount(issue, 2);
         String body = tasksBody(issue);
@@ -132,11 +135,11 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
         claim(miaToken, 1, runtimeId);
         start(miaToken, second);
         complete(miaToken, second, "Round two", "s2");
-        awaitIssueStatus(issue, "in_review");
+        awaitIssueState(issue, "in_review");
 
         mvc.perform(as(post(issuesBase + "/" + issue + "/approve"), max)).andExpect(status().isOk());
 
-        assertThat(issueStatus(issue)).isEqualTo("done");
+        assertThat(issueState(issue)).isEqualTo("done");
         assertThat(taskStatuses(issue)).containsExactly("completed", "completed");
     }
 
@@ -152,7 +155,7 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
 
         fail(miaToken, task, "The tool did not answer for 30 minutes.", "timeout");
 
-        awaitIssueStatus(issue, "blocked");
+        awaitIssueState(issue, "blocked");
         await().atMost(PATIENCE).untilAsserted(() -> assertThat(commentBodies(issue)).hasSize(1));
         assertThat(commentAuthorTypes(issue)).containsExactly("system");
         assertThat(commentBodies(issue).getFirst())
@@ -225,7 +228,7 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("issue.not_in_review"));
 
-        assertThat(issueStatus(issue)).isEqualTo("todo");
+        assertThat(issueState(issue)).isEqualTo("todo");
         assertThat(commentBodies(issue)).isEmpty();
     }
 
@@ -240,7 +243,7 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
                     .andExpect(status().isBadRequest());
         }
 
-        assertThat(issueStatus(issue)).isEqualTo("in_review");
+        assertThat(issueState(issue)).isEqualTo("in_review");
         assertThat(commentBodies(issue)).containsExactly("Done");
     }
 
@@ -255,7 +258,7 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
                 .andExpect(status().isConflict());
         mvc.perform(as(post(issuesBase + "/" + issue + "/approve"), olivia)).andExpect(status().isConflict());
 
-        assertThat(issueStatus(issue)).isEqualTo("done");
+        assertThat(issueState(issue)).isEqualTo("done");
     }
 
     @Test
@@ -270,7 +273,7 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
         mvc.perform(as(post("/api/workspaces/" + java.util.UUID.randomUUID() + "/issues/" + issue + "/approve"), mia))
                 .andExpect(status().isNotFound());
 
-        assertThat(issueStatus(issue)).isEqualTo("in_review");
+        assertThat(issueState(issue)).isEqualTo("in_review");
     }
 
     @Test
@@ -281,20 +284,23 @@ class ReviewWorkflowApiTest extends TaskWorkflowTestBase {
 
         mvc.perform(post(issuesBase + "/" + issue + "/approve").cookie(mia)).andExpect(status().isForbidden());
 
-        assertThat(issueStatus(issue)).isEqualTo("in_review");
+        assertThat(issueState(issue)).isEqualTo("in_review");
     }
 
     @Test
-    void sendingWorkBackOnAnIssueWithoutAnAgentJustMovesItBack() throws Exception {
-        String issue = createIssue("Person's work", "in_review");
+    void sendingWorkBackOnAnIssueWhoseAgentWasUnassignedJustMovesItBack() throws Exception {
+        String issue = createIssue("Person's work");
+        assign(issue, agentId);
+        runToReview(issue, "Finished", null);
+        unassign(issue);
 
         mvc.perform(as(json(post(issuesBase + "/" + issue + "/request-changes"), "{\"comment\":\"Please redo.\"}"), max))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("todo"));
+                .andExpect(jsonPath("$.status.category").value("todo"));
 
         assertStaysTrue(() -> {
             try {
-                assertThat(taskIds(issue)).isEmpty();
+                assertThat(taskIds(issue)).hasSize(1);
             } catch (Exception e) {
                 throw new AssertionError(e);
             }

@@ -7,7 +7,9 @@ import com.orchestragent.issue.domain.Issue;
 import com.orchestragent.issue.domain.IssueId;
 import com.orchestragent.issue.domain.IssueRepository;
 import com.orchestragent.issue.domain.Positions;
+import com.orchestragent.issue.domain.Attention;
 import com.orchestragent.issue.domain.Status;
+import com.orchestragent.issue.domain.StatusCategory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
@@ -22,14 +24,17 @@ import org.springframework.transaction.annotation.Transactional;
  * What the issue does when an agent's work changes state:
  *
  * <ul>
- *   <li>a task starts: the issue moves to "in progress";
- *   <li>a task completes: the agent's result becomes a comment of the agent and the issue moves to "in review",
- *       where a person decides (see {@link ReviewService});
- *   <li>a task fails: a system comment says why and the issue moves to "blocked".
+ *   <li>a task starts: the issue moves to the first status of the "in progress" category (it stays where it is
+ *       when it already is in one) and nothing needs a person's attention any more;
+ *   <li>a task completes: the agent's result becomes a comment of the agent and the issue asks for review, where
+ *       a person decides (see {@link ReviewService});
+ *   <li>a task fails: a system comment says why and the issue is marked as failed.
  * </ul>
  *
- * The agent context announces these events at least once, so each method is safe to run twice: a comment
- * remembers the event it came from, and moving to the status the issue is already in does nothing.
+ * Completing or failing leaves the status alone, and an issue that is already in the "done" category is not
+ * flagged: someone closed it while the agent worked. The agent context announces these events at least once,
+ * so each method is safe to run twice: a comment remembers the event it came from, and setting the attention
+ * it already has does nothing.
  */
 @Service
 public class AgentRunReactions {
@@ -41,26 +46,29 @@ public class AgentRunReactions {
 
     private final IssueRepository issues;
     private final CommentRepository comments;
+    private final Workflow workflow;
     private final IssueEvents events;
     private final Clock clock;
 
-    AgentRunReactions(IssueRepository issues, CommentRepository comments, IssueEvents events, Clock clock) {
+    AgentRunReactions(
+            IssueRepository issues, CommentRepository comments, Workflow workflow, IssueEvents events, Clock clock) {
         this.issues = issues;
         this.comments = comments;
+        this.workflow = workflow;
         this.events = events;
         this.clock = clock;
     }
 
     @Transactional
     public void taskStarted(UUID workspaceId, UUID issueId, UUID agentId) {
-        find(workspaceId, issueId).ifPresent(issue -> moveTo(issue, Status.IN_PROGRESS, agentId));
+        find(workspaceId, issueId).ifPresent(issue -> start(issue, agentId));
     }
 
     @Transactional
     public void taskCompleted(UUID eventId, UUID workspaceId, UUID issueId, UUID agentId, String output) {
         find(workspaceId, issueId).ifPresent(issue -> {
             writeOnce(eventId, issue, ActorType.AGENT, agentId, resultComment(output));
-            moveTo(issue, Status.IN_REVIEW, agentId);
+            attend(issue, Attention.REVIEW, agentId);
         });
     }
 
@@ -69,7 +77,7 @@ public class AgentRunReactions {
             UUID eventId, UUID workspaceId, UUID issueId, UUID agentId, String failureReason, String error) {
         find(workspaceId, issueId).ifPresent(issue -> {
             writeOnce(eventId, issue, ActorType.SYSTEM, null, failureComment(failureReason, error));
-            moveTo(issue, Status.BLOCKED, agentId);
+            attend(issue, Attention.FAILED, agentId);
         });
     }
 
@@ -96,16 +104,32 @@ public class AgentRunReactions {
         events.commentAdded(comment);
     }
 
-    /** Puts the issue at the bottom of the column of the new status. Does nothing when it is already there. */
-    private void moveTo(Issue issue, Status status, UUID agentId) {
-        if (issue.status() == status) {
+    /** Moves the issue into "in progress" unless it already is in a status of that category. */
+    private void start(Issue issue, UUID agentId) {
+        Status current = workflow.require(issue.workspaceId(), issue.statusId().value());
+        Instant now = clock.instant();
+        if (current.category() == StatusCategory.IN_PROGRESS) {
+            if (issue.attend(null, now)) {
+                issues.save(issue);
+                events.updated(issue, Set.of("attention"), ActorType.AGENT, agentId);
+            }
             return;
         }
-        Instant now = clock.instant();
-        OptionalDouble max = issues.maxPosition(issue.workspaceId(), status);
-        issue.moveTo(status, Positions.append(max.isPresent() ? max.getAsDouble() : null), now);
+        Status target = workflow.first(issue.workspaceId(), StatusCategory.IN_PROGRESS);
+        OptionalDouble max = issues.maxPosition(issue.workspaceId(), target.id());
+        issue.moveTo(target.id(), Positions.append(max.isPresent() ? max.getAsDouble() : null), now);
         issues.save(issue);
-        events.updated(issue, Set.of("status", "position"), ActorType.AGENT, agentId);
+        events.updated(issue, Set.of("status", "position", "attention"), ActorType.AGENT, agentId);
+    }
+
+    /** Asks a person to look at the issue, unless it is already closed. Does nothing when it already asks. */
+    private void attend(Issue issue, Attention attention, UUID agentId) {
+        Status current = workflow.require(issue.workspaceId(), issue.statusId().value());
+        if (current.category().isClosed() || !issue.attend(attention, clock.instant())) {
+            return;
+        }
+        issues.save(issue);
+        events.updated(issue, Set.of("attention"), ActorType.AGENT, agentId);
     }
 
     static String resultComment(String output) {
