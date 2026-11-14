@@ -73,7 +73,9 @@ describe('issue detail page', () => {
       await openIssue()
 
       expect(screen.getByText('ACM-7')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Edit description' })).toHaveTextContent('Users cannot sign in.')
+      // The description is rendered markdown with a pencil next to it, no longer one button holding the text.
+      expect(screen.getByText(/Users cannot sign in\./)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Edit description' })).toBeInTheDocument()
       const details = screen.getByRole('complementary', { name: 'Details' })
       expect(within(details).getByRole('combobox', { name: 'Status' })).toHaveTextContent('In Progress')
       expect(within(details).getByRole('combobox', { name: 'Priority' })).toHaveTextContent('High')
@@ -200,7 +202,10 @@ describe('issue detail page', () => {
 
       await waitFor(() => expect(server.calls(`PATCH ${BASE}/${ISSUE.id}`)).toHaveLength(1))
       expect(server.calls(`PATCH ${BASE}/${ISSUE.id}`)[0]?.body).toEqual({ description: 'New\ntext' })
-      expect(await screen.findByRole('button', { name: 'Edit description' })).toHaveTextContent('New')
+      // A single line break stays a line break when the text is shown.
+      const shown = (await screen.findByText(/^New/)).closest('p')
+      expect(shown?.querySelector('br')).not.toBeNull()
+      expect(shown).toHaveTextContent(/New\s*text/)
     })
 
     it('cancels a description edit without a request', async () => {
@@ -212,7 +217,8 @@ describe('issue detail page', () => {
       await user.type(screen.getByRole('textbox', { name: 'Description' }), ' more')
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
-      expect(screen.getByRole('button', { name: 'Edit description' })).toHaveTextContent('Users cannot sign in.')
+      expect(screen.getByText(/Users cannot sign in\./)).toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Description' })).not.toBeInTheDocument()
       expect(server.requests.filter((request) => request.method === 'PATCH')).toEqual([])
     })
 
@@ -349,6 +355,48 @@ describe('issue detail page', () => {
       expect(await screen.findByText('Looks good', { selector: 'p' })).toBeInTheDocument()
       expect(server.calls(`POST ${BASE}/${ISSUE.id}/comments`)[0]?.body).toEqual({ body: 'Looks good' })
       expect(screen.getByLabelText('Add a comment')).toHaveValue('')
+    })
+
+    it('shows comments as markdown, whoever wrote them', async () => {
+      const markdown = comment({
+        id: '0198f1c0-0000-7000-8000-0000000002a4',
+        issueId: ISSUE.id,
+        body: 'Done: **all green**\n\n- fixed [the login](https://example.com/pr/1)\n- <script>alert(1)</script>',
+        author: { type: 'agent', id: agentId(1), name: 'Builder', avatarUrl: null },
+      })
+      fakeServer(handlers({ [`GET ${BASE}/${ISSUE.id}/comments`]: () => json(200, [markdown]) }))
+      await openIssue()
+
+      const timeline = await screen.findByRole('list', { name: 'Comments' })
+      expect(within(timeline).getByText('all green').tagName).toBe('STRONG')
+      expect(within(timeline).getByRole('link', { name: 'the login' })).toHaveAttribute('href', 'https://example.com/pr/1')
+      expect(timeline.querySelector('script')).toBeNull()
+      expect(timeline).toHaveTextContent('<script>alert(1)</script>')
+    })
+
+    it('sends what was typed as plain markdown text, formatting buttons and preview included', async () => {
+      const server = fakeServer(
+        handlers({
+          [`POST ${BASE}/${ISSUE.id}/comments`]: () =>
+            json(201, comment({ id: '0198f1c0-0000-7000-8000-0000000002a3', issueId: ISSUE.id, body: 'x' })),
+        }),
+      )
+      await openIssue()
+      const user = userEvent.setup()
+      const box = screen.getByLabelText('Add a comment')
+
+      await user.type(box, 'ship it')
+      box.focus()
+      if (box instanceof HTMLTextAreaElement) {
+        box.setSelectionRange(0, 4)
+      }
+      await user.click(screen.getByRole('button', { name: 'Bold' }))
+      await user.click(screen.getByRole('tab', { name: 'Preview' }))
+      expect(screen.getByText('ship').tagName).toBe('STRONG')
+      await user.click(screen.getByRole('button', { name: 'Comment' }))
+
+      await waitFor(() => expect(server.calls(`POST ${BASE}/${ISSUE.id}/comments`)).toHaveLength(1))
+      expect(server.calls(`POST ${BASE}/${ISSUE.id}/comments`)[0]?.body).toEqual({ body: '**ship** it' })
     })
 
     it('sends with Ctrl+Enter', async () => {

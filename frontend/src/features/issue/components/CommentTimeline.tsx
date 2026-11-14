@@ -1,3 +1,4 @@
+import { Markdown } from '@/shared/components/Markdown'
 import { formatDateTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
@@ -41,7 +42,7 @@ export function CommentTimeline({ workspaceId, issueId }: { workspaceId: string;
                 {formatDateTime(comment.createdAt)}
               </time>
             </p>
-            <p className="whitespace-pre-wrap break-words">{comment.body}</p>
+            <Markdown>{comment.body}</Markdown>
           </div>
         </li>
       ))}

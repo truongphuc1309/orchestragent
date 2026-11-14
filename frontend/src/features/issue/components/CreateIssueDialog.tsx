@@ -10,12 +10,12 @@ import { firstOfCategory } from '@/features/status/schemas'
 import { useMembers } from '@/features/workspace/hooks'
 import type { Workspace } from '@/features/workspace/schemas'
 import { messageOf } from '@/shared/api/errors'
+import { MarkdownEditor } from '@/shared/components/MarkdownEditor'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { Textarea } from '@/shared/ui/textarea'
 import { decodeAssignee, encodeAssignee } from '../assignee'
 import { useCreateIssue } from '../hooks'
 import { useIssueViewStore } from '../filters'
@@ -184,11 +184,19 @@ function CreateIssueFormView({ workspace, initialStatusId, initialProjectId, onC
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="issue-description">Description</Label>
-        <Textarea
-          id="issue-description"
-          rows={4}
-          aria-invalid={descriptionError !== undefined}
-          {...form.register('description')}
+        <Controller
+          control={form.control}
+          name="description"
+          render={({ field }) => (
+            <MarkdownEditor
+              id="issue-description"
+              rows={4}
+              aria-invalid={descriptionError !== undefined}
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+            />
+          )}
         />
         {descriptionError && (
           <p role="alert" className="text-sm text-destructive">

@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { messageOf } from '@/shared/api/errors'
+import { MarkdownEditor } from '@/shared/components/MarkdownEditor'
 import { Button } from '@/shared/ui/button'
 import { Label } from '@/shared/ui/label'
-import { Textarea } from '@/shared/ui/textarea'
 import { useApproveIssue, useRequestChanges } from '../hooks'
 import { requestChangesFormSchema, type Issue, type RequestChangesForm } from '../schemas'
 
@@ -57,12 +57,20 @@ export function ReviewBar({ workspaceId, issue }: { workspaceId: string; issue: 
       {sendingBack ? (
         <form onSubmit={sendBack} noValidate className="flex flex-col gap-2">
           <Label htmlFor="review-comment">What should change?</Label>
-          <Textarea
-            id="review-comment"
-            rows={4}
-            autoFocus
-            aria-invalid={commentError !== undefined}
-            {...form.register('comment')}
+          <Controller
+            control={form.control}
+            name="comment"
+            render={({ field }) => (
+              <MarkdownEditor
+                id="review-comment"
+                rows={4}
+                autoFocus
+                aria-invalid={commentError !== undefined}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+              />
+            )}
           />
           {commentError && (
             <p role="alert" className="text-sm text-destructive">

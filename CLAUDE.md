@@ -346,6 +346,35 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
   passes on My Issues and not on a project page. The list always had the Project column there.
 - `IssuesPage.test` "cut short" now finds the note by text: dnd-kit's live region is also `role="status"`.
 
+## Markdown text (after step 16, **not committed yet**)
+
+- Issue descriptions and comments (people's, agents', system's) are markdown. Stored as plain text as before: no
+  backend change, the 20,000-character limit stays. Frontend only; project descriptions, task logs and skill text are
+  still plain.
+- `shared/components/Markdown` renders with `react-markdown` + `remark-gfm` (tables, task lists, strikethrough) +
+  `remark-breaks` (a single line break stays a line break, as when text was `whitespace-pre-wrap`; old plain comments
+  look the same). Styled by mapping elements to token classes (no typography plugin). **Safety rules, each tested:**
+  no `rehype-raw` (raw HTML shows as text), react-markdown's default `urlTransform` drops `javascript:`/`data:`
+  addresses (never pass your own), links are `target=_blank rel="noopener noreferrer"`, images become links (an agent's
+  text must not make a browser fetch an address it names), headings render one level lower (`#`/`##` → h3, so the page
+  keeps its own h1/h2).
+- `shared/components/MarkdownEditor`: Write tab (the `Textarea`, 7 format buttons, Ctrl/Cmd+B/I/K, Ctrl/Cmd+Enter calls
+  `onSubmit`) and Preview tab. Controlled (`value`/`onChange`), so forms use `Controller`. The pure text edits are in
+  `shared/lib/markdownFormat.ts` (`applyFormat`: wraps or unwraps, link, line prefixes; tested without a DOM).
+  Used in `InlineDescription`, `CommentForm`, `ReviewBar` (send-back comment) and `CreateIssueDialog`.
+- `InlineDescription` is no longer one button holding the text (links inside it must work): the text is a div, a click
+  on it (not on a link, not while selecting) or the pencil `Edit description` opens the editor; an empty description is
+  still one button. Three `IssueDetailPage` tests that read the text off that button were changed for this on purpose.
+- Not WYSIWYG on purpose: the editors for that (MDXEditor ~560 kB gzip, Milkdown, Tiptap) are heavy and their
+  `contenteditable` is hard to test in jsdom. If wanted later, replace only `MarkdownEditor` (load it with `React.lazy`);
+  `Markdown` and the stored text stay.
+- Run: frontend 616 tests (46 files), `typecheck`, `lint`, `build` clean; 6 break-the-rule checks (any link address
+  allowed, real images, no `remark-breaks`, plain Enter submits, no unwrap on a second press, comments as plain text)
+  each failed the right test. By hand on the dev app (backend 18081, Vite 15174): a description with heading, bold,
+  code, table, link, raw `<script>` and an image rendered as designed (no script, no img, links safe); a comment with a
+  code block and a task list; Ctrl+B kept the selection, Preview showed the bold text, Save stored `**...**`. E2E and
+  the Gradle build were not run. Not done by hand: dark theme, a long table on a narrow screen, touch.
+
 ## No home page (decided by the user, after step 13)
 
 - A Home page (needs-you lists, agent activity, setup checklist) was built and then **removed on purpose**: the user
