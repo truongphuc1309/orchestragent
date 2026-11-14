@@ -1,17 +1,25 @@
 import { cn } from '@/shared/lib/utils'
 
-/** The product mark: a blue rounded square with a ring and a dot (an orchestra of agents around a task). */
+/**
+ * The product mark: three arcs turning around one centre, like the sections of an orchestra. The two blue arcs are
+ * people, the violet arc is the agent. Colours are tokens (`--logo-*`), so the mark follows the dark theme. The same
+ * drawing lives in `public/favicon.svg` and `docs/brand/`; keep them in step.
+ */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <span
+    <svg
       aria-hidden="true"
-      className={cn('inline-flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground', className)}
+      viewBox="0 0 64 64"
+      className={cn('size-8 shrink-0', className)}
+      fill="none"
+      strokeWidth="8"
+      strokeLinecap="round"
+      strokeDasharray="32 106.23"
     >
-      <svg viewBox="0 0 32 32" className="size-6" fill="none">
-        <circle cx="16" cy="17" r="6" stroke="currentColor" strokeWidth="2.5" />
-        <circle cx="16" cy="6.5" r="2.5" fill="currentColor" />
-      </svg>
-    </span>
+      <circle cx="32" cy="32" r="22" className="stroke-logo-violet" transform="rotate(-87 32 32)" />
+      <circle cx="32" cy="32" r="22" className="stroke-logo-blue" transform="rotate(33 32 32)" />
+      <circle cx="32" cy="32" r="22" className="stroke-logo-sky" transform="rotate(153 32 32)" />
+    </svg>
   )
 }
 

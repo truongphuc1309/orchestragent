@@ -517,6 +517,16 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
   code block and a task list; Ctrl+B kept the selection, Preview showed the bold text, Save stored `**...**`. E2E and
   the Gradle build were not run. Not done by hand: dark theme, a long table on a narrow screen, touch.
 
+## Logo (after the no-approve-box work, **not committed yet**)
+
+- Chosen by the user from several concepts ("Triad"): three round-capped arcs turning around one centre, two blue
+  (people) and one violet (the agent). No tile behind it. Drawn once in `shared/layout/Logo.tsx` (`LogoMark`, colours
+  from the tokens `--logo-blue|sky|violet`, light and dark values in `index.css`), and again as plain SVG in
+  `frontend/public/favicon.svg` (switches colours with `prefers-color-scheme`) and `docs/brand/` (`logo-mark`,
+  `logo-mark-dark`, `logo-lockup`; the lockup text uses the system font stack, it is not outlined). Keep the four in
+  step when the shape changes. Frontend only: 681 tests, `typecheck`, `lint` pass; checked by eye on the login page
+  (light and dark) and the favicon at large size. Not checked: the real tab icon at 16 px, the sidebar.
+
 ## No home page (decided by the user, after step 13)
 
 - A Home page (needs-you lists, agent activity, setup checklist) was built and then **removed on purpose**: the user

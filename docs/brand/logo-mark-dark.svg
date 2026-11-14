@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Orchestragent">
+  <title>Orchestragent</title>
+  <g fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="32 106.23">
+    <circle cx="32" cy="32" r="22" stroke="#9f8fef" transform="rotate(-87 32 32)"/>
+    <circle cx="32" cy="32" r="22" stroke="#579dff" transform="rotate(33 32 32)"/>
+    <circle cx="32" cy="32" r="22" stroke="#85b8ff" transform="rotate(153 32 32)"/>
+  </g>
+</svg>

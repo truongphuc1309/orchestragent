@@ -68,6 +68,11 @@
     --color-lozenge-pink: var(--lozenge-pink);
     --color-lozenge-pink-foreground: var(--lozenge-pink-foreground);
 
+    /* Logo arcs: the two blues are people, the violet one is the agent */
+    --color-logo-blue: var(--logo-blue);
+    --color-logo-sky: var(--logo-sky);
+    --color-logo-violet: var(--logo-violet);
+
     /* Issue priority icons */
     --color-priority-urgent: var(--priority-urgent);
     --color-priority-high: var(--priority-high);
@@ -148,6 +153,10 @@
     --lozenge-pink: #fdd0ec;
     --lozenge-pink-foreground: #943d73;
 
+    --logo-blue: #0c66e4;
+    --logo-sky: #579dff;
+    --logo-violet: #8270db;
+
     --priority-urgent: #c9372c;
     --priority-high: #e56910;
     --priority-medium: #e2b203;
@@ -215,6 +224,10 @@
     --lozenge-teal-foreground: #9dd9ee;
     --lozenge-pink: #50253f;
     --lozenge-pink-foreground: #f797d2;
+
+    --logo-blue: #579dff;
+    --logo-sky: #85b8ff;
+    --logo-violet: #9f8fef;
 
     --priority-urgent: #f15b50;
     --priority-high: #f38a3f;
