@@ -7,6 +7,8 @@ import com.orchestragent.agent.application.AgentService.AgentDetails;
 import com.orchestragent.agent.application.Fakes.FakeAccess;
 import com.orchestragent.agent.application.Fakes.FakeUsers;
 import com.orchestragent.agent.application.Fakes.InMemoryAgents;
+import com.orchestragent.agent.application.Fakes.InMemoryAvatarStorage;
+import com.orchestragent.agent.application.Fakes.InMemorySkills;
 import com.orchestragent.agent.application.Fakes.InMemoryRuntimes;
 import com.orchestragent.agent.application.Fakes.MutableClock;
 import com.orchestragent.agent.application.RuntimeService.ProviderInfo;
@@ -32,11 +34,13 @@ class AgentServiceTest {
 
     private final InMemoryAgents agents = new InMemoryAgents();
     private final InMemoryRuntimes runtimes = new InMemoryRuntimes();
+    private final InMemorySkills skills = new InMemorySkills();
+    private final InMemoryAvatarStorage pictures = new InMemoryAvatarStorage();
     private final FakeAccess access = new FakeAccess();
     private final FakeUsers users = new FakeUsers();
     private final MutableClock clock = new MutableClock();
     private final RecordingTaskControl taskControl = new RecordingTaskControl();
-    private final AgentService service = new AgentService(agents, runtimes, access, users, taskControl, clock);
+    private final AgentService service = new AgentService(agents, runtimes, skills, pictures, access, users, taskControl, clock);
     private final RuntimeService runtimeService = new RuntimeService(runtimes, access, users, clock);
     private final AgentDirectory directory = new AgentDirectoryService(agents);
 

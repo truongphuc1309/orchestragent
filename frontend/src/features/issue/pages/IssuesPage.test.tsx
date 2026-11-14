@@ -25,6 +25,7 @@ import {
 } from '@/test/fixtures'
 import type { Agent } from '@/features/agent/schemas'
 import { fakeServer, json, problem } from '@/test/fakeServer'
+import { stubImagesAsLoaded } from '@/test/images'
 import { renderRoutes } from '@/test/render'
 import { NO_FILTERS, useIssueViewStore } from '../filters'
 import { prioritySchema, type Actor, type Issue } from '../schemas'
@@ -729,6 +730,35 @@ describe('issues page', () => {
       const body = server.calls(`POST ${ISSUES_PATH}`)[0]?.body
       expect(body).toMatchObject({ title: 'Started', statusId: IN_PROGRESS.id, priority: 'none' })
       expect(body).not.toHaveProperty('assignee')
+    })
+
+    it('shows the picture of an agent on the issue it works on and in the assignee picker', async () => {
+      stubImagesAsLoaded()
+      const url = `/api/workspaces/${ACME.id}/agents/${agentId(1)}/avatar/0198f1c0-0000-7000-8000-0000000000f2`
+      AGENTS_LIST = [agent({ id: agentId(1), name: 'Builder', avatarUrl: url }), agent({ id: agentId(2), name: 'Plain' })]
+      const owned = issue({
+        id: issueId(9),
+        number: 9,
+        title: 'For the bot',
+        assignee: { type: 'agent', id: agentId(1), name: 'Builder', avatarUrl: url },
+      })
+      fakeServer(baseHandlers([owned]))
+      renderRoutes(routes, ['/w/acme/issues'])
+      const user = userEvent.setup()
+      await screen.findByText('For the bot')
+
+      // The card shows the picture of the agent next to its name.
+      expect(cardOf('For the bot').querySelector(`img[src="${url}"]`)).not.toBeNull()
+
+      await user.click(screen.getByRole('button', { name: 'Create issue' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Create issue' })
+      await user.click(within(dialog).getByRole('combobox', { name: 'Assignee' }))
+      const builder = await screen.findByRole('option', { name: 'Builder' })
+      const plain = screen.getByRole('option', { name: 'Plain' })
+
+      expect(builder.querySelector(`img[src="${url}"]`)).not.toBeNull()
+      expect(plain.querySelector('img')).toBeNull()
+      expect(plain.querySelector('svg')).not.toBeNull()
     })
 
     it('assigns a new issue to an agent', async () => {

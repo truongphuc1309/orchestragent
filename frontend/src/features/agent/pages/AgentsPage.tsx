@@ -9,6 +9,7 @@ import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { AgentCard } from '../components/AgentCard'
 import { AgentFormDialog } from '../components/AgentFormDialog'
+import { AgentSkillsDialog } from '../components/AgentSkillsDialog'
 import { useAgents, useArchiveAgent, useRestoreAgent } from '../hooks'
 import { canManageAgent } from '../permissions'
 import type { Agent } from '../schemas'
@@ -24,6 +25,7 @@ export function AgentsPage() {
   // `null` while closed; a new agent is `{ agent: null }`.
   const [editing, setEditing] = useState<{ agent: Agent | null } | null>(null)
   const [archiving, setArchiving] = useState<Agent | null>(null)
+  const [viewingSkills, setViewingSkills] = useState<Agent | null>(null)
 
   const confirmArchive = () => {
     if (archiving === null) {
@@ -84,6 +86,7 @@ export function AgentsPage() {
               canManage={canManageAgent(workspace.role, me.data?.id === agent.createdById)}
               onEdit={() => setEditing({ agent })}
               onArchive={() => setArchiving(agent)}
+              onShowSkills={() => setViewingSkills(agent)}
               onRestore={() =>
                 restore.mutate(agent.id, {
                   onSuccess: () => toast.success(`${agent.name} was restored`),
@@ -101,6 +104,7 @@ export function AgentsPage() {
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
       />
+      <AgentSkillsDialog workspace={workspace} agent={viewingSkills} onClose={() => setViewingSkills(null)} />
       <ConfirmDialog
         open={archiving !== null}
         onOpenChange={(open) => !open && setArchiving(null)}

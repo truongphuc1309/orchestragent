@@ -1,10 +1,10 @@
 package com.orchestragent.identity.infrastructure.adapter.out.persistence;
 
-import com.orchestragent.identity.domain.Avatar;
+import com.orchestragent.shared.image.Avatar;
 import com.orchestragent.identity.domain.Bio;
 import com.orchestragent.identity.domain.DisplayName;
 import com.orchestragent.identity.domain.Email;
-import com.orchestragent.identity.domain.ImageType;
+import com.orchestragent.shared.image.ImageType;
 import com.orchestragent.identity.domain.User;
 import com.orchestragent.identity.domain.UserId;
 import com.orchestragent.identity.domain.UserRepository;

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { ChevronDown, Sparkles } from 'lucide-react'
+import { AgentAvatar } from '@/shared/components/AgentAvatar'
+import { ChevronDown } from 'lucide-react'
 import type { Agent } from '@/features/agent/schemas'
 import type { Project } from '@/features/project/schemas'
 import { StatusDot } from '@/features/status/components/StatusDot'
@@ -118,7 +119,7 @@ export function IssueFiltersBar({ filters, onChange, members, agents, statuses, 
             onSelect={(event) => event.preventDefault()}
             onCheckedChange={() => onChange({ ...filters, assignees: toggle(filters.assignees, agent.id) })}
           >
-            <Sparkles className="text-lozenge-discovery-foreground" aria-hidden />
+            <AgentAvatar size="sm" avatarUrl={agent.avatarUrl} />
             {agent.name}
           </DropdownMenuCheckboxItem>
         ))}

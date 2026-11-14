@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.nio.charset.StandardCharsets;
@@ -95,6 +96,29 @@ public final class ClaudeProvider implements AgentProvider {
         return settings;
     }
 
+    /**
+     * Why this run must not start, as a failed result: an effort or permission mode the tool does not know, or
+     * {@code bypassPermissions} on a computer whose owner did not allow it. An agent's mode is set in the web app by
+     * someone who may not be the owner of this computer, so the owner's {@code config.json} has the last word.
+     */
+    private static Optional<RunResult> refuse(RunRequest request, ClaudeSettings current) {
+        String mode = request.permissionMode();
+        if (mode != null && !ClaudeSettings.AGENT_MODES.contains(mode)) {
+            return Optional.of(RunResult.failed("Claude Code does not know the permission mode " + mode, "invalid_options", null, Usage.NONE));
+        }
+        if (ClaudeSettings.BYPASS.equals(mode) && !current.allowsBypass()) {
+            return Optional.of(RunResult.failed(
+                    "This agent asks for the permission mode bypassPermissions, which lets it run any command without asking."
+                            + " This computer does not allow that. To allow it, set claude.allowBypassPermissions to true in the"
+                            + " daemon's config.json, or change the agent's permission mode.",
+                    "permission_not_allowed", null, Usage.NONE));
+        }
+        if (request.effort() != null && !ClaudeSettings.EFFORTS.contains(request.effort())) {
+            return Optional.of(RunResult.failed("Claude Code does not know the effort " + request.effort(), "invalid_options", null, Usage.NONE));
+        }
+        return Optional.empty();
+    }
+
     /** For tests: settings users cannot write, such as an idle timeout of seconds. */
     void use(ClaudeSettings newSettings) {
         settings = newSettings;
@@ -137,6 +161,15 @@ public final class ClaudeProvider implements AgentProvider {
                     "provider_unavailable", null, Usage.NONE);
         }
         ClaudeSettings current = settings;
+        Optional<RunResult> refused = refuse(request, current);
+        if (refused.isPresent()) {
+            return refused.get();
+        }
+        try {
+            SkillFiles.install(request.workDir(), request.skills());
+        } catch (IOException | IllegalArgumentException | UncheckedIOException e) {
+            return RunResult.failed("Cannot set up the agent's skills: " + e.getMessage(), "skill_error", null, Usage.NONE);
+        }
         Instant deadline = Instant.now().plus(request.timeout());
 
         Attempt attempt = attempt(launcher.get(), current, request, request.priorSessionId(), deadline, listener, cancel);
@@ -222,7 +255,7 @@ public final class ClaudeProvider implements AgentProvider {
         }
         Process process;
         try {
-            ProcessBuilder builder = new ProcessBuilder(launcher.command(arguments(current, request.model(), resume)))
+            ProcessBuilder builder = new ProcessBuilder(launcher.command(arguments(current, request.permissionMode(), request.effort(), request.model(), resume)))
                     .directory(request.workDir().toFile());
             cleanEnvironment(builder.environment());
             process = builder.start();
@@ -301,12 +334,23 @@ public final class ClaudeProvider implements AgentProvider {
         return new Attempt(parser, stop, exitCode, errorText, null);
     }
 
-    /** The arguments. The prompt goes to standard input, so no argument ever holds issue text. */
     static List<String> arguments(ClaudeSettings settings, String model, String resume) {
+        return arguments(settings, null, null, model, resume);
+    }
+
+    /**
+     * The arguments. The prompt goes to standard input, so no argument ever holds issue text. {@code permissionMode}
+     * (the agent's) wins over the computer's setting when given, and {@code effort} is passed when given.
+     */
+    static List<String> arguments(ClaudeSettings settings, String permissionMode, String effort, String model, String resume) {
         List<String> args = new ArrayList<>();
-        args.addAll(List.of("-p", "--output-format", "stream-json", "--verbose", "--permission-mode", settings.permissionMode()));
+        args.addAll(List.of("-p", "--output-format", "stream-json", "--verbose", "--permission-mode",
+                permissionMode == null ? settings.permissionMode() : permissionMode));
         if (model != null) {
             args.addAll(List.of("--model", model));
+        }
+        if (effort != null) {
+            args.addAll(List.of("--effort", effort));
         }
         if (resume != null) {
             args.addAll(List.of("--resume", resume));

@@ -316,6 +316,24 @@ class IssueServiceTest {
 
         assertThat(created.assignee().type()).isEqualTo(ActorType.AGENT);
         assertThat(created.assignee().name()).isEqualTo("Builder");
+        assertThat(created.assignee().avatarUrl()).isNull();
+    }
+
+    @Test
+    void anAgentAssigneeShowsItsPicture() {
+        UUID agent = agents.add("Builder", "/api/workspaces/w/agents/a/avatar/p");
+        UUID plain = agents.add("Plain");
+
+        IssueView withPicture =
+                service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "Fix", null, null, null, Actor.agent(agent)));
+        IssueView without =
+                service.create(member.id(), workspace, new CreateIssue(projects.defaultIn(workspace), "Fix 2", null, null, null, Actor.agent(plain)));
+
+        assertThat(withPicture.assignee().avatarUrl()).isEqualTo("/api/workspaces/w/agents/a/avatar/p");
+        assertThat(service.list(member.id(), workspace, IssueFilter.none(), 10).items())
+                .extracting(issue -> issue.assignee().avatarUrl())
+                .containsExactlyInAnyOrder("/api/workspaces/w/agents/a/avatar/p", null);
+        assertThat(without.assignee().avatarUrl()).isNull();
     }
 
     // ---- read --------------------------------------------------------------------------------------------

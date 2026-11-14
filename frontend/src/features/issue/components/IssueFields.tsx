@@ -1,5 +1,4 @@
 import type { Member } from '@/features/workspace/schemas'
-import { Sparkles } from 'lucide-react'
 import { StatusDot } from '@/features/status/components/StatusDot'
 import { StatusLozenge } from '@/features/status/components/StatusLozenge'
 import type { StatusRef } from '@/features/status/schemas'
@@ -15,6 +14,7 @@ import {
   type AssigneeRef,
   type Priority,
 } from '../schemas'
+import { AgentAvatar } from '@/shared/components/AgentAvatar'
 import { ActorAvatar } from './ActorAvatar'
 import { PriorityIcon } from './PriorityIcon'
 
@@ -152,7 +152,9 @@ export function AssigneeSelect({
           {compact && currentActor ? (
             <ActorAvatar actor={currentActor} />
           ) : (
-            value?.type === 'agent' && <Sparkles className="text-lozenge-discovery-foreground" aria-hidden />
+            value?.type === 'agent' && (
+              <AgentAvatar size="sm" avatarUrl={agents.find((agent) => agent.id === value.id)?.avatarUrl ?? null} />
+            )
           )}
           <span className={cn('truncate', value === null && compact && 'text-muted-foreground')}>{shown}</span>
         </SelectValue>
@@ -172,7 +174,7 @@ export function AssigneeSelect({
             <SelectLabel>Agents</SelectLabel>
             {agents.map((agent) => (
               <SelectItem key={agent.id} value={encodeAssignee({ type: 'agent', id: agent.id })}>
-                <Sparkles className="text-lozenge-discovery-foreground" aria-hidden />
+                <AgentAvatar size="sm" avatarUrl={agent.avatarUrl} />
                 {agent.name}
               </SelectItem>
             ))}

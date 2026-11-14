@@ -13,6 +13,10 @@ public interface AgentDirectory {
     /** True when the workspace has an agent with this ID that can still be assigned work. */
     boolean exists(UUID workspaceId, UUID agentId);
 
-    /** Display names of agents; unknown IDs are missing from the result. */
-    Map<UUID, String> names(UUID workspaceId, Collection<UUID> agentIds);
+    /** Names and pictures of agents; unknown IDs are missing from the result. */
+    Map<UUID, AgentRef> refs(UUID workspaceId, Collection<UUID> agentIds);
+
+    /** How an agent is shown: its name and where members can fetch its picture (null without one). */
+    record AgentRef(String name, String avatarUrl) {
+    }
 }

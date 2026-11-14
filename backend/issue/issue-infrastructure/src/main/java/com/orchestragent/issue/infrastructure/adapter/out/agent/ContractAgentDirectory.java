@@ -27,10 +27,10 @@ class ContractAgentDirectory implements AgentDirectory {
         return agents.find(workspaceId, agentId).filter(agent -> !agent.archived()).isPresent();
     }
 
-    /** Archived agents keep their name, so issues they were assigned to still show who it was. */
+    /** Archived agents keep their name and picture, so issues they were assigned to still show who it was. */
     @Override
-    public Map<UUID, String> names(UUID workspaceId, Collection<UUID> agentIds) {
+    public Map<UUID, AgentRef> refs(UUID workspaceId, Collection<UUID> agentIds) {
         return agents.findByIds(workspaceId, agentIds).values().stream()
-                .collect(Collectors.toMap(AgentSummary::id, AgentSummary::name));
+                .collect(Collectors.toMap(AgentSummary::id, agent -> new AgentRef(agent.name(), agent.avatarUrl())));
     }
 }

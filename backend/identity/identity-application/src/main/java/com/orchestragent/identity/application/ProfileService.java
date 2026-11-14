@@ -1,7 +1,7 @@
 package com.orchestragent.identity.application;
 
 import com.orchestragent.identity.application.port.AvatarStorage;
-import com.orchestragent.identity.domain.Avatar;
+import com.orchestragent.shared.image.Avatar;
 import com.orchestragent.identity.domain.Bio;
 import com.orchestragent.identity.domain.DisplayName;
 import com.orchestragent.identity.domain.User;

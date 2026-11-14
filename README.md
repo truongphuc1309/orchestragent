@@ -101,8 +101,33 @@ seconds without any event or heartbeat as a dead connection, and fetches the who
 A **runtime** is one AI tool (provider, for example `claude`) on one computer (daemon) that registered with a
 workspace; it is online while its daemon sends heartbeats, and a job that runs every 30 seconds marks runtimes
 silent for over 90 seconds offline. An **agent** is an AI teammate: a name, markdown instructions, an optional
-model, and the runtime that does its work. Agents are archived, never deleted: an archived agent cannot be given
-work or edited (restore it first), but issues it already has keep its name.
+picture, an optional model, effort and permission mode, its skills, and the runtime that does its work. Agents are
+archived, never deleted: an archived agent cannot be given work or edited (restore it first), but issues it already
+has keep its name.
+
+**Model, effort, permission.** The web app offers the Claude models as a list (the specific versions
+`claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` and the aliases `fable`, `opus`, `sonnet`,
+`haiku` that always mean the latest; the list is a constant in `features/agent/options.ts`). The server keeps the model
+as free text, so an old or custom value still works and shows as "Custom". Effort is `low`, `medium`, `high`, `xhigh` or
+`max` (`--effort`), the permission mode `plan`, `acceptEdits`, `auto`, `dontAsk` or `bypassPermissions`
+(`--permission-mode`; `manual` is left out because nobody can answer a question during a run). Each can be left on
+"Default" (null): the tool's own default, and the computer's own setting. `PUT/POST /agents` bodies take `effort` and
+`permissionMode`.
+
+**Picture.** `PUT /agents/{id}/avatar` (multipart, part `file`) and `DELETE /agents/{id}/avatar`: PNG, JPEG or WebP up
+to 2 MB, the format read from the first bytes (SVG is refused); the file lives in object storage and is served to
+members of the workspace at `GET /agents/{id}/avatar/{avatarId}` (the ID changes with every upload, so the address can be
+cached for good). The picture shows wherever the agent appears (cards, issues, comments, assignee pickers). The creator,
+admins and owners change it.
+
+**Skills.** A skill is the text of a `SKILL.md`: a block of YAML between two `---` lines with a `name` (lower-case words
+joined by single hyphens, at most 64 characters) and a `description` (at most 1024), then markdown. An agent has up to 20,
+each at most 50,000 characters, names unique per agent. They are written in the Skills tab of the agent dialog or loaded
+from a `.md` file (read in the browser into the editor). REST: `GET|POST /agents/{id}/skills`,
+`PUT|DELETE /agents/{id}/skills/{skillId}`; the server reads name and description from the text (folded `>` and
+literal `|` blocks included). A claim hands the daemon every skill; the Claude provider writes them to
+`<task folder>/.claude/skills/<name>/SKILL.md` before each run (and removes the ones it wrote earlier that are gone), which
+is where Claude Code finds project skills.
 
 Rules: every member sees agents and runtimes. An agent runs work on the computer of whoever owns its runtime, so
 a person can only point an agent at a runtime of their own; the creator, admins and owners edit, archive and
@@ -159,7 +184,7 @@ for a task that was cancelled are accepted and ignored; the daemon learns about 
 `POST /register`, `/heartbeat`, `/deregister`, `POST /tasks/claim`, `POST /tasks/{id}/start`, `/messages`,
 `/complete`, `/fail`, `GET /tasks/{id}/status`. Every call acts for the owner of the token and only reaches what they
 own; someone else's runtime or task is "not found". A person who left the workspace gets no more work. A claim hands
-over the agent (name, instructions, model), the issue, its comments and, when the agent worked on the issue before,
+over the agent (name, instructions, model, effort, permission mode, skills), the issue, its comments and, when the agent worked on the issue before,
 the session and folder to resume.
 
 **Review gate**: the gate does not depend on the names of the statuses, only on their category and on the issue's
@@ -227,7 +252,7 @@ the computer. `doctor` shows whether it was found (`claude --version`, looked up
 `claude.cmd` from npm, which is started through `cmd.exe`). A run is
 
 ```
-claude -p --output-format stream-json --verbose --permission-mode <mode> [--model M] [--resume SESSION]
+claude -p --output-format stream-json --verbose --permission-mode <mode> [--model M] [--effort E] [--resume SESSION]
        [--allowedTools ...] --disallowedTools AskUserQuestion [...]
 ```
 
@@ -250,13 +275,18 @@ What Claude may do is set in the `"claude"` section of `~/.orchestragent/config.
   "allowedTools": ["Bash(npm test:*)", "Bash(git diff:*)"],
   "disallowedTools": [],
   "idleTimeoutMinutes": 10,
+  "allowBypassPermissions": false,
   "command": "claude"
 }
 ```
 
 The default `acceptEdits` lets the agent read and edit files in its task folder; commands run only when `allowedTools`
 allows them. `bypassPermissions` lets it do anything the account can do; the daemon uses it only when you set it, and
-prints a warning. A wrong setting stops `start` and `doctor` with a message. `AskUserQuestion` is always disallowed,
+prints a warning. An agent's own permission mode (set in the web app) wins over `permissionMode`, but whoever edits an
+agent is not necessarily the owner of the computer it runs on, so an agent that asks for `bypassPermissions` only gets it
+when this computer allows it (`allowBypassPermissions: true`, or `permissionMode` itself set to `bypassPermissions`);
+otherwise the run fails at once with a message that says so (`permission_not_allowed`). A wrong setting stops `start`
+and `doctor` with a message. `AskUserQuestion` is always disallowed,
 because nobody can answer a question during a run.
 
 Tests never run the real CLI: the parser reads JSONL fixtures (one of them recorded from Claude Code 2.1.311) and the

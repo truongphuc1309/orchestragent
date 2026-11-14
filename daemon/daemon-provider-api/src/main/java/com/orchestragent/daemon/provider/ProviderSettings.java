@@ -56,6 +56,18 @@ public record ProviderSettings(String providerId, Map<String, Object> values) {
         return List.copyOf(result);
     }
 
+    /** A true or false setting. */
+    public Optional<Boolean> bool(String key) {
+        Object value = values.get(key);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (value instanceof Boolean flag) {
+            return Optional.of(flag);
+        }
+        throw wrong(key, "true or false");
+    }
+
     /** A whole number setting. */
     public Optional<Long> number(String key) {
         Object value = values.get(key);

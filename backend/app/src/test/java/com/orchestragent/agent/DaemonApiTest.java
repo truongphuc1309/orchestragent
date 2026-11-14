@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -178,6 +179,44 @@ class DaemonApiTest extends TaskWorkflowTestBase {
         assertThat(JsonPath.<List<String>>read(response, "$.tasks[0].comments[*].authorType")).containsExactly("member");
         assertThat(JsonPath.<Object>read(response, "$.tasks[0].priorSessionId")).isNull();
         assertThat(taskStatusFor(miaToken, task)).isEqualTo("dispatched");
+    }
+
+    @Test
+    void aClaimCarriesTheAgentsModelEffortPermissionModeAndSkills() throws Exception {
+        mvc.perform(as(json(put(agentsBase + "/" + agentId),
+                        "{\"name\":\"Careful " + shortId() + "\",\"instructions\":\"Think.\",\"runtimeId\":\"" + runtimeId
+                                + "\",\"model\":\"claude-opus-5-5\",\"effort\":\"high\",\"permissionMode\":\"plan\"}"), mia))
+                .andExpect(status().isOk());
+        mvc.perform(as(json(post(agentsBase + "/" + agentId + "/skills"),
+                        "{\"content\":\"---\\nname: release\\ndescription: Ships it.\\n---\\nShip.\\n\"}"), mia))
+                .andExpect(status().isCreated());
+        mvc.perform(as(json(post(agentsBase + "/" + agentId + "/skills"),
+                        "{\"content\":\"---\\nname: code-review\\ndescription: Reviews.\\n---\\nBe kind.\\n\"}"), mia))
+                .andExpect(status().isCreated());
+        String issue = createIssue("Options");
+        assign(issue, agentId);
+        awaitNewestTask(issue, "queued");
+
+        String response = claim(miaToken, 5, runtimeId);
+
+        assertThat(JsonPath.<String>read(response, "$.tasks[0].agent.model")).isEqualTo("claude-opus-5-5");
+        assertThat(JsonPath.<String>read(response, "$.tasks[0].agent.effort")).isEqualTo("high");
+        assertThat(JsonPath.<String>read(response, "$.tasks[0].agent.permissionMode")).isEqualTo("plan");
+        assertThat(JsonPath.<List<String>>read(response, "$.tasks[0].agent.skills[*].name")).containsExactly("code-review", "release");
+        assertThat(JsonPath.<String>read(response, "$.tasks[0].agent.skills[1].content")).isEqualTo("---\nname: release\ndescription: Ships it.\n---\nShip.\n");
+    }
+
+    @Test
+    void anAgentWithoutOptionsHasNullsAndNoSkillsInTheClaim() throws Exception {
+        String issue = createIssue("Plain");
+        assign(issue, agentId);
+        awaitNewestTask(issue, "queued");
+
+        String response = claim(miaToken, 5, runtimeId);
+
+        assertThat(JsonPath.<Object>read(response, "$.tasks[0].agent.effort")).isNull();
+        assertThat(JsonPath.<Object>read(response, "$.tasks[0].agent.permissionMode")).isNull();
+        assertThat(JsonPath.<List<Object>>read(response, "$.tasks[0].agent.skills")).isEmpty();
     }
 
     @Test

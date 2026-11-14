@@ -1,5 +1,7 @@
 package com.orchestragent.identity.domain;
 
+import com.orchestragent.shared.image.Avatar;
+import com.orchestragent.shared.image.ImageType;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

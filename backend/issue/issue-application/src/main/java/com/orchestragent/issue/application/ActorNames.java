@@ -4,6 +4,7 @@ import com.orchestragent.identity.contract.UserDirectory;
 import com.orchestragent.identity.contract.UserView;
 import com.orchestragent.issue.application.Views.ActorView;
 import com.orchestragent.issue.application.port.AgentDirectory;
+import com.orchestragent.issue.application.port.AgentDirectory.AgentRef;
 import com.orchestragent.issue.domain.Actor;
 import com.orchestragent.issue.domain.ActorType;
 import java.util.Collection;
@@ -40,19 +41,19 @@ class ActorNames {
             (actor.type() == ActorType.MEMBER ? memberIds : agentIds).add(actor.id());
         }
         Map<UUID, UserView> members = memberIds.isEmpty() ? Map.of() : users.findByIds(memberIds);
-        Map<UUID, String> agentNames = agentIds.isEmpty() ? Map.of() : agents.names(workspaceId, agentIds);
-        return new Lookup(members, agentNames);
+        Map<UUID, AgentRef> agentRefs = agentIds.isEmpty() ? Map.of() : agents.refs(workspaceId, agentIds);
+        return new Lookup(members, agentRefs);
     }
 
     /** The result of {@link #resolve}: a view for any actor that was asked about. */
     static final class Lookup {
 
         private final Map<UUID, UserView> members;
-        private final Map<UUID, String> agentNames;
+        private final Map<UUID, AgentRef> agentRefs;
 
-        private Lookup(Map<UUID, UserView> members, Map<UUID, String> agentNames) {
+        private Lookup(Map<UUID, UserView> members, Map<UUID, AgentRef> agentRefs) {
             this.members = members;
-            this.agentNames = agentNames;
+            this.agentRefs = agentRefs;
         }
 
         /** Null for a null actor (nobody assigned). */
@@ -66,7 +67,10 @@ class ActorNames {
                         ? new ActorView(actor.type(), actor.id(), UNKNOWN_USER, null)
                         : new ActorView(actor.type(), actor.id(), member.name(), member.avatarUrl());
             }
-            return new ActorView(actor.type(), actor.id(), agentNames.getOrDefault(actor.id(), UNKNOWN_AGENT), null);
+            AgentRef agent = agentRefs.get(actor.id());
+            return agent == null
+                    ? new ActorView(actor.type(), actor.id(), UNKNOWN_AGENT, null)
+                    : new ActorView(actor.type(), actor.id(), agent.name(), agent.avatarUrl());
         }
 
         /** The author of a comment: {@code authorId} is null for the system. */

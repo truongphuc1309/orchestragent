@@ -49,14 +49,36 @@ describe('ActorAvatar', () => {
     expect(container.querySelector('img')).toHaveAttribute('src', URL)
   })
 
-  it('never shows a picture for an agent or the system', () => {
+  it('shows the picture of an agent, and the agent icon without one', () => {
     stubImagesAsLoaded()
-    const agent = render(
+    const agentUrl = '/api/workspaces/w/agents/0198f1c0-0000-7000-8000-000000000002/avatar/0198f1c0-0000-7000-8000-0000000000f2'
+    const withPicture = render(
+      <ActorAvatar actor={{ type: 'agent', id: '0198f1c0-0000-7000-8000-000000000002', name: 'Bot', avatarUrl: agentUrl }} />,
+    )
+    const without = render(
+      <ActorAvatar actor={{ type: 'agent', id: '0198f1c0-0000-7000-8000-000000000002', name: 'Bot', avatarUrl: null }} />,
+    )
+
+    expect(withPicture.container.querySelector('img')).toHaveAttribute('src', agentUrl)
+    expect(withPicture.container.querySelector('svg')).toBeNull()
+    expect(without.container.querySelector('img')).toBeNull()
+    expect(without.container.querySelector('svg')).not.toBeNull()
+    expect(without.container.querySelector('[data-slot=avatar-fallback]')).toHaveClass('bg-lozenge-discovery')
+  })
+
+  it('shows the agent icon while the picture of an agent loads', () => {
+    const { container } = render(
       <ActorAvatar actor={{ type: 'agent', id: '0198f1c0-0000-7000-8000-000000000002', name: 'Bot', avatarUrl: URL }} />,
     )
+
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('svg')).not.toBeNull()
+  })
+
+  it('never shows a picture for the system', () => {
+    stubImagesAsLoaded()
     const system = render(<ActorAvatar actor={{ type: 'system', id: null, name: 'System', avatarUrl: URL }} />)
 
-    expect(agent.container.querySelector('img')).toBeNull()
     expect(system.container.querySelector('img')).toBeNull()
     expect(system.getByText('S')).toBeInTheDocument()
   })

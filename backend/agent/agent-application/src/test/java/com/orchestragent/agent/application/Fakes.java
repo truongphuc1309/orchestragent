@@ -1,5 +1,6 @@
 package com.orchestragent.agent.application;
 
+import com.orchestragent.agent.application.port.AgentAvatarStorage;
 import com.orchestragent.agent.domain.Agent;
 import com.orchestragent.agent.domain.AgentId;
 import com.orchestragent.agent.domain.AgentRepository;
@@ -7,10 +8,14 @@ import com.orchestragent.agent.domain.Runtime;
 import com.orchestragent.agent.domain.RuntimeId;
 import com.orchestragent.agent.domain.RuntimeRepository;
 import com.orchestragent.agent.domain.RuntimeStatus;
+import com.orchestragent.agent.domain.Skill;
+import com.orchestragent.agent.domain.SkillId;
+import com.orchestragent.agent.domain.SkillRepository;
 import com.orchestragent.identity.contract.UserDirectory;
 import com.orchestragent.identity.contract.UserView;
 import com.orchestragent.shared.error.ForbiddenException;
 import com.orchestragent.shared.error.NotFoundException;
+import com.orchestragent.shared.image.Avatar;
 import com.orchestragent.workspace.contract.WorkspaceAccess;
 import com.orchestragent.workspace.contract.WorkspaceRole;
 import java.time.Clock;
@@ -131,6 +136,26 @@ final class Fakes {
                     .toList();
         }
 
+        /** Agents are plain objects here, so a new picture means a copy of the agent that has it. */
+        @Override
+        public Optional<Avatar> replaceAvatar(UUID workspaceId, AgentId id, Avatar avatar) {
+            Optional<Agent> found = find(workspaceId, id);
+            found.ifPresent(agent -> stored.put(id, new Agent(
+                    agent.id(),
+                    agent.workspaceId(),
+                    agent.name(),
+                    agent.instructions(),
+                    agent.runtimeId(),
+                    agent.model(),
+                    agent.effort(),
+                    agent.permissionMode(),
+                    avatar,
+                    agent.createdBy(),
+                    agent.archivedAt(),
+                    agent.createdAt())));
+            return found.map(Agent::avatar);
+        }
+
         @Override
         public boolean activeNameExists(UUID workspaceId, String name, AgentId except) {
             return stored.values().stream()
@@ -138,6 +163,84 @@ final class Fakes {
                             && !a.isArchived()
                             && a.name().equalsIgnoreCase(name)
                             && !a.id().equals(except));
+        }
+    }
+
+    static final class InMemorySkills implements SkillRepository {
+
+        final Map<SkillId, Skill> stored = new LinkedHashMap<>();
+
+        @Override
+        public void save(Skill skill) {
+            stored.put(skill.id(), skill);
+        }
+
+        @Override
+        public void delete(Skill skill) {
+            stored.remove(skill.id());
+        }
+
+        @Override
+        public Optional<Skill> find(UUID workspaceId, AgentId agentId, SkillId id) {
+            return Optional.ofNullable(stored.get(id))
+                    .filter(skill -> skill.workspaceId().equals(workspaceId) && skill.agentId().equals(agentId));
+        }
+
+        @Override
+        public List<Skill> findByAgent(UUID workspaceId, AgentId agentId) {
+            return stored.values().stream()
+                    .filter(skill -> skill.workspaceId().equals(workspaceId) && skill.agentId().equals(agentId))
+                    .sorted(Comparator.comparing(Skill::name))
+                    .toList();
+        }
+
+        @Override
+        public boolean nameExists(AgentId agentId, String name, SkillId except) {
+            return stored.values().stream()
+                    .anyMatch(skill -> skill.agentId().equals(agentId) && skill.name().equals(name) && !skill.id().equals(except));
+        }
+
+        @Override
+        public long countByAgent(AgentId agentId) {
+            return stored.values().stream().filter(skill -> skill.agentId().equals(agentId)).count();
+        }
+
+        @Override
+        public Map<UUID, Long> countsByAgent(UUID workspaceId) {
+            Map<UUID, Long> counts = new HashMap<>();
+            stored.values().stream()
+                    .filter(skill -> skill.workspaceId().equals(workspaceId))
+                    .forEach(skill -> counts.merge(skill.agentId().value(), 1L, Long::sum));
+            return counts;
+        }
+    }
+
+    /** Pictures in memory; {@link #failing} makes the next store fail like an unreachable object store. */
+    static final class InMemoryAvatarStorage implements AgentAvatarStorage {
+
+        final Map<String, byte[]> objects = new LinkedHashMap<>();
+        boolean failing;
+
+        private static String key(AgentId agentId, Avatar avatar) {
+            return agentId.value() + "/" + avatar.id();
+        }
+
+        @Override
+        public void store(AgentId agentId, Avatar avatar, byte[] content) {
+            if (failing) {
+                throw new IllegalStateException("The object store is down");
+            }
+            objects.put(key(agentId, avatar), content);
+        }
+
+        @Override
+        public Optional<byte[]> load(AgentId agentId, Avatar avatar) {
+            return Optional.ofNullable(objects.get(key(agentId, avatar)));
+        }
+
+        @Override
+        public void discard(AgentId agentId, Avatar avatar) {
+            objects.remove(key(agentId, avatar));
         }
     }
 

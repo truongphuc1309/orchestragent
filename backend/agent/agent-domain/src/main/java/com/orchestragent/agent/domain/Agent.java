@@ -2,12 +2,15 @@ package com.orchestragent.agent.domain;
 
 import com.orchestragent.shared.error.ConflictException;
 import com.orchestragent.shared.error.ValidationException;
+import com.orchestragent.shared.image.Avatar;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * An AI teammate: a name, standing instructions and the runtime (a computer with an AI tool) that does its work.
+ * An AI teammate: a name, standing instructions and the runtime (a computer with an AI tool) that does its work,
+ * with the model, effort and permission mode it asks the tool for (each optional: blank means the tool's or the
+ * computer's own default) and an optional picture. Its skills are kept apart ({@link Skill}).
  * Agents are archived, never deleted, so old issues and comments keep a name to show. An archived agent can
  * be restored but not edited or given work.
  */
@@ -25,6 +28,9 @@ public final class Agent {
     private String instructions;
     private RuntimeId runtimeId;
     private String model;
+    private Effort effort;
+    private PermissionMode permissionMode;
+    private Avatar avatar;
     private Instant archivedAt;
 
     public Agent(
@@ -34,6 +40,9 @@ public final class Agent {
             String instructions,
             RuntimeId runtimeId,
             String model,
+            Effort effort,
+            PermissionMode permissionMode,
+            Avatar avatar,
             UUID createdBy,
             Instant archivedAt,
             Instant createdAt) {
@@ -43,9 +52,24 @@ public final class Agent {
         this.instructions = Objects.requireNonNull(instructions, "instructions");
         this.runtimeId = Objects.requireNonNull(runtimeId, "runtimeId");
         this.model = model;
+        this.effort = effort;
+        this.permissionMode = permissionMode;
+        this.avatar = avatar;
         this.createdBy = Objects.requireNonNull(createdBy, "createdBy");
         this.archivedAt = archivedAt;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+    }
+
+    /** A new agent with the tool's default effort and the computer's default permission mode. */
+    public static Agent create(
+            UUID workspaceId,
+            String name,
+            String instructions,
+            RuntimeId runtimeId,
+            String model,
+            UUID createdBy,
+            Instant now) {
+        return create(workspaceId, name, instructions, runtimeId, model, null, null, createdBy, now);
     }
 
     public static Agent create(
@@ -54,6 +78,8 @@ public final class Agent {
             String instructions,
             RuntimeId runtimeId,
             String model,
+            Effort effort,
+            PermissionMode permissionMode,
             UUID createdBy,
             Instant now) {
         return new Agent(
@@ -63,6 +89,9 @@ public final class Agent {
                 validInstructions(instructions),
                 runtimeId,
                 validModel(model),
+                effort,
+                permissionMode,
+                null,
                 createdBy,
                 null,
                 now);
@@ -141,6 +170,24 @@ public final class Agent {
         return true;
     }
 
+    public boolean changeEffort(Effort newEffort) {
+        requireActive();
+        if (newEffort == effort) {
+            return false;
+        }
+        effort = newEffort;
+        return true;
+    }
+
+    public boolean changePermissionMode(PermissionMode newMode) {
+        requireActive();
+        if (newMode == permissionMode) {
+            return false;
+        }
+        permissionMode = newMode;
+        return true;
+    }
+
     /** Returns whether the agent was active before. */
     public boolean archive(Instant now) {
         if (archivedAt != null) {
@@ -193,6 +240,21 @@ public final class Agent {
     /** The model to ask the tool for, or null for the tool's default. */
     public String model() {
         return model;
+    }
+
+    /** The effort to ask the tool for, or null for the tool's default. */
+    public Effort effort() {
+        return effort;
+    }
+
+    /** The permission mode to ask the tool for, or null for the setting of the computer it runs on. */
+    public PermissionMode permissionMode() {
+        return permissionMode;
+    }
+
+    /** The agent's picture, or null. Changed through {@link AgentRepository#replaceAvatar}, never by editing the agent. */
+    public Avatar avatar() {
+        return avatar;
     }
 
     public UUID createdBy() {

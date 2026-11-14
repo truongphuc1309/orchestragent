@@ -1,21 +1,15 @@
-import { Sparkles } from 'lucide-react'
+import { AgentAvatar } from '@/shared/components/AgentAvatar'
 import { UserAvatar } from '@/shared/components/UserAvatar'
 import { Avatar, AvatarFallback } from '@/shared/ui/avatar'
 import type { Actor } from '../schemas'
 
 /**
- * A member shows their picture, or their initials without one; an agent always shows the purple "discovery" tone
- * with a spark; the system shows an S.
+ * A member shows their picture, or their initials without one; an agent shows its picture, or the purple
+ * "discovery" tone with a spark without one; the system shows an S.
  */
 export function ActorAvatar({ actor, size = 'sm' }: { actor: Actor; size?: 'sm' | 'default' }) {
   if (actor.type === 'agent') {
-    return (
-      <Avatar size={size}>
-        <AvatarFallback className="bg-lozenge-discovery text-lozenge-discovery-foreground">
-          <Sparkles className="size-3" aria-hidden />
-        </AvatarFallback>
-      </Avatar>
-    )
+    return <AgentAvatar avatarUrl={actor.avatarUrl} size={size} />
   }
   if (actor.type === 'system') {
     return (

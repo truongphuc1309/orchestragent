@@ -40,7 +40,22 @@ public final class TaskViews {
 
     // ---- what a daemon gets when it claims a task --------------------------------------------------------
 
-    public record AgentBrief(UUID id, String name, String instructions, String model) {
+    /** A skill for the daemon to put in the task folder: {@code content} is the whole SKILL.md. */
+    public record SkillBrief(String name, String content) {
+    }
+
+    /**
+     * {@code effort} and {@code permissionMode} are the codes the agent asks the tool for (null: the default);
+     * {@code skills} are the agent's skills by name.
+     */
+    public record AgentBrief(
+            UUID id,
+            String name,
+            String instructions,
+            String model,
+            String effort,
+            String permissionMode,
+            List<SkillBrief> skills) {
     }
 
     /** {@code key} is the issue's human-friendly name, {@code WEB-12}. */

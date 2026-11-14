@@ -205,7 +205,8 @@ describe('agents page', () => {
       await user.keyboard('{Escape}')
 
       await user.type(within(dialog).getByLabelText('Name'), '  Helper ')
-      await user.type(within(dialog).getByLabelText('Model (optional)'), 'opus')
+      await user.click(within(dialog).getByRole('combobox', { name: 'Model' }))
+      await user.click(await screen.findByRole('option', { name: 'Opus (latest)' }))
       await user.type(within(dialog).getByLabelText('Instructions'), 'Be helpful.')
       await user.click(within(dialog).getByRole('button', { name: 'Create' }))
 
@@ -215,6 +216,8 @@ describe('agents page', () => {
         instructions: 'Be helpful.',
         runtimeId: runtimeId(1),
         model: 'opus',
+        effort: null,
+        permissionMode: null,
       })
       expect(await screen.findByText('Helper was created')).toBeInTheDocument()
       expect(await screen.findByRole('heading', { name: 'Helper' })).toBeInTheDocument()
@@ -234,7 +237,7 @@ describe('agents page', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Create' }))
 
       await waitFor(() => expect(server.calls(`POST ${BASE}/agents`)).toHaveLength(1))
-      expect(server.calls(`POST ${BASE}/agents`)[0]?.body).toMatchObject({ runtimeId: runtimeId(3), model: '' })
+      expect(server.calls(`POST ${BASE}/agents`)[0]?.body).toMatchObject({ runtimeId: runtimeId(3), model: null })
     })
 
     it('asks for a name and sends nothing without one', async () => {
@@ -313,7 +316,7 @@ describe('agents page', () => {
       await user.click(screen.getByRole('button', { name: 'Edit Builder' }))
       const dialog = await screen.findByRole('dialog', { name: 'Edit agent' })
       expect(within(dialog).getByLabelText('Name')).toHaveValue('Builder')
-      expect(within(dialog).getByLabelText('Model (optional)')).toHaveValue('sonnet')
+      expect(within(dialog).getByRole('combobox', { name: 'Model' })).toHaveTextContent('Sonnet (latest)')
       expect(within(dialog).getByLabelText('Instructions')).toHaveValue('# Rules\n\nWrite   clean code.')
       expect(within(dialog).getByRole('combobox', { name: 'Runtime' })).toHaveTextContent("Ada's laptop · claude")
 
@@ -327,6 +330,8 @@ describe('agents page', () => {
         instructions: '# Rules\n\nWrite   clean code.',
         runtimeId: runtimeId(1),
         model: 'sonnet',
+        effort: null,
+        permissionMode: null,
       })
       expect(await screen.findByText('Master builder was saved')).toBeInTheDocument()
     })

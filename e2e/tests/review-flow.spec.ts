@@ -56,8 +56,24 @@ test('a person and an agent finish an issue together', async ({ page, context })
       await page.getByRole('button', { name: 'Create agent' }).click()
       await page.getByLabel('Name').fill('Mock Writer')
       await page.getByLabel('Instructions').fill('Write what the issue asks for and keep it short.')
+      await page.getByRole('combobox', { name: 'Effort' }).click()
+      await page.getByRole('option', { name: 'High', exact: true }).click()
+      await page.getByRole('combobox', { name: 'Permission' }).click()
+      await page.getByRole('option', { name: 'Accept edits' }).click()
       await page.getByRole('button', { name: 'Create', exact: true }).click()
       await expect(page.getByText('Mock Writer').first()).toBeVisible()
+    })
+
+    await test.step('give the agent a skill written by hand', async () => {
+      await page.getByRole('button', { name: 'Edit Mock Writer' }).click()
+      await page.getByRole('tab', { name: 'Skills' }).click()
+      await page.getByRole('button', { name: 'Add skill' }).click()
+      await page
+        .getByLabel('Skill content')
+        .fill('---\nname: short-answers\ndescription: Keeps answers short.\n---\n\nAnswer in one sentence.\n')
+      await page.getByRole('button', { name: 'Add skill' }).click()
+      await expect(page.getByText('Keeps answers short.', { exact: true })).toBeVisible()
+      await page.keyboard.press('Escape')
     })
 
     await test.step('create an issue assigned to the agent, in the project, from the Issues page', async () => {

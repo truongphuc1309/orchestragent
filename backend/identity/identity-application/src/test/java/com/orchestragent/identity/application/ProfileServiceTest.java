@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orchestragent.identity.application.Fakes.InMemoryAvatarStorage;
 import com.orchestragent.identity.application.Fakes.InMemoryUsers;
-import com.orchestragent.identity.domain.Avatar;
+import com.orchestragent.shared.image.Avatar;
 import com.orchestragent.identity.domain.User;
 import com.orchestragent.shared.error.NotFoundException;
 import com.orchestragent.shared.error.UnauthorizedException;

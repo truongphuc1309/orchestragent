@@ -363,10 +363,18 @@ final class Fakes {
     static final class FakeAgents implements AgentDirectory {
 
         final Map<UUID, String> byId = new HashMap<>();
+        final Map<UUID, String> pictures = new HashMap<>();
 
         UUID add(String name) {
             UUID id = UUID.randomUUID();
             byId.put(id, name);
+            return id;
+        }
+
+        /** An agent with a picture. */
+        UUID add(String name, String avatarUrl) {
+            UUID id = add(name);
+            pictures.put(id, avatarUrl);
             return id;
         }
 
@@ -376,11 +384,11 @@ final class Fakes {
         }
 
         @Override
-        public Map<UUID, String> names(UUID workspaceId, Collection<UUID> agentIds) {
-            Map<UUID, String> result = new HashMap<>();
+        public Map<UUID, AgentRef> refs(UUID workspaceId, Collection<UUID> agentIds) {
+            Map<UUID, AgentRef> result = new HashMap<>();
             agentIds.forEach(id -> {
                 if (byId.containsKey(id)) {
-                    result.put(id, byId.get(id));
+                    result.put(id, new AgentRef(byId.get(id), pictures.get(id)));
                 }
             });
             return result;

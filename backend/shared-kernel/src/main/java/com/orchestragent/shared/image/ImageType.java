@@ -1,4 +1,4 @@
-package com.orchestragent.identity.domain;
+package com.orchestragent.shared.image;
 
 import com.orchestragent.shared.error.ValidationException;
 import java.util.Arrays;

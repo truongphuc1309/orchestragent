@@ -109,6 +109,12 @@ public final class FakeDaemonApi implements AutoCloseable {
     }
 
     public static ClaimedTask task(String provider, String title, String trigger, String priorSessionId, String priorWorkDir) {
+        return task(provider, title, trigger, priorSessionId, priorWorkDir,
+                new AgentInfo(UUID.randomUUID(), "Builder", "Write tidy code.", null));
+    }
+
+    public static ClaimedTask task(
+            String provider, String title, String trigger, String priorSessionId, String priorWorkDir, AgentInfo agent) {
         return new ClaimedTask(
                 UUID.randomUUID(),
                 UUID.fromString("00000000-0000-0000-0000-0000000000a1"),
@@ -116,7 +122,7 @@ public final class FakeDaemonApi implements AutoCloseable {
                 provider,
                 trigger,
                 1,
-                new AgentInfo(UUID.randomUUID(), "Builder", "Write tidy code.", null),
+                agent,
                 new IssueInfo(UUID.randomUUID(), "WEB-12", 12, title, "Describe the project."),
                 List.of(new CommentInfo("member", "Ana", "Please hurry", Instant.parse("2026-11-01T10:00:00Z"))),
                 priorSessionId,

@@ -8,11 +8,11 @@ that the code alone does not explain.
 
 ## Status
 
-Steps 0 to 14 of `PLAN.md`, the Home page removal and the board/list rework are implemented and **committed by the
-human**. **Step 15 (editable statuses per workspace: add, rename, recolour, reorder, delete; defaults To do, In
-Progress, Done) is implemented and not committed yet** (waiting for the human's review; it changes the issue API and
-the review gate, adds migration `issue/V4__statuses.sql` that drops `issues.status`, and was run on the dev database).
-See "Statuses (step 15)".
+Steps 0 to 15 of `PLAN.md` (step 15: editable statuses per workspace), the Home page removal and the board/list
+rework are implemented and **committed by the human**. **Step 16 (agents: picture, model list, effort, permission mode,
+skills) is implemented and not committed yet** (waiting for the human's review; it changes the daemon API, so it needs
+review: `AgentInfo` gained `effort`, `permissionMode` and `skills`; it adds migration `agent/V3__agent_options.sql` and was
+run on the dev database). See "Agents: picture, options, skills (step 16)".
 
 | Step | What | Commit |
 | ---- | ---- | ------ |
@@ -32,7 +32,25 @@ See "Statuses (step 15)".
 | - | Home page removed, My Issues is the landing page | `c311004` |
 | 14 | Profile (avatar, name, bio), S3 object storage (RustFS) | `18579b1` |
 | - | Board and list rework (tall columns, inline editing) | `3fdd22a` |
-| 15 | Editable statuses per workspace (name, colour, category, order), review flag | not committed |
+| 15 | Editable statuses per workspace (name, colour, category, order), review flag | `394d399` |
+| 16 | Agents: picture, Claude model list, effort, permission mode, skills (changes the daemon API) | not committed |
+
+Step 16 run: `./gradlew build` 1184 tests, 0 failures (1 skipped: the real-Claude smoke test), frontend 577 tests (43
+files), E2E 1 test passing (it now also picks Effort and Permission, writes a skill by hand and runs the mock daemon
+through the changed claim); `typecheck`, `lint`, `build` clean. 18 backend/daemon break-the-rule checks (skill name
+shape, skill manage rights, archived agent frozen, 20-skill limit, unique skill name, old picture address still served,
+old object kept, archived agent changing its picture, claim without skills, effort not saved, DB name and effort
+checks, picture without membership check, bypass always allowed, effort not passed, agent mode ignored, stale skills
+never removed, unsafe skill name accepted) each failed the right test; the frontend fork did 11 more. By hand (dev
+backend on 18081 and Vite on 15174; ports 8080/5173 may still be held by older servers; a throwaway RustFS container on
+19000 with throwaway keys because the machine's RustFS uses the user's own keys, removed afterwards): V3 ran on the dev
+database; in "Daemon Check" the agent "Claude Writer" got a picture (PUT 200, GET 200, a first try against the wrong
+store showed "File storage is not available" and 503), model Opus 5.5, effort High, permission Plan (all in the row,
+the picture kept after the save), and a skill loaded from a `.md` file with a folded `description: >`. That last try
+found a bug: the client parser showed "Description: >" (the server read it right). Fixed with the server's rules and 5
+tests. Test data left in the dev database: agent "Claude Writer" of workspace "Daemon Check" (picture, opus, high, plan,
+skill `release-notes`). Not done by hand: the real OS file picker, a run of real Claude with these options (it costs
+money; the arguments are tested against a fake CLI), the dark theme.
 
 Step 15 run: `./gradlew build` 1086 tests, 0 failures (`:backend:app:test` alone 285; the real-Claude smoke test
 skipped), frontend 521 tests (40 files), E2E 1 test passing;
@@ -181,6 +199,56 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
   later, after the drag has ended). A card's sortable `data.status` is the column showing it, not `issue.status`.
   To measure it in the browser pane, widen the viewport first (`resize_window`): off-screen pointer events trigger
   dnd-kit auto-scroll. A hidden pane never finishes Web Animations, so the drop overlay stays there.
+
+## Agents: picture, options, skills (step 16)
+
+- Decided by the user: agents get an avatar; the model is a list of Claude models; Effort and Permission are
+  dropdowns; a Skills tab lets people write a skill or upload a `.md` file in the agent-skill standard (SKILL.md with
+  YAML frontmatter `name` and `description`).
+- **Models** are a constant in the frontend (`features/agent/options.ts`: Fable 5.2 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5
+  by full ID, plus the aliases `fable|opus|sonnet|haiku`). The server still stores free text (`Agent.validModel`), so old
+  values (`haiku`) keep working and show as "Custom". Update the list when new models appear.
+- **Effort** (`Effort`: low, medium, high, xhigh, max → `--effort`) and **permission mode** (`PermissionMode`: plan,
+  acceptEdits, auto, dontAsk, bypassPermissions → `--permission-mode`; `manual` is left out on purpose). Both nullable =
+  "default"; DB CHECKs and the domain agree. Controller parses codes (`agent.invalid_effort`,
+  `agent.invalid_permission_mode`).
+- **Security rule that the code alone does not explain:** an admin may edit an agent that runs on someone else's computer,
+  so an agent's `bypassPermissions` is honoured only when that computer's daemon config allows it
+  (`claude.allowBypassPermissions: true`, or the computer's own `permissionMode` is `bypassPermissions`); otherwise the run
+  fails before the CLI starts (`permission_not_allowed`). The agent's other modes win over the computer's `permissionMode`.
+  `ClaudeProvider.refuse` also rejects unknown modes/efforts (`invalid_options`).
+- **Skills** (`Skill`, `SkillRepository`, `SkillService`, `SkillController`, table `agent.skills`): the whole SKILL.md text
+  is stored; name and description are parsed from its frontmatter by `Skill.parse` (a small YAML subset: plain/quoted
+  values, `>` and `|` blocks, indented continuation; line endings normalised to `\n`, BOM dropped, limits 50,000
+  characters / 20 per agent / unique name per agent). The name is a folder name on the user's computer, so it is checked
+  in four places: `Skill.parse`, the DB CHECK, the daemon's `SkillFiles` and the frontend. A claim carries every skill
+  (`AgentInfo.skills`); `SkillFiles.install` writes `<task folder>/.claude/skills/<name>/SKILL.md` plus a marker file and
+  removes earlier marked folders first (folders without the marker are never touched). Same manage rights as editing the
+  agent; archived agents are frozen; members read.
+- **Picture:** `Avatar` and `ImageType` moved from identity-domain to `shared-kernel` (`com.orchestragent.shared.image`) so
+  both contexts use one set of rules. The agent row keeps `avatar_id`/`avatar_type`, written only by
+  `AgentRepository.replaceAvatar` (one `UPDATE ... RETURNING`), never by `AgentEntity.update` (the columns are
+  `insertable=false, updatable=false`), so an edit cannot undo a picture change. Objects are
+  `agent/avatars/{agentId}/{avatarId}` (`AgentAvatarStorage` port, `ObjectStorageAgentAvatarStorage`). Unlike user
+  pictures, agent pictures are served only to members of the workspace
+  (`GET /api/workspaces/{ws}/agents/{id}/avatar/{avatarId}`). `AgentSummary` (contract) and the issue port
+  `AgentDirectory.refs` carry `avatarUrl`, so `ActorView` of an agent assignee/author has a picture.
+- Daemon: `RunRequest` has `effort`, `permissionMode`, `skills` (`RunRequest.SkillFile`); the old 5-argument constructor
+  stays. `ProviderSettings.bool`. `ClaudeProvider.arguments(settings, mode, effort, model, resume)`.
+- Compatibility constructors keep old tests short: `Agent.create` (7 args), `AgentDetails` (4 args), `AgentSummary` (4 args),
+  `AgentInfo` (4 args), `RunRequest` (5 args).
+- Test helpers: `Fakes.InMemorySkills`, `InMemoryAvatarStorage` (with `failing`), `InMemoryAgents.replaceAvatar` copies the
+  agent (agents are plain objects there); `FakeAgents.add(name, avatarUrl)` in the issue tests;
+  `FakeDaemonApi.task(..., AgentInfo)`.
+- Frontend (built by a fork, reviewed by running everything and by hand): `features/agent` `options.ts`, `skills.ts`
+  (client parser mirrors the server; keep them in step), `AgentAvatarPicker`, `AgentSkills`, `AgentSkillsDialog`,
+  tabbed `AgentFormDialog` (Settings | Skills; Skills is disabled until the agent exists), shared
+  `components/AgentAvatar`; `ActorAvatar` shows an agent's `avatarUrl`. Form field names: Name, Runs on (aria "Runtime"),
+  Model, Effort, Permission, Instructions; buttons Upload/Change/Remove picture, Create/Save; skills: Add skill, Edit skill,
+  Delete skill, Upload .md file, textarea "Skill content".
+- Open points: nothing runs real Claude with these options in tests (only the fake CLI); skill supporting files (scripts,
+  references next to SKILL.md) are not supported, only the SKILL.md; no per-skill enable switch; the model list is not
+  fetched from Anthropic.
 
 ## Statuses (step 15)
 

@@ -1,5 +1,6 @@
 package com.orchestragent.identity.domain;
 
+import com.orchestragent.shared.image.Avatar;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;

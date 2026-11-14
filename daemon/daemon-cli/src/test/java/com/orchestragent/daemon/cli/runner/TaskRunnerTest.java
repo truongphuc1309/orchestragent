@@ -15,6 +15,8 @@ import com.orchestragent.daemon.provider.CancellationToken;
 import com.orchestragent.daemon.provider.MessageType;
 import com.orchestragent.daemon.provider.ProviderInfo;
 import com.orchestragent.daemon.provider.RunListener;
+import com.orchestragent.daemon.protocol.AgentInfo;
+import com.orchestragent.daemon.protocol.SkillInfo;
 import com.orchestragent.daemon.provider.RunRequest;
 import com.orchestragent.daemon.provider.RunResult;
 import com.orchestragent.daemon.provider.Usage;
@@ -230,6 +232,41 @@ class TaskRunnerTest {
         // Two UUIDv7 made in the same minute share their first characters (a timestamp), not their last.
         assertThat(TaskRunner.shortId(java.util.UUID.fromString("01a1b711-0000-7000-8000-0000000000aa"))).isEqualTo("000000aa");
         assertThat(TaskRunner.shortId(java.util.UUID.fromString("01a1b711-0000-7000-8000-0000000000bb"))).isEqualTo("000000bb");
+    }
+
+    @Test
+    void handsTheAgentsModelEffortPermissionModeAndSkillsToTheProvider() throws Exception {
+        AtomicReference<RunRequest> seen = new AtomicReference<>();
+        AgentProvider provider = scripted((request, listener) -> {
+            seen.set(request);
+            return RunResult.succeeded("ok", "s", Usage.NONE);
+        });
+        AgentInfo agent = new AgentInfo(
+                java.util.UUID.randomUUID(), "Builder", "Write tidy code.", "claude-opus-5-5", "high", "plan",
+                List.of(new SkillInfo("code-review", "---\nname: code-review\ndescription: d\n---\n")));
+
+        runner(provider).run(api.dispatched(FakeDaemonApi.task("scripted", "T", "assigned", null, null, agent)), new CancellationToken());
+
+        assertThat(seen.get().model()).isEqualTo("claude-opus-5-5");
+        assertThat(seen.get().effort()).isEqualTo("high");
+        assertThat(seen.get().permissionMode()).isEqualTo("plan");
+        assertThat(seen.get().skills()).containsExactly(
+                new RunRequest.SkillFile("code-review", "---\nname: code-review\ndescription: d\n---\n"));
+    }
+
+    @Test
+    void anAgentWithoutOptionsAsksForNothingExtra() throws Exception {
+        AtomicReference<RunRequest> seen = new AtomicReference<>();
+        AgentProvider provider = scripted((request, listener) -> {
+            seen.set(request);
+            return RunResult.succeeded("ok", "s", Usage.NONE);
+        });
+
+        runner(provider).run(api.dispatched(FakeDaemonApi.task("scripted", "T")), new CancellationToken());
+
+        assertThat(seen.get().effort()).isNull();
+        assertThat(seen.get().permissionMode()).isNull();
+        assertThat(seen.get().skills()).isEmpty();
     }
 
     @Test

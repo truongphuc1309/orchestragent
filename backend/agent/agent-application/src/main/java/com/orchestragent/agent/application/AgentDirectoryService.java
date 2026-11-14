@@ -37,6 +37,11 @@ class AgentDirectoryService implements AgentDirectory {
     }
 
     private static AgentSummary summary(Agent agent) {
-        return new AgentSummary(agent.id().value(), agent.workspaceId(), agent.name(), agent.isArchived());
+        return new AgentSummary(
+                agent.id().value(),
+                agent.workspaceId(),
+                agent.name(),
+                agent.isArchived(),
+                AgentAvatars.url(agent.workspaceId(), agent.id().value(), agent.avatar()));
     }
 }

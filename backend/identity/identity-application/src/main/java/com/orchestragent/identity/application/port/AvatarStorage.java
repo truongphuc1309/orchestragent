@@ -1,6 +1,6 @@
 package com.orchestragent.identity.application.port;
 
-import com.orchestragent.identity.domain.Avatar;
+import com.orchestragent.shared.image.Avatar;
 import com.orchestragent.identity.domain.UserId;
 import java.util.Optional;
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orchestragent.agent.application.Fakes.FakeAccess;
 import com.orchestragent.agent.application.Fakes.InMemoryAgents;
+import com.orchestragent.agent.application.Fakes.InMemorySkills;
 import com.orchestragent.agent.application.Fakes.InMemoryRuntimes;
 import com.orchestragent.agent.application.Fakes.MutableClock;
 import com.orchestragent.agent.application.TaskExecutionService.CompletionInput;
@@ -20,7 +21,11 @@ import com.orchestragent.agent.contract.AgentTaskCompleted;
 import com.orchestragent.agent.contract.AgentTaskFailed;
 import com.orchestragent.agent.contract.AgentTaskMessagesAppended;
 import com.orchestragent.agent.contract.AgentTaskStarted;
+import com.orchestragent.agent.application.TaskViews.SkillBrief;
 import com.orchestragent.agent.domain.Agent;
+import com.orchestragent.agent.domain.Effort;
+import com.orchestragent.agent.domain.PermissionMode;
+import com.orchestragent.agent.domain.Skill;
 import com.orchestragent.agent.domain.AgentTask;
 import com.orchestragent.agent.domain.MessageType;
 import com.orchestragent.agent.domain.Runtime;
@@ -46,13 +51,14 @@ class TaskExecutionServiceTest {
     private final MutableClock clock = new MutableClock();
     private final InMemoryRuntimes runtimes = new InMemoryRuntimes();
     private final InMemoryAgents agents = new InMemoryAgents();
+    private final InMemorySkills skills = new InMemorySkills();
     private final InMemoryTasks tasks = new InMemoryTasks(TaskFakes.statusOf(runtimes));
     private final InMemoryMessages messages = new InMemoryMessages();
     private final FakeIssues issues = new FakeIssues();
     private final FakeAccess access = new FakeAccess();
     private final Published published = new Published();
     private final TaskExecutionService service =
-            new TaskExecutionService(tasks, messages, agents, runtimes, issues, access, new TaskEvents(published, clock), clock);
+            new TaskExecutionService(tasks, messages, agents, skills, runtimes, issues, access, new TaskEvents(published, clock), clock);
 
     private final UUID workspace = UUID.randomUUID();
     private final UUID ada = UUID.randomUUID();
@@ -102,6 +108,50 @@ class TaskExecutionServiceTest {
     }
 
     // ---- claim -------------------------------------------------------------------------------------------
+
+    @Test
+    void claimingHandsOverTheAgentsEffortPermissionModeAndSkills() {
+        Agent careful = Agent.create(
+                workspace, "Careful", "Think twice.", adasRuntime.id(), "claude-opus-5-5", Effort.XHIGH, PermissionMode.PLAN, ada, clock.instant());
+        agents.save(careful);
+        skills.save(Skill.create(careful, "---\nname: zebra\ndescription: Last\n---\nZ\n", clock.instant()));
+        skills.save(Skill.create(careful, "---\nname: alpha\ndescription: First\n---\nA\n", clock.instant()));
+        IssueDetails forCareful = issues.add(workspace, 8, ActorType.AGENT, careful.id().value(), "todo");
+        queueTask(forCareful, careful, adasRuntime);
+
+        List<ClaimedTask> claimed = service.claim(ada, List.of(adasRuntime.id().value()), 5);
+
+        assertThat(claimed).singleElement().satisfies(brief -> {
+            assertThat(brief.agent().model()).isEqualTo("claude-opus-5-5");
+            assertThat(brief.agent().effort()).isEqualTo("xhigh");
+            assertThat(brief.agent().permissionMode()).isEqualTo("plan");
+            assertThat(brief.agent().skills()).extracting(SkillBrief::name).containsExactly("alpha", "zebra");
+            assertThat(brief.agent().skills().getFirst().content()).isEqualTo("---\nname: alpha\ndescription: First\n---\nA\n");
+        });
+    }
+
+    @Test
+    void anAgentWithoutOptionsHasNoEffortNoPermissionModeAndNoSkillsInTheBrief() {
+        queueTask();
+
+        assertThat(service.claim(ada, List.of(adasRuntime.id().value()), 5)).singleElement().satisfies(brief -> {
+            assertThat(brief.agent().effort()).isNull();
+            assertThat(brief.agent().permissionMode()).isNull();
+            assertThat(brief.agent().skills()).isEmpty();
+        });
+    }
+
+    @Test
+    void theSkillsOfAnotherAgentAreNeverHandedOver() {
+        Agent other = Agent.create(workspace, "Other", "", adasRuntime.id(), null, ada, clock.instant());
+        agents.save(other);
+        skills.save(Skill.create(other, "---\nname: private\ndescription: Not yours\n---\n", clock.instant()));
+        queueTask();
+
+        assertThat(service.claim(ada, List.of(adasRuntime.id().value()), 5))
+                .singleElement()
+                .satisfies(brief -> assertThat(brief.agent().skills()).isEmpty());
+    }
 
     @Test
     void claimingHandsOverEverythingTheDaemonNeedsToBriefTheAgent() {
@@ -180,7 +230,7 @@ class TaskExecutionServiceTest {
     void aPersonWhoLeftTheWorkspaceGetsNoMoreWork() {
         FakeAccess nobodyIsMember = new FakeAccess();
         TaskExecutionService strict = new TaskExecutionService(
-                tasks, messages, agents, runtimes, issues, nobodyIsMember, new TaskEvents(published, clock), clock);
+                tasks, messages, agents, skills, runtimes, issues, nobodyIsMember, new TaskEvents(published, clock), clock);
         AgentTask task = queueTask();
 
         assertThat(strict.claim(ada, List.of(adasRuntime.id().value()), 5)).isEmpty();

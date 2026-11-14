@@ -28,6 +28,20 @@ class AgentEntity {
 
     private String model;
 
+    /** Lower-case code (low, medium, high, xhigh, max), or null for the tool's default. */
+    private String effort;
+
+    /** The code the tool takes (plan, acceptEdits, ...), or null for the computer's setting. */
+    @Column(name = "permission_mode")
+    private String permissionMode;
+
+    /** Read here, written only by the avatar statement of the repository (never by an edit of the agent). */
+    @Column(name = "avatar_id", insertable = false, updatable = false)
+    private UUID avatarId;
+
+    @Column(name = "avatar_type", insertable = false, updatable = false)
+    private String avatarType;
+
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 
@@ -47,6 +61,8 @@ class AgentEntity {
             String instructions,
             UUID runtimeId,
             String model,
+            String effort,
+            String permissionMode,
             UUID createdBy,
             Instant archivedAt,
             Instant createdAt) {
@@ -56,18 +72,45 @@ class AgentEntity {
         this.instructions = instructions;
         this.runtimeId = runtimeId;
         this.model = model;
+        this.effort = effort;
+        this.permissionMode = permissionMode;
         this.createdBy = createdBy;
         this.archivedAt = archivedAt;
         this.createdAt = createdAt;
     }
 
     /** Copies the fields that can change after creation. */
-    void update(String name, String instructions, UUID runtimeId, String model, Instant archivedAt) {
+    void update(
+            String name,
+            String instructions,
+            UUID runtimeId,
+            String model,
+            String effort,
+            String permissionMode,
+            Instant archivedAt) {
         this.name = name;
         this.instructions = instructions;
         this.runtimeId = runtimeId;
         this.model = model;
+        this.effort = effort;
+        this.permissionMode = permissionMode;
         this.archivedAt = archivedAt;
+    }
+
+    String getEffort() {
+        return effort;
+    }
+
+    String getPermissionMode() {
+        return permissionMode;
+    }
+
+    UUID getAvatarId() {
+        return avatarId;
+    }
+
+    String getAvatarType() {
+        return avatarType;
     }
 
     UUID getId() {

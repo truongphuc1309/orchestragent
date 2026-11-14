@@ -19,6 +19,7 @@ import com.orchestragent.daemon.protocol.FailRequest;
 import com.orchestragent.daemon.protocol.HeartbeatResponse;
 import com.orchestragent.daemon.protocol.IssueInfo;
 import com.orchestragent.daemon.protocol.RegisterRequest;
+import com.orchestragent.daemon.protocol.SkillInfo;
 import com.orchestragent.daemon.protocol.RegisterResponse;
 import com.orchestragent.daemon.protocol.RegisteredRuntime;
 import com.orchestragent.daemon.protocol.RuntimeIdsRequest;
@@ -158,7 +159,16 @@ class DaemonController {
                 task.provider(),
                 task.trigger().code(),
                 task.attempt(),
-                new AgentInfo(task.agent().id(), task.agent().name(), task.agent().instructions(), task.agent().model()),
+                new AgentInfo(
+                        task.agent().id(),
+                        task.agent().name(),
+                        task.agent().instructions(),
+                        task.agent().model(),
+                        task.agent().effort(),
+                        task.agent().permissionMode(),
+                        task.agent().skills().stream()
+                                .map(skill -> new SkillInfo(skill.name(), skill.content()))
+                                .toList()),
                 new IssueInfo(
                         task.issue().id(),
                         task.issue().key(),

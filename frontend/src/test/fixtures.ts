@@ -1,6 +1,6 @@
 import type { User } from '@/features/auth/schemas'
 import type { Task, TaskMessage } from '@/features/task/schemas'
-import type { Agent, Runtime } from '@/features/agent/schemas'
+import type { Agent, Runtime, Skill } from '@/features/agent/schemas'
 import type { Comment, Issue } from '@/features/issue/schemas'
 import type { Project } from '@/features/project/schemas'
 import type { Status, StatusRef } from '@/features/status/schemas'
@@ -149,12 +149,35 @@ export function agent(overrides: Partial<Agent> & Pick<Agent, 'id' | 'name'>): A
   return {
     instructions: 'Write clean code.',
     model: null,
+    effort: null,
+    permissionMode: null,
+    avatarUrl: null,
+    skillCount: 0,
     runtime: { id: runtimeId(1), deviceName: "Ada's laptop", provider: 'claude', status: 'online' },
     createdById: ADA.id,
     createdByName: ADA.name,
     archived: false,
     archivedAt: null,
     createdAt: '2026-01-06T10:00:00Z',
+    ...overrides,
+  }
+}
+
+export function skillId(n: number): string {
+  return `0198f1c0-0000-7000-8000-0000000006${String(n).padStart(2, '0')}`
+}
+
+/** The SKILL.md text of a skill with this name and description. */
+export function skillText(name: string, description: string, body = '# Steps\n\nDo it well.\n'): string {
+  return ['---', `name: ${name}`, `description: ${description}`, '---', '', body].join('\n')
+}
+
+export function skill(overrides: Partial<Skill> & Pick<Skill, 'id' | 'name'>): Skill {
+  const description = overrides.description ?? `Does ${overrides.name}`
+  return {
+    description,
+    content: skillText(overrides.name, description),
+    updatedAt: '2026-01-09T10:00:00Z',
     ...overrides,
   }
 }

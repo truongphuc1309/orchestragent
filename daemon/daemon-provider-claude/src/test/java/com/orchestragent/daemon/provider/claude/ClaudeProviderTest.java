@@ -103,6 +103,97 @@ class ClaudeProviderTest {
                 "tool_result: File created");
     }
 
+    private RunResult runWith(ClaudeProvider provider, String effort, String permissionMode, List<RunRequest.SkillFile> skills) {
+        return provider.run(new RunRequest("go", workDir, null, effort, permissionMode, skills, null, Duration.ofMinutes(2)),
+                (type, content) -> log.add(type.code() + ": " + content), new CancellationToken());
+    }
+
+    @Test
+    void theAgentsEffortAndPermissionModeAreHandedToTheCli() throws Exception {
+        RunResult result = runWith(provider(Map.of()), "xhigh", "plan", List.of());
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(argsSeen()).containsExactly("-p", "--output-format", "stream-json", "--verbose",
+                "--permission-mode", "plan", "--effort", "xhigh", "--disallowedTools", "AskUserQuestion");
+    }
+
+    @Test
+    void withoutAnAgentModeTheComputersSettingStandsAndNoEffortIsPassed() throws Exception {
+        runWith(provider(Map.of("permissionMode", "dontAsk")), null, null, List.of());
+
+        assertThat(argsSeen()).containsSubsequence("--permission-mode", "dontAsk").doesNotContain("--effort");
+    }
+
+    @Test
+    void anAgentCannotBypassPermissionsOnAComputerThatDidNotAllowIt() {
+        RunResult result = runWith(provider(Map.of()), null, "bypassPermissions", List.of());
+
+        assertThat(result.isSuccess()).isFalse();
+        assertThat(result.failureReason()).isEqualTo("permission_not_allowed");
+        assertThat(result.error()).contains("claude.allowBypassPermissions");
+        assertThat(workDir.resolve(FakeClaude.ARGS_FILE)).as("the CLI was never started").doesNotExist();
+    }
+
+    @Test
+    void theComputersOwnerCanAllowBypassForAgents() throws Exception {
+        RunResult result = runWith(provider(Map.of("allowBypassPermissions", true)), null, "bypassPermissions", List.of());
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(argsSeen()).containsSubsequence("--permission-mode", "bypassPermissions");
+    }
+
+    @Test
+    void aComputerThatBypassesPermissionsItselfAllowsItForAgents() {
+        assertThat(runWith(provider(Map.of("permissionMode", "bypassPermissions")), null, "bypassPermissions", List.of()).isSuccess())
+                .isTrue();
+    }
+
+    @Test
+    void allowingBypassNeverChangesWhatOtherAgentsGet() throws Exception {
+        runWith(provider(Map.of("allowBypassPermissions", true)), null, null, List.of());
+
+        assertThat(argsSeen()).containsSubsequence("--permission-mode", "acceptEdits");
+    }
+
+    @Test
+    void anUnknownModeOrEffortIsRefusedBeforeTheCliStarts() {
+        for (String[] bad : new String[][] {{null, "yolo"}, {null, "manual"}, {"extreme", null}}) {
+            RunResult result = runWith(provider(Map.of()), bad[0], bad[1], List.of());
+
+            assertThat(result.isSuccess()).isFalse();
+            assertThat(result.failureReason()).isEqualTo("invalid_options");
+        }
+        assertThat(workDir.resolve(FakeClaude.ARGS_FILE)).doesNotExist();
+    }
+
+    @Test
+    void theAgentsSkillsAreInstalledBeforeTheRun() throws Exception {
+        RunResult result = runWith(provider(Map.of()), null, null,
+                List.of(new RunRequest.SkillFile("code-review", "---\nname: code-review\ndescription: d\n---\n")));
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(Files.readString(workDir.resolve(".claude/skills/code-review/SKILL.md")))
+                .isEqualTo("---\nname: code-review\ndescription: d\n---\n");
+    }
+
+    @Test
+    void aSkillWithAnUnsafeNameFailsTheRunWithoutStartingTheCli() {
+        RunResult result = runWith(provider(Map.of()), null, null, List.of(new RunRequest.SkillFile("../x", "t")));
+
+        assertThat(result.isSuccess()).isFalse();
+        assertThat(result.failureReason()).isEqualTo("skill_error");
+        assertThat(workDir.resolve(FakeClaude.ARGS_FILE)).doesNotExist();
+    }
+
+    @Test
+    void settingsReadWhetherBypassIsAllowed() {
+        assertThat(provider(Map.of()).settings().allowsBypass()).isFalse();
+        assertThat(provider(Map.of("allowBypassPermissions", true)).settings().allowsBypass()).isTrue();
+        assertThatThrownBy(() -> provider(Map.of("allowBypassPermissions", "yes")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("claude.allowBypassPermissions");
+    }
+
     @Test
     void passesTheSettingsAndTheSessionToResume() throws Exception {
         ClaudeProvider provider = provider(Map.of(

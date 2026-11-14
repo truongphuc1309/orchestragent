@@ -1,4 +1,4 @@
-package com.orchestragent.identity.domain;
+package com.orchestragent.shared.image;
 
 import com.orchestragent.shared.error.ValidationException;
 import com.orchestragent.shared.id.UuidV7;
@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * The picture of a user. The file itself lives in object storage; the user keeps its ID and format. A new upload
+ * The picture of a user or an agent. The file itself lives in object storage; its owner keeps its ID and format. A new upload
  * gets a new ID, so an avatar's address never shows another picture and may be cached for good.
  */
 public record Avatar(UUID id, ImageType type) {

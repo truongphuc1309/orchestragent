@@ -113,6 +113,10 @@ giờ đổi (bước 13).
   trạng thái thuộc nhóm "done". Gửi lại kèm nhận xét tạo đúng một task mới, chạy tiếp cùng phiên và cùng thư mục.
   Cổng duyệt không phụ thuộc tên trạng thái: mỗi workspace tự đặt tên, màu và thứ tự trạng thái, còn quy tắc chỉ nhìn
   vào nhóm (`todo`, `in_progress`, `done`) của trạng thái; workspace luôn giữ ít nhất một trạng thái mỗi nhóm.
+- **Quyền của agent do người dùng web đặt, nhưng máy chạy có tiếng nói cuối cùng**: model, effort, permission mode và
+  skills của agent được gửi cho daemon khi nhận task, nhưng chế độ `bypassPermissions` chỉ chạy khi chủ máy cho phép trong
+  `config.json` (`allowBypassPermissions`). Tên skill trở thành tên thư mục trên máy, nên được kiểm tra chặt cả ở server,
+  cơ sở dữ liệu và daemon.
 - **Idempotent theo sự kiện nguồn**: task và comment do một sự kiện sinh ra lưu `source_event_id` (duy nhất), nên
   giao lại sự kiện không sinh thêm gì. Thay cho khoá `(issue, trigger, comment)` ban đầu trong kế hoạch.
 - **Claim task bằng một câu SQL** với `FOR UPDATE SKIP LOCKED` và lease 60 giây: hai daemon không bao giờ nhận cùng

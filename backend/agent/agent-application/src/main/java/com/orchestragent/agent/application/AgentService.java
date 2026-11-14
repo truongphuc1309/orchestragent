@@ -1,25 +1,31 @@
 package com.orchestragent.agent.application;
 
+import com.orchestragent.agent.application.port.AgentAvatarStorage;
 import com.orchestragent.agent.application.Views.AgentView;
 import com.orchestragent.agent.application.Views.RuntimeSummary;
 import com.orchestragent.agent.domain.Agent;
 import com.orchestragent.agent.domain.AgentId;
 import com.orchestragent.agent.domain.AgentPolicy;
 import com.orchestragent.agent.domain.AgentRepository;
+import com.orchestragent.agent.domain.Effort;
+import com.orchestragent.agent.domain.PermissionMode;
 import com.orchestragent.agent.domain.Runtime;
 import com.orchestragent.agent.domain.RuntimeId;
 import com.orchestragent.agent.domain.RuntimeRepository;
+import com.orchestragent.agent.domain.SkillRepository;
 import com.orchestragent.identity.contract.UserDirectory;
 import com.orchestragent.identity.contract.UserView;
 import com.orchestragent.shared.error.ConflictException;
 import com.orchestragent.shared.error.ForbiddenException;
 import com.orchestragent.shared.error.NotFoundException;
 import com.orchestragent.shared.error.ValidationException;
+import com.orchestragent.shared.image.Avatar;
 import com.orchestragent.workspace.contract.WorkspaceAccess;
 import com.orchestragent.workspace.contract.WorkspaceRole;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -36,6 +42,8 @@ public class AgentService {
 
     private final AgentRepository agents;
     private final RuntimeRepository runtimes;
+    private final SkillRepository skills;
+    private final AgentAvatarStorage avatars;
     private final WorkspaceAccess access;
     private final UserDirectory users;
     private final AgentTaskControl taskControl;
@@ -44,20 +52,36 @@ public class AgentService {
     AgentService(
             AgentRepository agents,
             RuntimeRepository runtimes,
+            SkillRepository skills,
+            AgentAvatarStorage avatars,
             WorkspaceAccess access,
             UserDirectory users,
             AgentTaskControl taskControl,
             Clock clock) {
         this.agents = agents;
         this.runtimes = runtimes;
+        this.skills = skills;
+        this.avatars = avatars;
         this.access = access;
         this.users = users;
         this.taskControl = taskControl;
         this.clock = clock;
     }
 
-    /** The editable part of an agent. Blank instructions and model are allowed (the model then is the tool's default). */
-    public record AgentDetails(String name, String instructions, UUID runtimeId, String model) {
+    /**
+     * The editable part of an agent. Blank instructions and model are allowed (the model then is the tool's default);
+     * a null effort or permission mode means "the tool's / the computer's default".
+     */
+    public record AgentDetails(
+            String name, String instructions, UUID runtimeId, String model, Effort effort, PermissionMode permissionMode) {
+
+        public AgentDetails(String name, String instructions, UUID runtimeId, String model) {
+            this(name, instructions, runtimeId, model, null, null);
+        }
+    }
+
+    /** The picture behind an agent's avatar address. */
+    public record AvatarPicture(byte[] content, String mediaType) {
     }
 
     @Transactional
@@ -65,7 +89,15 @@ public class AgentService {
         access.requireMember(workspaceId, userId);
         RuntimeId runtime = requireOwnRuntime(workspaceId, userId, details.runtimeId());
         Agent agent = Agent.create(
-                workspaceId, details.name(), details.instructions(), runtime, details.model(), userId, clock.instant());
+                workspaceId,
+                details.name(),
+                details.instructions(),
+                runtime,
+                details.model(),
+                details.effort(),
+                details.permissionMode(),
+                userId,
+                clock.instant());
         requireNameFree(workspaceId, agent.name(), null);
         agents.save(agent);
         return view(agent);
@@ -104,8 +136,52 @@ public class AgentService {
         agent.rename(name);
         agent.changeInstructions(details.instructions());
         agent.changeModel(details.model());
+        agent.changeEffort(details.effort());
+        agent.changePermissionMode(details.permissionMode());
         agents.save(agent);
         return view(agent);
+    }
+
+    /**
+     * Gives the agent a picture. Not one database transaction: the picture is stored first, then the agent points
+     * to it, then the old picture is deleted, so a failure in the middle leaves at worst an unused object, never an
+     * agent pointing to a missing picture. Storage calls never run inside a database transaction.
+     */
+    public AgentView changeAvatar(UUID userId, UUID workspaceId, UUID agentId, byte[] content) {
+        Agent agent = loadManageable(userId, workspaceId, agentId);
+        agent.requireActive();
+        Avatar avatar = Avatar.forUpload(content);
+        avatars.store(agent.id(), avatar, content);
+        Optional<Avatar> previous;
+        try {
+            previous = agents.replaceAvatar(workspaceId, agent.id(), avatar);
+        } catch (RuntimeException e) {
+            avatars.discard(agent.id(), avatar);
+            throw e;
+        }
+        previous.ifPresent(old -> avatars.discard(agent.id(), old));
+        return view(load(workspaceId, agentId));
+    }
+
+    public AgentView removeAvatar(UUID userId, UUID workspaceId, UUID agentId) {
+        Agent agent = loadManageable(userId, workspaceId, agentId);
+        agent.requireActive();
+        agents.replaceAvatar(workspaceId, agent.id(), null).ifPresent(old -> avatars.discard(agent.id(), old));
+        return view(load(workspaceId, agentId));
+    }
+
+    /**
+     * The picture behind an avatar address, for members of the workspace. Only the agent's current picture is
+     * served: an old address (the picture was replaced or removed) is not found, like an unknown one.
+     */
+    public AvatarPicture avatar(UUID userId, UUID workspaceId, UUID agentId, UUID avatarId) {
+        access.requireMember(workspaceId, userId);
+        Agent agent = load(workspaceId, agentId);
+        Avatar avatar = Optional.ofNullable(agent.avatar())
+                .filter(current -> current.id().equals(avatarId))
+                .orElseThrow(AgentService::avatarNotFound);
+        byte[] content = avatars.load(agent.id(), avatar).orElseThrow(AgentService::avatarNotFound);
+        return new AvatarPicture(content, avatar.type().mediaType());
     }
 
     @Transactional
@@ -176,18 +252,27 @@ public class AgentService {
         Map<UUID, Runtime> byId = runtimes.findByWorkspace(workspaceId).stream()
                 .collect(Collectors.toMap(runtime -> runtime.id().value(), Function.identity()));
         Map<UUID, UserView> creators = users.findByIds(list.stream().map(Agent::createdBy).distinct().toList());
+        Map<UUID, Long> skillCounts = skills.countsByAgent(workspaceId);
         return list.stream()
-                .map(agent -> toView(agent, byId.get(agent.runtimeId().value()), creators.get(agent.createdBy())))
+                .map(agent -> toView(
+                        agent,
+                        byId.get(agent.runtimeId().value()),
+                        creators.get(agent.createdBy()),
+                        skillCounts.getOrDefault(agent.id().value(), 0L)))
                 .toList();
     }
 
-    private static AgentView toView(Agent agent, Runtime runtime, UserView creator) {
+    private static AgentView toView(Agent agent, Runtime runtime, UserView creator, long skillCount) {
         return new AgentView(
                 agent.id().value(),
                 agent.workspaceId(),
                 agent.name(),
                 agent.instructions(),
                 agent.model(),
+                agent.effort(),
+                agent.permissionMode(),
+                AgentAvatars.url(agent.workspaceId(), agent.id().value(), agent.avatar()),
+                skillCount,
                 runtime == null
                         ? null
                         : new RuntimeSummary(runtime.id().value(), runtime.deviceName(), runtime.provider(), runtime.status()),
@@ -199,5 +284,9 @@ public class AgentService {
 
     static NotFoundException notFound() {
         return new NotFoundException("agent.not_found", "Agent not found");
+    }
+
+    private static NotFoundException avatarNotFound() {
+        return new NotFoundException("avatar.not_found", "Avatar not found");
     }
 }

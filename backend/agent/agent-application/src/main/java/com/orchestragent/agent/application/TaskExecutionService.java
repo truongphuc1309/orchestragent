@@ -1,6 +1,7 @@
 package com.orchestragent.agent.application;
 
 import com.orchestragent.agent.application.TaskViews.AgentBrief;
+import com.orchestragent.agent.application.TaskViews.SkillBrief;
 import com.orchestragent.agent.application.TaskViews.ClaimedTask;
 import com.orchestragent.agent.application.TaskViews.CommentBrief;
 import com.orchestragent.agent.application.TaskViews.IssueBrief;
@@ -11,6 +12,7 @@ import com.orchestragent.agent.domain.MessageType;
 import com.orchestragent.agent.domain.Runtime;
 import com.orchestragent.agent.domain.RuntimeId;
 import com.orchestragent.agent.domain.RuntimeRepository;
+import com.orchestragent.agent.domain.SkillRepository;
 import com.orchestragent.agent.domain.TaskId;
 import com.orchestragent.agent.domain.TaskMessage;
 import com.orchestragent.agent.domain.TaskMessageRepository;
@@ -66,6 +68,7 @@ public class TaskExecutionService {
     private final TaskRepository tasks;
     private final TaskMessageRepository messages;
     private final AgentRepository agents;
+    private final SkillRepository skills;
     private final RuntimeRepository runtimes;
     private final IssueDirectory issues;
     private final WorkspaceAccess access;
@@ -76,6 +79,7 @@ public class TaskExecutionService {
             TaskRepository tasks,
             TaskMessageRepository messages,
             AgentRepository agents,
+            SkillRepository skills,
             RuntimeRepository runtimes,
             IssueDirectory issues,
             WorkspaceAccess access,
@@ -84,6 +88,7 @@ public class TaskExecutionService {
         this.tasks = tasks;
         this.messages = messages;
         this.agents = agents;
+        this.skills = skills;
         this.runtimes = runtimes;
         this.issues = issues;
         this.access = access;
@@ -159,7 +164,7 @@ public class TaskExecutionService {
                 runtime.provider(),
                 task.trigger(),
                 task.attempt(),
-                new AgentBrief(agent.get().id().value(), agent.get().name(), agent.get().instructions(), agent.get().model()),
+                agentBrief(agent.get()),
                 new IssueBrief(
                         issue.get().id(),
                         issue.get().key(),
@@ -169,6 +174,20 @@ public class TaskExecutionService {
                 comments,
                 prior.map(AgentTask::sessionId).orElse(null),
                 prior.map(AgentTask::workDir).orElse(null)));
+    }
+
+    private AgentBrief agentBrief(Agent agent) {
+        List<SkillBrief> agentSkills = skills.findByAgent(agent.workspaceId(), agent.id()).stream()
+                .map(skill -> new SkillBrief(skill.name(), skill.content()))
+                .toList();
+        return new AgentBrief(
+                agent.id().value(),
+                agent.name(),
+                agent.instructions(),
+                agent.model(),
+                agent.effort() == null ? null : agent.effort().code(),
+                agent.permissionMode() == null ? null : agent.permissionMode().code(),
+                agentSkills);
     }
 
     private static CommentBrief brief(CommentDetails comment) {

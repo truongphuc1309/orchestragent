@@ -135,7 +135,15 @@ public final class TaskRunner {
 
         // A session can only be resumed in the folder it was made in.
         String resume = workDir.reused() ? task.priorSessionId() : null;
-        RunRequest request = new RunRequest(prompt, workDir.path(), task.agent().model(), resume, timing.taskTimeout());
+        RunRequest request = new RunRequest(
+                prompt,
+                workDir.path(),
+                task.agent().model(),
+                task.agent().effort(),
+                task.agent().permissionMode(),
+                task.agent().skills().stream().map(skill -> new RunRequest.SkillFile(skill.name(), skill.content())).toList(),
+                resume,
+                timing.taskTimeout());
         LOG.log(Level.INFO, "Task {0}: running in {1}{2}", id, workDir.path(), resume == null ? "" : " (resuming " + resume + ")");
 
         RunResult result;
