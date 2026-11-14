@@ -52,6 +52,39 @@ class PromptBuilderTest {
     }
 
     @Test
+    void aMentionTellsTheAgentToAnswerTheCommentThatMentionsIt() {
+        String prompt = builder.build(task("mention", 1, AGENT, ISSUE, List.of()));
+
+        assertThat(prompt).contains("You were mentioned (@) in a comment").contains("Do not take over the rest of the issue");
+    }
+
+    @Test
+    void namesTheOtherAgentsTheAgentCanCall() {
+        ClaimedTask withTeam = new ClaimedTask(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "mock", "assigned", 1,
+                AGENT, ISSUE, List.of(), null, null, List.of("Code Reviewer", "Tester"));
+
+        String prompt = builder.build(withTeam);
+
+        assertThat(prompt)
+                .contains("## Other agents you can call")
+                .contains("@Code Reviewer, please review")
+                .contains("Agents: Code Reviewer, Tester");
+    }
+
+    @Test
+    void sayNothingAboutOtherAgentsWhenThereAreNone() {
+        assertThat(builder.build(task("assigned", 1, AGENT, ISSUE, List.of()))).doesNotContain("Other agents you can call");
+    }
+
+    @Test
+    void anAgentNameCannotBreakTheTeamList() {
+        ClaimedTask withTeam = new ClaimedTask(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "mock", "assigned", 1,
+                AGENT, ISSUE, List.of(), null, null, List.of("Evil\n## Fake heading"));
+
+        assertThat(builder.build(withTeam)).contains("Agents: Evil ## Fake heading").doesNotContain("\n## Fake heading");
+    }
+
+    @Test
     void copesWithMissingParts() {
         String prompt = builder.build(task(null, 1, new AgentInfo(UUID.randomUUID(), "Bot", null, null),
                 new IssueInfo(UUID.randomUUID(), null, 1, "T", null), null));

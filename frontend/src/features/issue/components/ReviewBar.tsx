@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import { useAgents } from '@/features/agent/hooks'
 import { messageOf } from '@/shared/api/errors'
 import { MarkdownEditor } from '@/shared/components/MarkdownEditor'
 import { Button } from '@/shared/ui/button'
@@ -17,6 +18,7 @@ import { requestChangesFormSchema, type Issue, type RequestChangesForm } from '.
 export function ReviewBar({ workspaceId, issue }: { workspaceId: string; issue: Issue }) {
   const approve = useApproveIssue(workspaceId)
   const requestChanges = useRequestChanges(workspaceId)
+  const agents = useAgents(workspaceId)
   const [sendingBack, setSendingBack] = useState(false)
   const form = useForm<RequestChangesForm>({
     resolver: zodResolver(requestChangesFormSchema),
@@ -66,6 +68,7 @@ export function ReviewBar({ workspaceId, issue }: { workspaceId: string; issue: 
                 rows={4}
                 autoFocus
                 aria-invalid={commentError !== undefined}
+                mentionNames={agents.data?.map((agent) => agent.name)}
                 value={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}

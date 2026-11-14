@@ -179,6 +179,7 @@ class DaemonController {
                         .map(comment -> new CommentInfo(comment.authorType(), comment.authorName(), comment.body(), comment.createdAt()))
                         .toList(),
                 task.priorSessionId(),
-                task.priorWorkDir());
+                task.priorWorkDir(),
+                task.teammates());
     }
 }

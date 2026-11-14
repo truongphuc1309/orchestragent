@@ -25,12 +25,17 @@ class TaskRepositoryAdapter implements TaskRepository {
 
     private static final List<String> ACTIVE = List.of("queued", "dispatched", "running");
 
+    /** The key of the advisory lock that makes claims run one after the other (any constant no other code uses). */
+    private static final long CLAIM_LOCK = 4_815_162_342L;
+
     /**
      * Hands out waiting tasks in one statement. {@code FOR UPDATE SKIP LOCKED} locks the rows it picks and
      * skips rows another claim has locked, so two daemons polling at the same moment never receive the same
      * task; the picked rows are marked dispatched in the same statement, before the locks are released. A task
      * is not picked while another task of its issue is dispatched or running, so one issue is never worked on
-     * twice at once. Tasks of archived agents are not picked.
+     * twice at once. Several agents may wait on one issue (a comment can mention more than one), so a statement
+     * also picks only the oldest waiting task of each issue; the others wait for the next claim. Tasks of archived
+     * agents are not picked.
      */
     private static final String CLAIM = """
             WITH picked AS (
@@ -41,6 +46,11 @@ class TaskRepositoryAdapter implements TaskRepository {
                   AND t.runtime_id IN (:runtimeIds)
                   AND NOT EXISTS (SELECT 1 FROM agent.agent_tasks r
                                   WHERE r.issue_id = t.issue_id AND r.status IN ('dispatched', 'running'))
+                  AND NOT EXISTS (SELECT 1 FROM agent.agent_tasks o
+                                  JOIN agent.agents oa ON oa.id = o.agent_id AND oa.archived_at IS NULL
+                                  WHERE o.issue_id = t.issue_id AND o.status = 'queued'
+                                    AND o.runtime_id IN (:runtimeIds)
+                                    AND (o.created_at, o.id) < (t.created_at, t.id))
                 ORDER BY t.created_at, t.id
                 LIMIT :max
                 FOR UPDATE OF t SKIP LOCKED
@@ -88,6 +98,7 @@ class TaskRepositoryAdapter implements TaskRepository {
                             task.triggerCommentId(),
                             task.sourceEventId(),
                             task.attempt(),
+                            task.chainDepth(),
                             task.createdAt());
                     entity.update(
                             task.runtimeId().value(),
@@ -136,13 +147,20 @@ class TaskRepositoryAdapter implements TaskRepository {
     }
 
     @Override
-    public boolean existsQueuedForIssue(UUID issueId) {
-        return jpa.existsByIssueIdAndStatus(issueId, TaskStatus.QUEUED.code());
+    public boolean existsQueuedForIssue(UUID issueId, AgentId agentId) {
+        return jpa.existsByIssueIdAndAgentIdAndStatus(issueId, agentId.value(), TaskStatus.QUEUED.code());
     }
 
     @Override
-    public boolean existsBySourceEvent(UUID eventId) {
-        return jpa.existsBySourceEventId(eventId);
+    public boolean existsBySourceEvent(UUID eventId, AgentId agentId) {
+        return jpa.existsBySourceEventIdAndAgentId(eventId, agentId.value());
+    }
+
+    @Override
+    public Optional<AgentTask> findLastCompleted(UUID issueId, AgentId agentId) {
+        return jpa.findFirstByIssueIdAndAgentIdAndStatusOrderByFinishedAtDesc(
+                        issueId, agentId.value(), TaskStatus.COMPLETED.code())
+                .map(TaskRepositoryAdapter::toDomain);
     }
 
     @Override
@@ -157,6 +175,10 @@ class TaskRepositoryAdapter implements TaskRepository {
         if (runtimeIds.isEmpty()) {
             return List.of();
         }
+        // Two daemons claiming at the same moment could each pick a different task of the same issue (the rows are
+        // different, so SKIP LOCKED does not help). Claims therefore queue up behind one transaction lock; each is
+        // short, and the next one sees the tasks the previous one dispatched.
+        jdbc.sql("SELECT pg_advisory_xact_lock(:key)").param("key", CLAIM_LOCK).query().singleRow();
         List<UUID> claimedIds = jdbc.sql(CLAIM)
                 .param("runtimeIds", runtimeIds.stream().map(RuntimeId::value).toList())
                 .param("max", max)
@@ -205,6 +227,7 @@ class TaskRepositoryAdapter implements TaskRepository {
                 entity.getTriggerCommentId(),
                 entity.getSourceEventId(),
                 entity.getAttempt(),
+                entity.getChainDepth(),
                 TaskStatus.fromCode(entity.getStatus()),
                 entity.getSessionId(),
                 entity.getWorkDir(),

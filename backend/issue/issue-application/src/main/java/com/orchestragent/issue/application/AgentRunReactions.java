@@ -61,23 +61,56 @@ public class AgentRunReactions {
 
     @Transactional
     public void taskStarted(UUID workspaceId, UUID issueId, UUID agentId) {
+        taskStarted(workspaceId, issueId, agentId, false);
+    }
+
+    /** {@code mentioned}: the agent was called in a comment and is not the issue's assignee, so the issue stays as it is. */
+    @Transactional
+    public void taskStarted(UUID workspaceId, UUID issueId, UUID agentId, boolean mentioned) {
+        if (mentioned) {
+            return;
+        }
         find(workspaceId, issueId).ifPresent(issue -> start(issue, agentId));
     }
 
     @Transactional
     public void taskCompleted(UUID eventId, UUID workspaceId, UUID issueId, UUID agentId, String output) {
+        taskCompleted(eventId, workspaceId, issueId, agentId, output, false);
+    }
+
+    /** A mentioned agent's result is a comment like any other, but it does not put the issue in review. */
+    @Transactional
+    public void taskCompleted(
+            UUID eventId, UUID workspaceId, UUID issueId, UUID agentId, String output, boolean mentioned) {
         find(workspaceId, issueId).ifPresent(issue -> {
             writeOnce(eventId, issue, ActorType.AGENT, agentId, resultComment(output));
-            attend(issue, Attention.REVIEW, agentId);
+            if (!mentioned) {
+                attend(issue, Attention.REVIEW, agentId);
+            }
         });
     }
 
     @Transactional
     public void taskFailed(
             UUID eventId, UUID workspaceId, UUID issueId, UUID agentId, String failureReason, String error) {
+        taskFailed(eventId, workspaceId, issueId, agentId, failureReason, error, false);
+    }
+
+    /** A mentioned agent that fails leaves a system comment, but does not mark the issue as failed. */
+    @Transactional
+    public void taskFailed(
+            UUID eventId,
+            UUID workspaceId,
+            UUID issueId,
+            UUID agentId,
+            String failureReason,
+            String error,
+            boolean mentioned) {
         find(workspaceId, issueId).ifPresent(issue -> {
             writeOnce(eventId, issue, ActorType.SYSTEM, null, failureComment(failureReason, error));
-            attend(issue, Attention.FAILED, agentId);
+            if (!mentioned) {
+                attend(issue, Attention.FAILED, agentId);
+            }
         });
     }
 

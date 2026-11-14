@@ -45,6 +45,9 @@ class TaskEntity {
     @Column(nullable = false)
     private int attempt;
 
+    @Column(name = "chain_depth", nullable = false, updatable = false)
+    private int chainDepth;
+
     @Column(name = "session_id")
     private String sessionId;
 
@@ -96,7 +99,9 @@ class TaskEntity {
             UUID triggerCommentId,
             UUID sourceEventId,
             int attempt,
+            int chainDepth,
             Instant createdAt) {
+        this.chainDepth = chainDepth;
         this.id = id;
         this.workspaceId = workspaceId;
         this.issueId = issueId;
@@ -174,6 +179,10 @@ class TaskEntity {
 
     String getStatus() {
         return status;
+    }
+
+    int getChainDepth() {
+        return chainDepth;
     }
 
     int getAttempt() {

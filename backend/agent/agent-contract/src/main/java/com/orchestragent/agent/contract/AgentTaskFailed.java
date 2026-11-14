@@ -17,8 +17,22 @@ public record AgentTaskFailed(
         UUID taskId,
         UUID agentId,
         String failureReason,
-        String error)
+        String error,
+        boolean mentioned)
         implements DomainEvent {
+
+    /** A task of the agent the issue is assigned to. */
+    public AgentTaskFailed(
+            UUID eventId,
+            Instant occurredAt,
+            UUID workspaceId,
+            UUID issueId,
+            UUID taskId,
+            UUID agentId,
+            String failureReason,
+            String error) {
+        this(eventId, occurredAt, workspaceId, issueId, taskId, agentId, failureReason, error, false);
+    }
 
     public AgentTaskFailed {
         Objects.requireNonNull(eventId, "eventId");

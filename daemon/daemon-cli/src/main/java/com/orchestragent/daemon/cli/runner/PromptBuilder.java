@@ -61,7 +61,30 @@ public final class PromptBuilder {
                 - If you cannot do the work, say why in your final message and what you would need.
                 - A person reviews your work and decides when the issue is done.
                 """);
+        appendTeammates(prompt, task.teammates());
         return prompt.toString();
+    }
+
+    /** Tells the agent whom it can call. A name in the agent's result, written as {@code @Name}, starts that agent. */
+    private static void appendTeammates(StringBuilder prompt, List<String> teammates) {
+        List<String> names = teammates == null
+                ? List.of()
+                : teammates.stream().map(PromptBuilder::oneLine).filter(name -> !name.isEmpty()).toList();
+        if (names.isEmpty()) {
+            return;
+        }
+        prompt.append("""
+
+                ## Other agents you can call
+
+                You can ask another agent for help: write @ and its exact name in your final message, for example \
+                "@%s, please review the change in the file above". That agent starts work when your comment is posted, \
+                reads the whole issue, and answers in a comment. Do this only when you need another agent's work, say \
+                clearly what you need, and never mention an agent only to thank it or to report. Do not mention \
+                yourself. A chain of agents calling agents stops after a few steps.
+
+                Agents: %s
+                """.formatted(names.getFirst(), String.join(", ", names)));
     }
 
     private static String goal(String trigger) {
@@ -72,6 +95,9 @@ public final class PromptBuilder {
                     + " those changes.";
             case "retry" -> "An earlier run on this issue failed and someone asked to try again. The comments may say"
                     + " why it failed.";
+            case "mention" -> "You were mentioned (@) in a comment on this issue. The issue may not be assigned to"
+                    + " you. Find the comment that mentions you, and do what it asks of you: answer the question or"
+                    + " do the requested work. Do not take over the rest of the issue.";
             default -> "The issue was assigned to you. Do the work it describes.";
         };
     }

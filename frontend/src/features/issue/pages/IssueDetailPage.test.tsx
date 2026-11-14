@@ -357,6 +357,29 @@ describe('issue detail page', () => {
       expect(screen.getByLabelText('Add a comment')).toHaveValue('')
     })
 
+    it('offers the workspace agents when @ is typed in a comment and sends the mention as text', async () => {
+      const server = fakeServer(
+        handlers({
+          [`POST ${BASE}/${ISSUE.id}/comments`]: () =>
+            json(201, comment({ id: '0198f1c0-0000-7000-8000-0000000002a5', issueId: ISSUE.id, body: 'x' })),
+        }),
+      )
+      await openIssue()
+      const user = userEvent.setup()
+      const box = screen.getByLabelText('Add a comment')
+
+      await user.type(box, 'Please check, @')
+      const option = await screen.findByRole('option', { name: `@${BUILDER.name}` })
+      await user.click(option)
+      await user.type(box, 'it is ready')
+      await user.click(screen.getByRole('button', { name: 'Comment' }))
+
+      await waitFor(() => expect(server.calls(`POST ${BASE}/${ISSUE.id}/comments`)).toHaveLength(1))
+      expect(server.calls(`POST ${BASE}/${ISSUE.id}/comments`)[0]?.body).toEqual({
+        body: `Please check, @${BUILDER.name} it is ready`,
+      })
+    })
+
     it('shows comments as markdown, whoever wrote them', async () => {
       const markdown = comment({
         id: '0198f1c0-0000-7000-8000-0000000002a4',

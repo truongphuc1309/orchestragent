@@ -6,6 +6,7 @@ import com.orchestragent.agent.contract.AgentTaskFailed;
 import com.orchestragent.agent.contract.AgentTaskMessagesAppended;
 import com.orchestragent.agent.contract.AgentTaskStarted;
 import com.orchestragent.agent.domain.AgentTask;
+import com.orchestragent.agent.domain.TaskTrigger;
 import com.orchestragent.shared.id.UuidV7;
 import java.time.Clock;
 import org.springframework.context.ApplicationEventPublisher;
@@ -45,7 +46,8 @@ class TaskEvents {
                 task.workspaceId(),
                 task.issueId(),
                 task.id().value(),
-                task.agentId().value()));
+                task.agentId().value(),
+                task.trigger() == TaskTrigger.MENTION));
         changed(task);
     }
 
@@ -57,7 +59,8 @@ class TaskEvents {
                 task.issueId(),
                 task.id().value(),
                 task.agentId().value(),
-                task.output()));
+                task.output(),
+                task.trigger() == TaskTrigger.MENTION));
         changed(task);
     }
 
@@ -70,7 +73,8 @@ class TaskEvents {
                 task.id().value(),
                 task.agentId().value(),
                 task.failureReason(),
-                task.error()));
+                task.error(),
+                task.trigger() == TaskTrigger.MENTION));
         changed(task);
     }
 

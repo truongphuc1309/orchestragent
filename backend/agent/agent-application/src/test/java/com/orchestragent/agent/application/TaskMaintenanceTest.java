@@ -52,14 +52,22 @@ class TaskMaintenanceTest {
     }
 
     private AgentTask queued(Runtime on, UUID issueId) {
+        return queued(on, issueId, AgentId.generate());
+    }
+
+    private AgentTask queued(Runtime on, UUID issueId, AgentId agent) {
         AgentTask task = AgentTask.queue(
-                workspace, issueId, AgentId.generate(), on.id(), TaskTrigger.ASSIGNED, null, UUID.randomUUID(), 1, clock.instant());
+                workspace, issueId, agent, on.id(), TaskTrigger.ASSIGNED, null, UUID.randomUUID(), 1, clock.instant());
         tasks.save(task);
         return task;
     }
 
     private AgentTask dispatched(Runtime on, UUID issueId) {
-        AgentTask task = queued(on, issueId);
+        return dispatched(on, issueId, AgentId.generate());
+    }
+
+    private AgentTask dispatched(Runtime on, UUID issueId, AgentId agent) {
+        AgentTask task = queued(on, issueId, agent);
         task.dispatch(clock.instant());
         return task;
     }
@@ -108,10 +116,11 @@ class TaskMaintenanceTest {
     }
 
     @Test
-    void anExpiredTaskIsCancelledInsteadWhenAnotherTaskOfTheIssueIsAlreadyWaiting() {
+    void anExpiredTaskIsCancelledInsteadWhenAnotherTaskOfTheSameAgentOnTheIssueIsAlreadyWaiting() {
         UUID issueId = UUID.randomUUID();
-        AgentTask expired = dispatched(adasRuntime, issueId);
-        AgentTask newer = queued(adasRuntime, issueId);
+        AgentId agent = AgentId.generate();
+        AgentTask expired = dispatched(adasRuntime, issueId, agent);
+        AgentTask newer = queued(adasRuntime, issueId, agent);
         clock.advance(Duration.ofSeconds(120));
 
         maintenance.requeueExpiredLeases();
@@ -119,6 +128,19 @@ class TaskMaintenanceTest {
         assertThat(expired.status()).isEqualTo(TaskStatus.CANCELLED);
         assertThat(newer.status()).isEqualTo(TaskStatus.QUEUED);
         assertThat(tasks.stored.values().stream().filter(task -> task.status() == TaskStatus.QUEUED)).hasSize(1);
+    }
+
+    @Test
+    void anExpiredTaskGoesBackToTheQueueWhenOnlyAnotherAgentWaitsOnTheIssue() {
+        UUID issueId = UUID.randomUUID();
+        AgentTask expired = dispatched(adasRuntime, issueId);
+        AgentTask otherAgents = queued(adasRuntime, issueId);
+        clock.advance(Duration.ofSeconds(120));
+
+        maintenance.requeueExpiredLeases();
+
+        assertThat(expired.status()).isEqualTo(TaskStatus.QUEUED);
+        assertThat(otherAgents.status()).isEqualTo(TaskStatus.QUEUED);
     }
 
     @Test

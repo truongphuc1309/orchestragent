@@ -120,7 +120,7 @@ public class TaskService implements AgentTaskControl {
         if (issue.assigneeType() != ActorType.AGENT || !agent.id().value().equals(issue.assigneeId())) {
             throw new ConflictException("task.agent_not_assigned", "The issue is not assigned to this agent any more");
         }
-        if (tasks.existsQueuedForIssue(failed.issueId())) {
+        if (tasks.existsQueuedForIssue(failed.issueId(), agent.id())) {
             throw new ConflictException("task.already_queued", "Another run of this issue is already waiting");
         }
 

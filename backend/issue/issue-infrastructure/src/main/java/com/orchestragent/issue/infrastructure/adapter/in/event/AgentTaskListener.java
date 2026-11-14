@@ -23,17 +23,24 @@ class AgentTaskListener {
 
     @ApplicationModuleListener
     void on(AgentTaskStarted event) {
-        reactions.taskStarted(event.workspaceId(), event.issueId(), event.agentId());
+        reactions.taskStarted(event.workspaceId(), event.issueId(), event.agentId(), event.mentioned());
     }
 
     @ApplicationModuleListener
     void on(AgentTaskCompleted event) {
-        reactions.taskCompleted(event.eventId(), event.workspaceId(), event.issueId(), event.agentId(), event.output());
+        reactions.taskCompleted(
+                event.eventId(), event.workspaceId(), event.issueId(), event.agentId(), event.output(), event.mentioned());
     }
 
     @ApplicationModuleListener
     void on(AgentTaskFailed event) {
         reactions.taskFailed(
-                event.eventId(), event.workspaceId(), event.issueId(), event.agentId(), event.failureReason(), event.error());
+                event.eventId(),
+                event.workspaceId(),
+                event.issueId(),
+                event.agentId(),
+                event.failureReason(),
+                event.error(),
+                event.mentioned());
     }
 }

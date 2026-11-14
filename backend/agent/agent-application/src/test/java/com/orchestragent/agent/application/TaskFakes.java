@@ -112,14 +112,26 @@ final class TaskFakes {
         }
 
         @Override
-        public boolean existsQueuedForIssue(UUID issueId) {
+        public boolean existsQueuedForIssue(UUID issueId, AgentId agentId) {
             return stored.values().stream()
-                    .anyMatch(task -> task.issueId().equals(issueId) && task.status() == TaskStatus.QUEUED);
+                    .anyMatch(task -> task.issueId().equals(issueId)
+                            && task.agentId().equals(agentId)
+                            && task.status() == TaskStatus.QUEUED);
         }
 
         @Override
-        public boolean existsBySourceEvent(UUID eventId) {
-            return stored.values().stream().anyMatch(task -> eventId.equals(task.sourceEventId()));
+        public boolean existsBySourceEvent(UUID eventId, AgentId agentId) {
+            return stored.values().stream()
+                    .anyMatch(task -> eventId.equals(task.sourceEventId()) && task.agentId().equals(agentId));
+        }
+
+        @Override
+        public Optional<AgentTask> findLastCompleted(UUID issueId, AgentId agentId) {
+            return stored.values().stream()
+                    .filter(task -> task.issueId().equals(issueId)
+                            && task.agentId().equals(agentId)
+                            && task.status() == TaskStatus.COMPLETED)
+                    .max(Comparator.comparing(AgentTask::finishedAt));
         }
 
         @Override
@@ -251,6 +263,14 @@ final class TaskFakes {
         void comment(IssueDetails issue, ActorType type, String authorName, String body, Instant at) {
             comments.computeIfAbsent(issue.id(), id -> new ArrayList<>())
                     .add(new CommentDetails(UUID.randomUUID(), type, type == ActorType.SYSTEM ? null : UUID.randomUUID(), authorName, body, at));
+        }
+
+        /** A comment with a known ID, so that a {@code CommentAdded} event can point at it. */
+        UUID commentBy(IssueDetails issue, ActorType type, UUID authorId, String body, Instant at) {
+            UUID id = UUID.randomUUID();
+            comments.computeIfAbsent(issue.id(), key -> new ArrayList<>())
+                    .add(new CommentDetails(id, type, authorId, "Author", body, at));
+            return id;
         }
 
         @Override

@@ -26,10 +26,17 @@ public interface TaskRepository {
     /** Tasks of the agent that are queued, dispatched or running. */
     List<AgentTask> findActiveByAgent(AgentId agentId);
 
-    boolean existsQueuedForIssue(UUID issueId);
+    /** True when this agent already has a task waiting on the issue (it will read every comment anyway). */
+    boolean existsQueuedForIssue(UUID issueId, AgentId agentId);
 
-    /** True when a task was already made because of this event (handling an event twice makes one task). */
-    boolean existsBySourceEvent(UUID eventId);
+    /**
+     * True when this agent already got a task because of this event (handling an event twice makes one task per
+     * agent: one comment can mention several agents).
+     */
+    boolean existsBySourceEvent(UUID eventId, AgentId agentId);
+
+    /** The most recent completed task of this agent on this issue, with or without a session. */
+    Optional<AgentTask> findLastCompleted(UUID issueId, AgentId agentId);
 
     /** The most recent completed task of this agent on this issue that left a session behind, if any. */
     Optional<AgentTask> findLastResumable(UUID issueId, AgentId agentId);

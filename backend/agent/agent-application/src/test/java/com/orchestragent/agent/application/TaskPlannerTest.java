@@ -410,6 +410,203 @@ class TaskPlannerTest {
         assertThat(task.triggerCommentId()).isEqualTo(event.commentId());
     }
 
+    // ---- a comment mentions an agent ---------------------------------------------------------------------
+
+    private CommentAdded mentionBy(IssueDetails issue, ActorType author, UUID authorId, String body) {
+        UUID commentId = issues.commentBy(issue, author, authorId, body, clock.instant());
+        return new CommentAdded(UUID.randomUUID(), clock.instant(), workspace, issue.id(), commentId, author, authorId, false);
+    }
+
+    /** The agent finished a task on the issue, {@code depth} hops from a person; its result is the comment to react to. */
+    private void finishedTask(IssueDetails issue, Agent agent, int depth) {
+        AgentTask task = AgentTask.queue(
+                workspace, issue.id(), agent.id(), runtime.id(), TaskTrigger.MENTION, null, UUID.randomUUID(), 1, depth, clock.instant());
+        task.dispatch(clock.instant());
+        task.start(clock.instant());
+        task.complete("Done", null, null, null, clock.instant());
+        tasks.save(task);
+    }
+
+    @Test
+    void aPersonMentioningAnAgentQueuesAMentionTaskEvenWhenTheIssueIsNotAssignedToIt() {
+        IssueDetails issue = issues.add(workspace, 20, ActorType.MEMBER, person, "todo");
+        CommentAdded event = mentionBy(issue, ActorType.MEMBER, person, "@Reviewer can you look at this?");
+
+        planner.commentAdded(event);
+
+        AgentTask task = only(issue);
+        assertThat(task.agentId()).isEqualTo(reviewer.id());
+        assertThat(task.trigger()).isEqualTo(TaskTrigger.MENTION);
+        assertThat(task.triggerCommentId()).isEqualTo(event.commentId());
+        assertThat(task.runtimeId()).isEqualTo(runtime.id());
+        assertThat(task.chainDepth()).isZero();
+    }
+
+    @Test
+    void aMentionMatchesTheNameIgnoringCaseAndNamesWithSpaces() {
+        Agent twoWords = agent("Code Reviewer");
+        IssueDetails issue = issues.add(workspace, 21, ActorType.MEMBER, person, "todo");
+
+        planner.commentAdded(mentionBy(issue, ActorType.MEMBER, person, "hey @code reviewer, please check"));
+
+        assertThat(only(issue).agentId()).isEqualTo(twoWords.id());
+    }
+
+    @Test
+    void aMentionOfSeveralAgentsQueuesOneTaskForEach() {
+        IssueDetails issue = issues.add(workspace, 22, ActorType.MEMBER, person, "todo");
+
+        planner.commentAdded(mentionBy(issue, ActorType.MEMBER, person, "@Builder and @Reviewer, both of you"));
+
+        assertThat(tasksOf(issue)).extracting(AgentTask::agentId).containsExactlyInAnyOrder(builder.id(), reviewer.id());
+    }
+
+    @Test
+    void aMentionOfTheAssigneeMakesOneTaskWithTheCommentTrigger() {
+        IssueDetails issue = issueFor(builder);
+
+        planner.commentAdded(mentionBy(issue, ActorType.MEMBER, person, "@Builder please also add tests"));
+
+        assertThat(only(issue).trigger()).isEqualTo(TaskTrigger.COMMENT);
+    }
+
+    @Test
+    void aPersonsCommentOnAnAssignedIssueWakesTheAssigneeAndTheMentionedAgent() {
+        IssueDetails issue = issueFor(builder);
+
+        planner.commentAdded(mentionBy(issue, ActorType.MEMBER, person, "ask @Reviewer about it"));
+
+        assertThat(tasksOf(issue)).extracting(AgentTask::agentId, AgentTask::trigger)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(builder.id(), TaskTrigger.COMMENT),
+                        org.assertj.core.groups.Tuple.tuple(reviewer.id(), TaskTrigger.MENTION));
+    }
+
+    @Test
+    void textThatOnlyLooksLikeAMentionWakesNobody() {
+        IssueDetails issue = issues.add(workspace, 23, ActorType.MEMBER, person, "todo");
+
+        planner.commentAdded(mentionBy(issue, ActorType.MEMBER, person, "mail me at x@Reviewer.com or ask @Reviewers or @Nobody"));
+
+        assertThat(tasks.stored).isEmpty();
+    }
+
+    @Test
+    void anArchivedAgentIsNotWokenByAMention() {
+        IssueDetails issue = issues.add(workspace, 24, ActorType.MEMBER, person, "todo");
+        reviewer.archive(clock.instant());
+        agents.save(reviewer);
+
+        planner.commentAdded(mentionBy(issue, ActorType.MEMBER, person, "@Reviewer"));
+
+        assertThat(tasks.stored).isEmpty();
+    }
+
+    @Test
+    void handlingTheSameMentionEventTwiceMakesOneTaskPerAgent() {
+        IssueDetails issue = issues.add(workspace, 25, ActorType.MEMBER, person, "todo");
+        CommentAdded event = mentionBy(issue, ActorType.MEMBER, person, "@Builder @Reviewer");
+        planner.commentAdded(event);
+        tasks.stored.values().forEach(task -> {
+            task.dispatch(clock.instant());
+            task.start(clock.instant());
+        });
+
+        planner.commentAdded(event);
+
+        assertThat(tasksOf(issue)).hasSize(2);
+    }
+
+    @Test
+    void aMentionWhileThatAgentHasATaskWaitingQueuesNothingMore() {
+        IssueDetails issue = issues.add(workspace, 26, ActorType.MEMBER, person, "todo");
+        planner.commentAdded(mentionBy(issue, ActorType.MEMBER, person, "@Reviewer first"));
+
+        planner.commentAdded(mentionBy(issue, ActorType.MEMBER, person, "@Reviewer second"));
+
+        assertThat(tasksOf(issue)).hasSize(1);
+    }
+
+    @Test
+    void anAgentMentioningAnotherAgentStartsItOneHopDeeper() {
+        IssueDetails issue = issueFor(builder);
+        finishedTask(issue, builder, 0);
+
+        planner.commentAdded(mentionBy(issue, ActorType.AGENT, builder.id().value(), "Done. @Reviewer please review"));
+
+        AgentTask task = only(issue, reviewer);
+        assertThat(task.trigger()).isEqualTo(TaskTrigger.MENTION);
+        assertThat(task.chainDepth()).isEqualTo(1);
+    }
+
+    @Test
+    void anAgentCannotWakeItselfByMentioningItsOwnName() {
+        IssueDetails issue = issueFor(builder);
+        finishedTask(issue, builder, 0);
+
+        planner.commentAdded(mentionBy(issue, ActorType.AGENT, builder.id().value(), "Note to @Builder: done"));
+
+        assertThat(tasksOf(issue)).hasSize(1).allMatch(task -> task.status() == TaskStatus.COMPLETED);
+    }
+
+    @Test
+    void aChainStopsAtTheMaximumDepth() {
+        IssueDetails issue = issueFor(builder);
+        finishedTask(issue, builder, AgentTask.MAX_CHAIN_DEPTH - 1);
+        planner.commentAdded(mentionBy(issue, ActorType.AGENT, builder.id().value(), "@Reviewer"));
+        assertThat(only(issue, reviewer).chainDepth()).isEqualTo(AgentTask.MAX_CHAIN_DEPTH);
+
+        Agent third = agent("Third");
+        finishedTask(issue, reviewer, AgentTask.MAX_CHAIN_DEPTH);
+        planner.commentAdded(mentionBy(issue, ActorType.AGENT, reviewer.id().value(), "@Third"));
+
+        assertThat(tasksOf(issue)).noneMatch(task -> task.agentId().equals(third.id()));
+    }
+
+    @Test
+    void aMentionByAnAgentWithNoFinishedTaskOnTheIssueIsIgnored() {
+        IssueDetails issue = issues.add(workspace, 27, ActorType.MEMBER, person, "todo");
+
+        planner.commentAdded(mentionBy(issue, ActorType.AGENT, builder.id().value(), "@Reviewer"));
+
+        assertThat(tasks.stored).isEmpty();
+    }
+
+    @Test
+    void anAgentMentioningAnotherOneOnAClosedIssueStartsNothing() {
+        IssueDetails issue = issues.add(workspace, 28, ActorType.AGENT, builder.id().value(), "done");
+        finishedTask(issue, builder, 0);
+
+        planner.commentAdded(mentionBy(issue, ActorType.AGENT, builder.id().value(), "@Reviewer"));
+
+        assertThat(tasksOf(issue)).hasSize(1);
+    }
+
+    @Test
+    void anAgentCommentNeverWakesTheAssigneeWithoutAMention() {
+        IssueDetails issue = issueFor(builder);
+        finishedTask(issue, reviewer, 0);
+
+        planner.commentAdded(mentionBy(issue, ActorType.AGENT, reviewer.id().value(), "Looks fine to me."));
+
+        assertThat(tasksOf(issue)).hasSize(1);
+    }
+
+    @Test
+    void aSystemCommentThatNamesAnAgentWakesNobody() {
+        IssueDetails issue = issues.add(workspace, 29, ActorType.MEMBER, person, "todo");
+
+        planner.commentAdded(mentionBy(issue, ActorType.SYSTEM, null, "The run of @Reviewer failed."));
+
+        assertThat(tasks.stored).isEmpty();
+    }
+
+    private AgentTask only(IssueDetails issue, Agent agent) {
+        List<AgentTask> own = tasksOf(issue).stream().filter(task -> task.agentId().equals(agent.id())).toList();
+        assertThat(own).hasSize(1);
+        return own.getFirst();
+    }
+
     // ---- an issue is deleted -----------------------------------------------------------------------------
 
     @Test

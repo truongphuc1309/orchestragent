@@ -5,9 +5,19 @@ import { describe, expect, it, vi } from 'vitest'
 import { MarkdownEditor } from './MarkdownEditor'
 
 /** The editor with a state of its own, the way a form holds it. */
-function Harness({ initial = '', onSubmit }: { initial?: string; onSubmit?: () => void }) {
+function Harness({
+  initial = '',
+  onSubmit,
+  mentionNames,
+}: {
+  initial?: string
+  onSubmit?: () => void
+  mentionNames?: readonly string[]
+}) {
   const [value, setValue] = useState(initial)
-  return <MarkdownEditor aria-label="Body" value={value} onChange={setValue} onSubmit={onSubmit} />
+  return (
+    <MarkdownEditor aria-label="Body" value={value} onChange={setValue} onSubmit={onSubmit} mentionNames={mentionNames} />
+  )
 }
 
 function box(): HTMLTextAreaElement {
@@ -141,6 +151,84 @@ describe('markdown editor', () => {
       await user.click(screen.getByRole('tab', { name: 'Preview' }))
 
       expect(screen.queryByRole('toolbar', { name: 'Formatting' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('mentions', () => {
+    const NAMES = ['Builder', 'Code Reviewer', 'Reviewer']
+
+    it('offers the agents when an @ is typed and fills in the chosen name', async () => {
+      render(<Harness mentionNames={NAMES} />)
+      const user = userEvent.setup()
+
+      await user.type(box(), 'please ask @rev')
+
+      expect(screen.getByRole('listbox', { name: 'Agents to mention' })).toBeInTheDocument()
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['@Reviewer', '@Code Reviewer'])
+
+      await user.click(screen.getByRole('option', { name: '@Code Reviewer' }))
+
+      expect(box()).toHaveValue('please ask @Code Reviewer ')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(box()).toHaveFocus()
+    })
+
+    it('chooses with the arrow keys and Enter, and Enter then does not submit or add a line', async () => {
+      const onSubmit = vi.fn()
+      render(<Harness mentionNames={NAMES} onSubmit={onSubmit} />)
+      const user = userEvent.setup()
+
+      await user.type(box(), '@')
+      await user.keyboard('{ArrowDown}{Enter}')
+
+      expect(box()).toHaveValue('@Code Reviewer ')
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('closes the list with Escape until another @ is typed', async () => {
+      render(<Harness mentionNames={NAMES} />)
+      const user = userEvent.setup()
+
+      await user.type(box(), '@bui')
+      expect(screen.getByRole('listbox')).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(box()).toHaveValue('@bui')
+
+      await user.type(box(), ' and @')
+      expect(screen.getByRole('listbox')).toBeInTheDocument()
+    })
+
+    it('offers nothing when no name matches, or for an address', async () => {
+      render(<Harness mentionNames={NAMES} />)
+      const user = userEvent.setup()
+
+      await user.type(box(), '@zzz')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+
+      await user.clear(box())
+      await user.type(box(), 'mail a@b')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+
+    it('offers nothing when the box is not given names', async () => {
+      render(<Harness />)
+      const user = userEvent.setup()
+
+      await user.type(box(), '@')
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+
+    it('still submits with Ctrl+Enter while the list is open', async () => {
+      const onSubmit = vi.fn()
+      render(<Harness mentionNames={NAMES} onSubmit={onSubmit} />)
+      const user = userEvent.setup()
+
+      await user.type(box(), '@bui')
+      await user.keyboard('{Control>}{Enter}{/Control}')
+
+      expect(onSubmit).toHaveBeenCalledTimes(1)
     })
   })
 })

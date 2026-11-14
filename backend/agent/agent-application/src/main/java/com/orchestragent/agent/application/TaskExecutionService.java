@@ -57,6 +57,9 @@ public class TaskExecutionService {
     /** The most tasks one claim call hands out. */
     static final int MAX_CLAIM = 10;
 
+    /** At most this many other agents are named in a task's brief. */
+    static final int MAX_TEAMMATES = 30;
+
     /** The most runtimes one claim call may ask for. */
     static final int MAX_RUNTIMES = 50;
 
@@ -173,7 +176,17 @@ public class TaskExecutionService {
                         issue.get().description()),
                 comments,
                 prior.map(AgentTask::sessionId).orElse(null),
-                prior.map(AgentTask::workDir).orElse(null)));
+                prior.map(AgentTask::workDir).orElse(null),
+                teammates(agent.get())));
+    }
+
+    /** Names of the other active agents, so this agent knows whom it can mention. */
+    private List<String> teammates(Agent agent) {
+        return agents.findByWorkspace(agent.workspaceId(), false).stream()
+                .filter(other -> !other.id().equals(agent.id()))
+                .map(Agent::name)
+                .limit(MAX_TEAMMATES)
+                .toList();
     }
 
     private AgentBrief agentBrief(Agent agent) {

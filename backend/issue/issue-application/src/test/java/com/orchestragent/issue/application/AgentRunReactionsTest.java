@@ -106,6 +106,41 @@ class AgentRunReactionsTest {
     }
 
     @Test
+    void anAgentOnlyMentionedInACommentLeavesTheIssueWorkflowAlone() {
+        UUID statusBefore = stored().statusId().value();
+
+        reactions.taskStarted(workspace, issue.id(), agentId, true);
+        reactions.taskCompleted(UUID.randomUUID(), workspace, issue.id(), agentId, "My answer", true);
+
+        assertThat(stored().statusId().value()).isEqualTo(statusBefore);
+        assertThat(stored().attention()).isNull();
+        assertThat(commentsOnIssue()).singleElement().satisfies(comment -> {
+            assertThat(comment.body()).isEqualTo("My answer");
+            assertThat(comment.authorId()).isEqualTo(agentId);
+        });
+        assertThat(published).filteredOn(IssueUpdated.class::isInstance).isEmpty();
+    }
+
+    @Test
+    void aMentionedAgentThatFailsLeavesASystemCommentButDoesNotMarkTheIssueFailed() {
+        reactions.taskFailed(UUID.randomUUID(), workspace, issue.id(), agentId, "agent_error", "boom", true);
+
+        assertThat(stored().attention()).isNull();
+        assertThat(commentsOnIssue()).singleElement().satisfies(comment -> assertThat(comment.body()).contains("boom"));
+    }
+
+    @Test
+    void aMentionedAgentsResultDoesNotClearTheReviewFlagTheAssigneeSet() {
+        reactions.taskStarted(workspace, issue.id(), agentId);
+        reactions.taskCompleted(UUID.randomUUID(), workspace, issue.id(), agentId, "Result");
+        assertThat(stored().attention()).isEqualTo(Attention.REVIEW);
+
+        reactions.taskStarted(workspace, issue.id(), UUID.randomUUID(), true);
+
+        assertThat(stored().attention()).isEqualTo(Attention.REVIEW);
+    }
+
+    @Test
     void anIssueAlreadyInAnInProgressStatusStaysThere() {
         UUID review = codeReview();
         moveIssueTo(review);

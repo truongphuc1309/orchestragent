@@ -43,7 +43,7 @@ public class TaskMaintenance {
         Instant now = clock.instant();
         int count = 0;
         for (AgentTask task : tasks.findExpiredDispatched(now)) {
-            if (tasks.existsQueuedForIssue(task.issueId())) {
+            if (tasks.existsQueuedForIssue(task.issueId(), task.agentId())) {
                 task.cancel(now);
             } else {
                 task.requeue();

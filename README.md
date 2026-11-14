@@ -168,15 +168,35 @@ into Done. Cards of columns that merged kept their order.
 A **task** is one run of an agent on an issue. Tasks are made from what happens on issues (the rules are in
 `TaskPlanner`, one test per row of the table in `PLAN.md`): assigning an issue to an agent queues a task unless the
 issue is in the "done" category; a person's comment queues one unless one is already waiting; sending work back from
-review queues one (trigger `changes_requested`); comments of agents and of the system never do, so agents cannot set
-each other off in a loop; unassigning, reassigning or deleting cancels the agent's tasks, and so does archiving the
-agent. An issue never has two waiting tasks (a partial unique index), and every event makes at most one task (the task
-remembers its source event), because events are delivered at least once.
+review queues one (trigger `changes_requested`); comments of the system never do; a comment that **mentions an agent**
+queues one for it (trigger `mention`, see below); unassigning, reassigning or deleting cancels the agent's tasks, and
+so does archiving the agent. An agent never has two waiting tasks on one issue (a partial unique index on issue and
+agent), and every event makes at most one task per agent (the task remembers its source event), because events are
+delivered at least once.
+
+**Mentions and agents calling agents.** A comment mentions an agent by writing `@` and the agent's name (case does not
+matter, names may hold spaces; `Mentions` in the agent domain matches the text against the names of the workspace's
+active agents, longest name first, and `a@b.com` or `@Builder2` do not count). The mentioned agent starts work even when
+the issue is not assigned to it, and sees the whole issue; the prompt says it was mentioned and should do what the
+comment asks, not take over the issue. This works for comments of people and for the **result of another agent**, which
+is a comment too, so an agent can call another agent. The comment box offers the agents when `@` is typed. Because an
+agent's text can be steered by whatever it reads, chains are bounded: a task remembers `chain_depth` (0 when a person
+caused it, the author's depth plus one when an agent's comment did), nothing is queued past `AgentTask.MAX_CHAIN_DEPTH`
+(3), an agent never wakes itself, an agent's mention is ignored when the issue is already in the "done" category or
+when the author has no finished task on the issue, and the usual limit of one waiting task per agent and issue holds.
+One comment may mention several agents; they run one after another, because a claim hands out only the oldest waiting
+task of each issue (and claims queue up behind a Postgres advisory lock, so two daemons cannot each take a different
+task of the same issue). A claim also carries `teammates`, the names of the other active agents, so an agent knows whom
+it can call. An agent that is only mentioned is a helper: its start, result and failure do not change the issue's
+status or its review flag (the result is still posted as a comment, a failure as a system comment); only the run of the
+assignee moves the issue through the workflow. A mention gives anyone in the workspace the power to start any agent,
+on the computer of whoever owns its runtime: the same trust that assigning an issue to an agent already needs.
 
 A task goes `queued` → `dispatched` (a daemon claimed it and has 60 seconds to start it) → `running` →
 `completed`, `failed` or `cancelled`. A job (every 30 seconds) puts unstarted claims back in the queue, and fails
 running tasks of runtimes that went offline (`runtime_offline`). Claiming is one SQL statement with
-`FOR UPDATE SKIP LOCKED`: two daemons polling at once never get the same task, and one issue never runs twice at once.
+`FOR UPDATE SKIP LOCKED`: two daemons polling at once never get the same task, and one issue never runs twice at once
+(see the notes on mentions above for how several waiting agents on one issue are handled).
 The calls a daemon repeats when its network drops (start, complete, fail, messages) are safe to repeat, and reports
 for a task that was cancelled are accepted and ignored; the daemon learns about the cancellation from `status`.
 

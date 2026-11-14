@@ -26,6 +26,13 @@ public final class AgentTask {
     /** How long a daemon has to start a task it claimed before the task goes back to the queue. */
     public static final Duration LEASE = Duration.ofSeconds(60);
 
+    /**
+     * How many agent-to-agent hops a chain may have. A person's comment starts a chain at 0; an agent that
+     * mentions another agent in its result starts that agent at one more. A task past this depth is never queued,
+     * so agents cannot keep each other busy for ever (nor spend money without a person in the loop).
+     */
+    public static final int MAX_CHAIN_DEPTH = 3;
+
     public static final int MAX_OUTPUT_LENGTH = 100_000;
     public static final int MAX_ERROR_LENGTH = 10_000;
 
@@ -44,6 +51,7 @@ public final class AgentTask {
     private final UUID triggerCommentId;
     private final UUID sourceEventId;
     private final int attempt;
+    private final int chainDepth;
     private final Instant createdAt;
     private TaskStatus status;
     private String sessionId;
@@ -77,6 +85,36 @@ public final class AgentTask {
             Instant createdAt,
             Instant startedAt,
             Instant finishedAt) {
+        this(id, workspaceId, issueId, agentId, runtimeId, trigger, triggerCommentId, sourceEventId, attempt, 0, status,
+                sessionId, workDir, output, error, failureReason, usage, leaseExpiresAt, createdAt, startedAt, finishedAt);
+    }
+
+    public AgentTask(
+            TaskId id,
+            UUID workspaceId,
+            UUID issueId,
+            AgentId agentId,
+            RuntimeId runtimeId,
+            TaskTrigger trigger,
+            UUID triggerCommentId,
+            UUID sourceEventId,
+            int attempt,
+            int chainDepth,
+            TaskStatus status,
+            String sessionId,
+            String workDir,
+            String output,
+            String error,
+            String failureReason,
+            TaskUsage usage,
+            Instant leaseExpiresAt,
+            Instant createdAt,
+            Instant startedAt,
+            Instant finishedAt) {
+        if (chainDepth < 0) {
+            throw new IllegalArgumentException("chainDepth must not be negative");
+        }
+        this.chainDepth = chainDepth;
         this.id = Objects.requireNonNull(id, "id");
         this.workspaceId = Objects.requireNonNull(workspaceId, "workspaceId");
         this.issueId = Objects.requireNonNull(issueId, "issueId");
@@ -116,6 +154,21 @@ public final class AgentTask {
             UUID sourceEventId,
             int attempt,
             Instant now) {
+        return queue(workspaceId, issueId, agentId, runtimeId, trigger, triggerCommentId, sourceEventId, attempt, 0, now);
+    }
+
+    /** As above, for a task that is {@code chainDepth} agent-to-agent hops away from the person who started the chain. */
+    public static AgentTask queue(
+            UUID workspaceId,
+            UUID issueId,
+            AgentId agentId,
+            RuntimeId runtimeId,
+            TaskTrigger trigger,
+            UUID triggerCommentId,
+            UUID sourceEventId,
+            int attempt,
+            int chainDepth,
+            Instant now) {
         return new AgentTask(
                 TaskId.generate(),
                 workspaceId,
@@ -126,6 +179,7 @@ public final class AgentTask {
                 triggerCommentId,
                 sourceEventId,
                 attempt,
+                chainDepth,
                 TaskStatus.QUEUED,
                 null,
                 null,
@@ -302,6 +356,11 @@ public final class AgentTask {
     /** 1 for the first run, higher for retries. */
     public int attempt() {
         return attempt;
+    }
+
+    /** Agent-to-agent hops from the person whose comment started the chain; 0 when a person caused this task. */
+    public int chainDepth() {
+        return chainDepth;
     }
 
     public TaskStatus status() {

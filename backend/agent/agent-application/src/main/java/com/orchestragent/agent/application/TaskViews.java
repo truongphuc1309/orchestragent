@@ -69,7 +69,8 @@ public final class TaskViews {
     /**
      * Everything a daemon needs to run a task: who the agent is, the issue and its comments, and, when this
      * agent has worked on the issue before, the session and folder to resume. {@code provider} says which AI
-     * tool of the daemon's computer should do the work.
+     * tool of the daemon's computer should do the work. {@code teammates} are the names of the other active agents of
+     * the workspace, which this agent can call by mentioning them in its result.
      */
     public record ClaimedTask(
             UUID taskId,
@@ -82,6 +83,7 @@ public final class TaskViews {
             IssueBrief issue,
             List<CommentBrief> comments,
             String priorSessionId,
-            String priorWorkDir) {
+            String priorWorkDir,
+            List<String> teammates) {
     }
 }

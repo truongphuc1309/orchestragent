@@ -19,9 +19,12 @@ interface TaskJpaRepository extends JpaRepository<TaskEntity, UUID> {
 
     List<TaskEntity> findByAgentIdAndStatusIn(UUID agentId, Collection<String> statuses);
 
-    boolean existsByIssueIdAndStatus(UUID issueId, String status);
+    boolean existsByIssueIdAndAgentIdAndStatus(UUID issueId, UUID agentId, String status);
 
-    boolean existsBySourceEventId(UUID sourceEventId);
+    boolean existsBySourceEventIdAndAgentId(UUID sourceEventId, UUID agentId);
+
+    Optional<TaskEntity> findFirstByIssueIdAndAgentIdAndStatusOrderByFinishedAtDesc(
+            UUID issueId, UUID agentId, String status);
 
     Optional<TaskEntity> findFirstByIssueIdAndAgentIdAndStatusAndSessionIdIsNotNullOrderByFinishedAtDesc(
             UUID issueId, UUID agentId, String status);

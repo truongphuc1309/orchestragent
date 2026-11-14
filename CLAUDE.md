@@ -346,6 +346,44 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
   passes on My Issues and not on a project page. The list always had the Project column there.
 - `IssuesPage.test` "cut short" now finds the note by text: dnd-kit's live region is also `role="status"`.
 
+## Agent mentions (after the markdown work, **not committed yet**)
+
+- Decided by the user: an agent mentioned in a comment runs even when the issue is not assigned to it, and an agent can
+  call another agent in its comment. Syntax, limits and the helper rule below are my choices; the user may change them.
+- **Syntax:** `@` + the agent's name, case-insensitive, names may hold spaces. The server parses it (`Mentions` in
+  `agent-domain`) against the active agents of the workspace, longest name first; `a@b` and `@Builder2` do not match.
+  Nothing is stored about mentions: `TaskPlanner.commentAdded` reads the comment text through `IssueDirectory.listComments`
+  (no change to `CommentAdded`). The frontend only helps typing (`shared/lib/mention.ts`, `MarkdownEditor` prop
+  `mentionNames`, used by `CommentForm` and the send-back box of `ReviewBar`; descriptions do not offer it because
+  editing one raises no `CommentAdded`).
+- **Planner:** a person's comment wakes the assignee (`comment` / `changes_requested`) and every mentioned agent
+  (`mention`); an agent's comment wakes only the mentioned ones; system comments wake nobody. An agent never wakes itself.
+- **Loop guard (the part to review):** `agent_tasks.chain_depth` (migration `agent/V4__mentions.sql`). A person's comment
+  starts at 0; a comment written by an agent gives depth = the author's latest completed task on the issue + 1 (found with
+  `TaskRepository.findLastCompleted`, since the comment does not name its task). Past `AgentTask.MAX_CHAIN_DEPTH` (3) or
+  with no such task, or on an issue in the `done` category, nothing is queued (fail closed).
+- **Schema changes of the same migration:** trigger `mention` added; `source_event_id` is unique with `agent_id`
+  (was alone); the "one queued task" index is per `(issue_id, agent_id)` (was per issue). `TaskRepository.existsQueuedForIssue`
+  and `existsBySourceEvent` now take the agent. **A bug this exposed:** with several waiting tasks per issue the old claim
+  could dispatch two tasks of one issue in one statement; the claim now picks only the oldest queued task per issue and
+  takes `pg_advisory_xact_lock` first (two daemons could otherwise each take a different task of the same issue).
+- **Helper rule:** `AgentTaskStarted/Completed/Failed` carry `mentioned` (trigger is `mention`). `AgentRunReactions` then
+  writes the comment (result or system) but does not move the issue, set `review` or `failed`, nor clear the flag. Only the
+  assignee's runs drive the workflow. Old 3/6/5-argument overloads and event constructors remain for old tests.
+- **Daemon protocol (additive, needs the human's review like any daemon API change):** `ClaimedTask.teammates` (names of the
+  other active agents, at most 30; empty from an old server). `PromptBuilder` has a `mention` goal and an "Other agents you
+  can call" section with the names (one line each, so a name cannot add headings).
+- **Test changed on purpose:** `TaskMaintenanceTest.anExpiredTask...` assumed one waiting task per issue; its helper made
+  each task with a random agent. The rule is now per agent, so it uses one agent, and a new test covers another agent waiting.
+- Run: `./gradlew build` 1224 tests, 0 failures (1 skipped: the real-Claude smoke test); frontend 638 tests (47 files),
+  `typecheck`, `lint`, `build` clean. 4 backend and 2 frontend break-the-rule checks (no depth limit, self-mention, closed
+  issue, helper moves the issue; Enter not stopped, Escape ignored) each failed the right test; the claim bug was found by
+  `MentionApiTest.oneCommentCanStartSeveralAgentsAndTheyRunOneAfterTheOther` before it was fixed.
+- Open points: retrying a failed mention task is refused (`task.agent_not_assigned`); mentions are not shown as links in
+  rendered comments (they are plain text); no per-agent switch to refuse being mentioned; the depth is a constant, not a
+  setting; a mention task for a non-assignee does not flag the issue, so a person only sees the answer as a comment (and
+  an inbox notification to the issue's creator).
+
 ## Markdown text (after step 16, **not committed yet**)
 
 - Issue descriptions and comments (people's, agents', system's) are markdown. Stored as plain text as before: no
@@ -438,7 +476,8 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
   the logic and the idempotency are in `*-application`. `@EnableAsync` is on, so listeners run after commit on their
   own thread: tests wait with Awaitility. `completion-mode: delete` keeps `event_publication` from growing.
 - Idempotency of events is by **source event**: a task and a comment that an event causes store its `source_event_id`
-  (unique). This replaces the `(issue_id, trigger, trigger_comment_id)` key of the plan.
+  (unique; for tasks unique together with the agent, since one comment can wake several agents, see "Agent
+  mentions"). This replaces the `(issue_id, trigger, trigger_comment_id)` key of the plan.
 - Auth: passwordless email code; JWT in HttpOnly cookie `oa_session`; CSRF double-submit cookie. The daemon API
   (`/api/daemon/**`) has its own filter chain: API tokens (`oat_...`) only, no cookies, no CSRF. A token is not a
   browser session and a cookie is not a daemon token (both are tested). Outsiders get 404, not 403, on workspace
@@ -451,9 +490,10 @@ processes in this harness can only be killed hard; `DaemonTest` covers it.
 - Agents: an agent runs work on the computer of whoever owns its runtime, so **a person can only point an agent at their
   own runtime** (even an admin). Creator, admins and owners edit, archive, restore (`AgentPolicy`). Active names are
   unique ignoring case (partial unique index). Archived agents cannot be assigned or edited, but keep their name.
-- Tasks: states `queued, dispatched, running, completed, failed, cancelled`. One queued task per issue (partial unique
-  index). Claim is one SQL statement with `FOR UPDATE SKIP LOCKED`; a task waits while another task of its issue is
-  dispatched or running. Lease is 60 s; runtimes silent for 90 s go offline; a job every 30 s requeues expired leases
+- Tasks: states `queued, dispatched, running, completed, failed, cancelled`. One queued task per issue and agent
+  (partial unique index). Claim is one SQL statement with `FOR UPDATE SKIP LOCKED` that picks only the oldest queued
+  task of each issue, behind a Postgres advisory lock; a task waits while another task of its issue is dispatched or
+  running. Lease is 60 s; runtimes silent for 90 s go offline; a job every 30 s requeues expired leases
   and fails running tasks of offline runtimes (`runtime_offline`). `@Version` on `agent_tasks`. Daemon calls that
   may be retried (start, complete, fail, messages) are idempotent; reports for a cancelled task are ignored.
 - Review gate (by category and flag, see "Statuses (step 15)"): task started, issue to the first in-progress status;
