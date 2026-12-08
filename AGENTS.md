@@ -14,6 +14,32 @@ progress back in real time, and moves the issue to review.
 - Daemon: plain Java (picocli), pluggable providers loaded with `java.util.ServiceLoader`.
 - Base package: `com.orchestragent`.
 
+## v2 rebuild (branch `rebuild`): these rules win over the v1 sections below
+
+The app is being rewritten from scratch on the branch `rebuild`. The v1 code (Gradle, Java daemon, pnpm) and all
+config were **deleted from this branch** on 2026-12-08 at the user's request; only these documents remain. The
+v1 sections below describe code that now exists only on `main`. Documents: `docs/PRD.md` (business
+requirements, English, the source of truth for features and rules), `docs/TECHNICAL-DESIGN.md` (technical draft,
+English, only partly decided), `docs/UI-SPEC.md` (UI brief for Claude Design, English).
+
+Decided by the human (do not change without asking):
+
+- **Backend:** Java 21 + Spring Boot, built with **Maven** (wrapper `mvnw`). No Gradle in v2.
+- **Daemon / CLI:** **Rust**. One binary per OS; no JVM or Node needed on the user's computer.
+- **Frontend:** React + Vite + TypeScript, package manager **npm** (`package-lock.json`). No pnpm in v2.
+- **Agent providers:** Claude Code, Codex and Pi from the start. New agent CLIs must be addable without changing
+  the server or the frontend (the daemon reports each provider and its options; the server and UI only know the
+  generic model).
+- **Sandbox:** the daemon runs every agent execution inside a sandbox. No silent fallback to running unconfined.
+- **Rewrite, not migration:** same repository, new branch; v1 is reference only (read it with `git show main:<path>`).
+- The PRD is a business document: keep technical detail out of it and put it in `docs/TECHNICAL-DESIGN.md`.
+
+Everything else in `docs/TECHNICAL-DESIGN.md` (single Maven module with Modulith packages, crate split, OpenAPI
+contract, `bwrap`/`seatbelt` drivers, TOML provider manifests, milestones M0 to M11) is a **proposal** until the
+human approves it. Rules of the v1 sections below that are not about the build tools (English code, no commits,
+never call real agent CLIs in tests, schema per context, ProblemDetail errors, zod parsing, token colours) still
+apply to v2.
+
 ## General rules
 
 1. All code, comments, identifiers, logs, and error messages are in **English**.

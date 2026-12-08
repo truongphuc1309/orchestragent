@@ -6,6 +6,33 @@ Working notes for the next session. `AGENTS.md` has the rules, `PLAN.md` the pla
 disk only), `README.md` the user-facing description. This file records where the work stands and the decisions
 that the code alone does not explain.
 
+## v2 rebuild: current state (read first)
+
+- **2026-12-07/08:** the user decided to rebuild the app from scratch: Spring Boot + **Maven** backend, **Rust**
+  daemon/CLI, React + Vite + **npm** frontend; same repo, branch `rebuild` (created from `main` at `306167d`). The
+  rules are in the "v2 rebuild" section of `AGENTS.md`. Everything below this section describes **v1** (only on
+  `main`: on 2026-12-08 the user had every v1 file and config deleted from `rebuild`, keeping only `AGENTS.md`,
+  `CLAUDE.md` and the three docs; read v1 with `git show main:<path>`): use it as reference and as the source of business rules, not as the target design.
+- Also decided by the user: providers **Claude Code, Codex, Pi**, easy to extend with new agent CLIs; the daemon
+  **sandboxes** every run; the PRD is a **business document in English**.
+- Written so far (uncommitted on `rebuild`): `docs/PRD.md` (draft 2, English, every v1 feature and business decision
+  plus v2 additions, 8 open questions Q1–Q8 still unanswered), `docs/TECHNICAL-DESIGN.md` (English, technical only,
+  no business rules: architecture, stack, repo layout, provider model and trait, sandbox drivers and policy, daemon
+  CLI and API, server internals, testing, milestones M0–M11, technical questions T1–T4; a proposal except the
+  decided items at its top),
+  `docs/UI-SPEC.md` (English brief for Claude Design: tokens copied from v1 `index.css`, components, 15 screens,
+  delivery order).
+- Not decided yet (proposals in `TECHNICAL-DESIGN.md`, ask before relying on them): single Maven module with
+  Spring Modulith packages per context; OpenAPI file in `contracts/` as the daemon API source of truth; sandbox
+  drivers `bwrap` (Linux) / `seatbelt` (macOS) / `container` (P1); provider manifests in TOML; generic permission
+  levels `read_only`/`workspace_write`/`full_access`; the M0–M11 order.
+- Provider CLI flags for Codex and Pi in the drafts were written from memory and are **not verified**; milestone M5
+  (a spike with the real CLIs, ask first: it costs money) must confirm them.
+- **Environment changed:** the machine is now **Linux** (zsh), not Windows; `java`, `mvn`, `cargo`, `node`, `npm`
+  were not on PATH on 2026-12-07 and the user said they will install them. The "Environment (Windows)" section below
+  is v1 history.
+- Next step: the user reviews the three documents, answers the open questions, then says "Làm M0 luôn".
+
 ## Status
 
 Steps 0 to 15 of `PLAN.md` (step 15: editable statuses per workspace), the Home page removal and the board/list

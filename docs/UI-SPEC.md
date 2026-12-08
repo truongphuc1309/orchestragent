@@ -1,0 +1,339 @@
+# Orchestragent v2: UI specification (brief for design)
+
+This document describes the web app's interface so that a designer (or a design tool) can produce screens and a
+component set. The product requirements are in `docs/PRD.md`. All interface text is English.
+
+## 1. Product in one paragraph
+
+Orchestragent is an issue tracker where **people and AI agents work on the same issues**. A user assigns an issue to
+an agent (built on Claude Code, Codex or Pi). A small program on the user's computer (the "daemon") picks up the
+work, runs the agent inside a sandbox, and streams what the agent is doing back to the web app. When the agent
+finishes, its answer appears as a comment. People reply with comments, the agent continues, and a person moves the
+issue to Done. The interface must make it obvious, at every moment, **who is doing what: a person or an agent, and
+whether an agent is working, waiting, finished or failed.**
+
+Users: developers and small teams (2 to 20 people). Desktop first (1280 to 1920 px wide); usable down to 768 px;
+phones are not a target for v2.0, but nothing should break below 768 px.
+
+## 2. Design direction
+
+- **Dense, calm, work-tool look**, in the family of classic enterprise issue trackers: white surfaces, thin grey
+  borders, one strong blue for actions, small radii, little shadow, compact rows. Information density matters more
+  than whitespace.
+- **Agents have their own colour: violet ("discovery").** Anything that is an agent (avatar ring, name chip, assignee,
+  "running" bubble, agent comment marker) uses the violet tone, so a page can be scanned for agent activity at a
+  glance. People never use violet.
+- Do **not** copy the branding of any existing product: no third-party logos, product names, proprietary fonts or
+  icon sets. Icons come from **Lucide** (lucide-react). Agent providers (Claude Code, Codex, Pi) are shown as **text
+  labels with a generic icon** (for example `Bot`, `Terminal`, `Sparkles`), never with their vendors' logos.
+- Light and dark themes are both required. Every colour is a token (section 3); designs should reference token names.
+
+## 3. Design tokens
+
+### 3.1 Colour (light / dark)
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `background` | `#ffffff` | `#1d2125` | page |
+| `foreground` | `#172b4d` | `#b6c2cf` | body text |
+| `card` | `#ffffff` | `#22272b` | cards, panels |
+| `popover` | `#ffffff` | `#282e33` | menus, dialogs |
+| `primary` | `#0c66e4` | `#579dff` | primary buttons, links, focus |
+| `primary-hover` | `#0055cc` | `#85b8ff` | |
+| `primary-pressed` | `#09326c` | `#cce0ff` | |
+| `primary-foreground` | `#ffffff` | `#1d2125` | text on primary |
+| `secondary` | `#f1f2f4` | `#2c333a` | default buttons, chips |
+| `secondary-hover` | `#dcdfe4` | `#38414a` | |
+| `muted` | `#f7f8f9` | `#22272b` | subtle backgrounds |
+| `muted-foreground` | `#44546f` | `#9fadbc` | secondary text, labels |
+| `selected` | `#e9f2ff` | `#1c2b41` | selected nav item, selected row |
+| `selected-foreground` | `#0c66e4` | `#85b8ff` | |
+| `destructive` | `#c9372c` | `#f87168` | delete, errors |
+| `border` | `#dcdfe4` | `#38414a` | dividers, card borders |
+| `input` | `#8590a2` | `#738496` | input borders |
+| `ring` | `#388bff` | `#85b8ff` | focus ring (2 px) |
+
+Lozenges (small uppercase labels for statuses and states), background / text:
+
+| Tone | Light | Dark | Meaning |
+| --- | --- | --- | --- |
+| neutral | `#dcdfe4` / `#172b4d` | `#38414a` / `#b6c2cf` | to do, idle |
+| info | `#cce0ff` / `#0055cc` | `#09326c` / `#85b8ff` | in progress |
+| success | `#baf3db` / `#216e4e` | `#1c3329` / `#7ee2b8` | done, online |
+| warning | `#f8e6a0` / `#7f5f01` | `#413001` / `#f5cd47` | awaiting review, waiting |
+| danger | `#ffd5d2` / `#ae2e24` | `#42221f` / `#fd9891` | failed, offline |
+| discovery | `#dfd8fd` / `#5e4db2` | `#352c63` / `#b8acf6` | **agents** |
+| orange | `#fedec8` / `#a54800` | `#4d2a0b` / `#fca56a` | custom status colour |
+| teal | `#c6edfb` / `#206a83` | `#164555` / `#9dd9ee` | custom status colour |
+| pink | `#fdd0ec` / `#943d73` | `#50253f` / `#f797d2` | custom status colour |
+
+Priority icon colours: urgent `#c9372c`, high `#e56910`, medium `#e2b203`, low `#388bff`, none `#8590a2` (dark:
+`#f15b50`, `#f38a3f`, `#f5cd47`, `#579dff`, `#8c9bab`).
+
+Logo colours: blue `#0c66e4`, sky `#579dff`, violet `#8270db` (dark: `#579dff`, `#85b8ff`, `#9f8fef`).
+
+### 3.2 Type, size, shape
+
+- Font: the system UI stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif`). Monospace
+  for logs, keys and code: the system monospace stack.
+- Base size **14 px / 20 px**. Small text 12 px / 16 px (labels, meta, lozenges). Page title 24 px / 28 px semibold;
+  section title 16 px semibold; dialog title 20 px semibold.
+- Controls (buttons, inputs, selects) **32 px high**; 40 px only on the login form. Compact selects inside cards: 24 px.
+- Radius: 3 px for controls, 4 px for cards and dialogs, full round for avatars. Lozenges 3 px.
+- Spacing scale: 4, 8, 12, 16, 24, 32 px. Page padding 24 px (16 px under 768 px).
+- Elevation: `raised` (cards when dragged/hovered) `0 1px 1px #091e4240, 0 0 1px #091e424f`; `overlay` (menus,
+  dialogs) `0 8px 12px #091e4226, 0 0 1px #091e424f`.
+
+### 3.3 Logo
+
+"Triad": three round-capped arcs turning around one centre, two blue (people) and one violet (the agent), no tile
+behind it. SVG source:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <g fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="32 106.23">
+    <circle cx="32" cy="32" r="22" stroke="#8270db" transform="rotate(-87 32 32)"/>
+    <circle cx="32" cy="32" r="22" stroke="#0c66e4" transform="rotate(33 32 32)"/>
+    <circle cx="32" cy="32" r="22" stroke="#579dff" transform="rotate(153 32 32)"/>
+  </g>
+</svg>
+```
+
+Lockup: mark + "Orchestragent" in the UI font, semibold.
+
+## 4. Core components
+
+| Component | Notes |
+| --- | --- |
+| Button | Variants: primary (blue), default (secondary grey), subtle (no background until hover), danger, link. Sizes 32 px and 24 px. Icon-only buttons are square with a tooltip. Loading state shows a spinner and keeps the width. |
+| Input, Textarea, Select, Combobox | 32 px, 2 px blue focus ring, error text in `destructive` under the field. Combobox for assignee (people and agents in two groups). |
+| Lozenge | Uppercase 11–12 px bold text, tones from 3.1. Used for statuses, task states, roles, runtime state. |
+| Avatar | Person: photo or initials on a coloured circle. **Agent: photo or a bot icon, with a 2 px violet ring** and a tiny violet badge with the provider initial on hover cards. Sizes 16, 24, 32, 48, 96 px. |
+| Actor chip | Avatar + name. Agents show a small "Agent" discovery lozenge after the name in detailed contexts. |
+| Priority icon | Bars/arrow icon in the priority colour, with label in menus. |
+| Status lozenge / status dot | Status uses its own chosen colour (9 colours). The dot is used in compact places (board column header, menus). |
+| Attention badge | On cards, rows and the issue header: "Awaiting review" (warning) or "Agent failed" (danger). |
+| Tabs | Underline tabs (Settings / Skills; Write / Preview). |
+| Dialog | 480 px (forms), 640 px (agent form), 960 px (log viewer). Title, body, footer with buttons on the right. |
+| Dropdown menu, Popover, Tooltip | Overlay elevation. |
+| Toast | Bottom right, success / error. |
+| Empty state | Lucide icon (48 px, muted), one sentence, one primary action. |
+| Skeletons | For lists, board columns, issue page while loading. |
+| Inline error | A panel with the error and "Try again". |
+| Markdown editor | Write / Preview tabs, toolbar (bold, italic, code, link, quote, bulleted list, numbered list, task list), attach button, hint "Ctrl+Enter to send", `@` mention suggestions. |
+| Markdown view | Headings, lists, task lists, tables, code blocks (monospace, muted background, horizontal scroll), quotes. Images appear as links (by design). |
+| Typing dots | Three dots bouncing, violet; static when the user prefers reduced motion. |
+| Provider label | Generic icon + provider name ("Claude Code", "Codex", "Pi"), neutral styling. |
+| Sandbox indicator | Shield icon + driver name ("Sandbox: bwrap"); warning tone with `ShieldOff` when the sandbox is off. |
+
+## 5. App shell
+
+- **Left sidebar** (240 px, collapsible to 56 px icons), white with a right border:
+  1. Workspace switcher at the top (workspace name, chevron; menu lists workspaces and "Create workspace").
+  2. Main: **My Issues**, **Inbox** (unread count badge), **Projects** (expandable list of projects with their keys),
+     **Agents**.
+  3. Workspace: **Computers** (runtimes), **Usage**, **Settings** (Members, Statuses, API tokens, Profile).
+  4. Bottom: "Connect a computer" call to action when the workspace has no online computer.
+- **Top bar** (48 px): page breadcrumb on the left; global search (P1, show the field), "Create issue" primary button,
+  theme switch, account menu (avatar → Profile, API tokens, Sign out) on the right.
+- Only the main area scrolls; the sidebar scrolls on its own; the window itself never scrolls (board pages fill the
+  screen).
+- Below 768 px the sidebar becomes a drawer opened from a menu button in the top bar.
+
+## 6. Screens
+
+For each screen, design the normal state plus the states listed. Use realistic sample data (section 8).
+
+### 6.1 Sign in
+
+- Centred card (400 px) on a muted background, logo lockup on top.
+- Step 1: "Sign in to Orchestragent", email field (40 px), "Send code".
+- Step 2: "Check your email", 6-digit code field (six boxes or one field), "Sign in", "Resend code" with a countdown
+  ("Resend in 42 s"), "Use another email".
+- States: sending, wrong code, too many attempts ("Try again in 10 minutes"), expired code.
+
+### 6.2 Onboarding: first workspace
+
+- After the first sign-in with no workspace: "Create your workspace": name, URL slug (auto-filled, editable,
+  `orchestragent.app/w/acme`), "Create workspace". Pending invitations are listed above it with "Join".
+
+### 6.3 My Issues (landing page)
+
+- Title "My Issues", view switch **Board | List**, filters bar (Project, Status, Assignee: people and agents, Priority,
+  "Clear filters"), "Create issue".
+- **Board:** one column per status (column header: status dot, name, count). Columns are as tall as the screen and
+  scroll inside. Cards (white, border, 8 px padding, 4 px radius):
+  - top line: issue key (`WEB-12`, muted, monospace) and project name (only on My Issues);
+  - title (2 lines max, editable with a pencil on hover);
+  - bottom line: priority icon, attention badge if any, attachment count, comment count, assignee avatar on the right
+    (agent avatar has the violet ring; **when that agent is running, a small pulsing violet dot sits on the avatar**).
+  - Drag in progress: lifted card with raised shadow, placeholder outline in the target column.
+- **List:** table with Key, Title, Project, Status (lozenge, editable), Priority (editable), Assignee (editable),
+  Updated. Row height 40 px. Sticky header.
+- States: empty workspace ("No issues yet" + "Create issue"), no match for filters, loading skeleton, error.
+
+### 6.4 Project issues
+
+- Same as 6.3 scoped to one project; header shows project name, key lozenge, description, and an "Archived" banner
+  when archived. Project line hidden on cards.
+
+### 6.5 Projects
+
+- Table: name, key, issue count, lead, created. "New project" dialog: name, key (suggested from the name, 2–10
+  capital letters, "Key cannot be changed later"), description. Archive / restore in a row menu.
+
+### 6.6 Create issue (dialog)
+
+- Project select, title, description (markdown editor), status, priority, assignee (combobox with People and Agents
+  groups; agents show provider label and whether their computer is online), attachments. "Create" and "Create
+  another" checkbox.
+- If an offline agent is chosen: inline note "Claude Writer's computer is offline. The work starts when it comes back
+  online."
+
+### 6.7 Issue detail (the most important screen)
+
+Two columns: main content (fluid, max 760 px text width) and a properties panel on the right (320 px).
+
+**Main column, top to bottom:**
+1. Breadcrumb "Issues / WEB / WEB-12", copy-link button.
+2. Title (large, click to edit), attention badge next to it.
+3. Description (rendered markdown; click or pencil to edit; empty: "Add a description...").
+4. Attachments (file chips with name, size, download, delete; "Attach files" button; drop zone P1).
+5. **Activity**: a single timeline of comments and system events, oldest first:
+   - Person comment: avatar, name, time, markdown body, attached files.
+   - **Agent comment:** same layout, violet avatar ring, "Agent" lozenge, a thin violet left border on the body, a
+     footer with run facts ("Run 3 · 4 min 12 s · 18.2k tokens · $0.08 · Claude Code · Opus 5.5") and "View log".
+   - System event (one line, muted, small icon): "Ana moved this from To do to In Progress", "Claude Writer could not
+     finish run 2: timeout".
+6. **Agent activity** (directly under the last comment, like a chat "typing" indicator), one bubble per agent:
+   - Waiting: "Claude Writer is waiting for a computer" (warning dot), "Cancel".
+   - Running: "Claude Writer is working" with typing dots, the latest step in one muted line ("Running tests: npm
+     test"), elapsed time, "View log", "Cancel".
+   - Failed (newest run): danger tone, "Claude Writer could not finish this run", error text, "View log", "Retry".
+7. Comment box: markdown editor with `@` mention suggestions (agents first, violet chips), attach button, "Comment".
+   Helper text when the issue is assigned to an agent: "Your comment wakes Claude Writer."
+
+**Properties panel:** Status (lozenge select), Assignee, Priority, Project (read only), Creator, Created, Updated;
+then "Run history" (collapsed list of finished runs: run number, result lozenge, duration, cost, "View log"); then a
+danger "Delete issue" in a menu.
+
+**States:** loading, not found, issue in a Done status (agent bubble never shown), agent assigned but its computer
+offline (warning panel under the title: "Claude Writer's computer has been offline since 10:42").
+
+### 6.8 Run log (dialog, 960 px)
+
+- Header: agent avatar and name, run number, state lozenge, provider label, model, sandbox indicator, duration.
+- Body: a vertical stream, monospace for tool input/output:
+  - assistant text (normal text),
+  - tool call rows (icon by tool kind: terminal, file edit, search, web), collapsed by default, expand to show input
+    and a truncated result,
+  - thinking (hidden behind "Show thinking"),
+  - errors (danger panel).
+- Live while running: auto-scroll with "Jump to latest" when the user scrolled up. Footer: tokens, cost, "Copy log".
+
+### 6.9 Agents
+
+- Grid of agent cards (or table toggle): avatar, name, provider label, model, computer (online/offline lozenge),
+  owner, number of open issues, "Running" indicator. "New agent".
+- Archived agents in a separate collapsed section.
+
+### 6.10 Agent form (dialog, 640 px, tabs Settings | Skills)
+
+**Settings:**
+- Picture (upload / change / remove, 96 px preview with violet ring).
+- Name.
+- **Runs on**: select of *your* computers, each option shows computer name, provider label and online state. Only
+  your own computers are listed; a note explains why ("Agents run on their owner's computer").
+- The fields below are **built from what the chosen computer reports** (they change when "Runs on" changes):
+  - Model: select (grouped by vendor for Pi, which can use several), "Custom..." option when allowed.
+  - Effort: segmented control or select (for example Low / Medium / High / Extra high / Max); hidden when the
+    provider has none.
+  - Permission: three radio cards, each with an icon, title and one-line explanation:
+    - Read only: "Reads files and answers. Changes nothing."
+    - Edit files: "Edits files in its work folder." (default)
+    - Full access: "Runs any command, still inside the sandbox." When the computer does not allow it, the card is
+      disabled with "Not allowed on this computer. Its owner can enable it in the daemon config."
+- Sandbox line (read only): "Runs in a sandbox (bwrap) · Network: allowed" or the warning variant when off.
+- Instructions: large textarea (markdown), hint about what goes here.
+- Footer: "Create agent" / "Save".
+
+**Skills:** list of skills (name, description, size, edit, delete), "Add skill" (editor dialog with a SKILL.md
+template), "Upload .md file". Limits shown: "4 of 20 skills". Disabled until the agent exists ("Save the agent first").
+Errors: invalid name, duplicate name, missing frontmatter.
+
+### 6.11 Computers (runtimes)
+
+- Explains in one line: "A computer runs your agents. Install the daemon, sign it in with a token, and start it."
+- Table grouped by computer: computer name, OS, daemon version, last seen, then one row per provider: provider label,
+  CLI version, state lozenge (Online / Offline / CLI missing / Not signed in), sandbox indicator, "full access
+  allowed" yes/no, agents using it.
+- **Connect a computer** panel (also the empty state), a 3-step guide with copy buttons:
+  1. Install: `curl -fsSL https://.../install.sh | sh` (tabs Linux / macOS / Windows (WSL)).
+  2. Create a token (button opens the token dialog) and run `orchestragent login`.
+  3. Run `orchestragent doctor`, then `orchestragent start`. A live "Waiting for your computer..." indicator turns
+     into "Connected: truong-laptop" when the daemon registers.
+
+### 6.12 Inbox
+
+- List of notifications, newest first, unread in bold with a blue dot: icon, text ("Claude Writer finished WEB-12",
+  "Ana assigned you WEB-14", "Codex Reviewer mentioned you in WEB-9"), issue key, time. Click opens the issue and
+  marks it read. "Mark all as read". Empty: "You're all caught up".
+
+### 6.13 Usage
+
+- Period select (7 / 30 / 90 days), filters (agent, provider).
+- Stat tiles: runs, success rate, total time, tokens, cost.
+- Daily bar chart (one measure at a time: runs, cost, tokens) with a "Show as table" toggle.
+- Tables: by agent, by provider, by issue (top 10).
+
+### 6.14 Settings
+
+- **Members:** table (avatar, name, email, role lozenge with select, joined, remove), invite form (email + role),
+  pending invitations (resend, revoke).
+- **Statuses:** list grouped by category (To do / In progress / Done) with colour dot, name, issue count, move up/down,
+  edit, delete. Dialogs: create/edit (name, colour picker of 9 swatches, category); delete with "Move its issues to"
+  select. Explanation of categories at the top.
+- **API tokens:** table (name, created, last used, revoke); "New token" dialog shows the token once with copy button
+  and a warning.
+- **Profile:** picture, name, bio, email (read only).
+
+### 6.15 System pages
+
+- 404 page, generic error page with "Reload", "Invitation" acceptance page (workspace name, inviter, "Join workspace"),
+  expired invitation.
+
+## 7. Interaction rules
+
+- Every change shows immediately when the server confirms it; other people's and agents' changes appear live (no
+  reload). New comments slide in; the board card moves with a short animation.
+- Keyboard: `C` create issue, `/` focus search (P1), `Ctrl/Cmd+Enter` send a comment, `Esc` closes dialogs and inline
+  editors. All menus work with the keyboard. Focus ring is always visible on keyboard focus.
+- Destructive actions use a confirmation dialog naming the object ("Delete WEB-12?").
+- Contrast WCAG AA in both themes; never use colour alone (lozenges have text, the running dot has a tooltip and the
+  bubble has text).
+- Respect reduced motion: no bouncing dots or slides.
+- Times: relative under 7 days ("5 min ago"), full date after; tooltip with the exact time.
+
+## 8. Sample data for mockups
+
+- Workspace "Acme", projects `WEB` (Website), `API` (Public API), `OPS` (Operations).
+- People: Ana Silva (owner), Minh Tran (admin), Lena Kowalski (member).
+- Agents: **Claude Writer** (Claude Code, Opus 5.5, effort High, Edit files), **Codex Reviewer** (Codex, Read only),
+  **Pi Builder** (Pi, Full access) on computers `minh-workstation` (Linux, bwrap) and `ana-macbook` (macOS, seatbelt).
+- Statuses: To do (grey), In Progress (blue), Code review (purple, in progress), Done (green).
+- Issues: "WEB-12 Add dark mode toggle to settings" (Claude Writer, running), "API-7 Rate limit the public search
+  endpoint" (Codex Reviewer, awaiting review), "OPS-3 Rotate staging database credentials" (Ana), "WEB-15 Fix broken
+  image on pricing page" (Pi Builder, agent failed), "API-9 Document pagination" (unassigned, To do).
+
+## 9. What to deliver
+
+In this order, light theme first, then dark theme for the first four:
+
+1. Component sheet (tokens, buttons, inputs, lozenges, avatars person/agent, actor chips, cards, agent bubbles,
+   markdown editor).
+2. Issue detail with an agent running, an agent comment, and a failed run (6.7).
+3. My Issues board and list (6.3).
+4. Agent form, both tabs, including the disabled "Full access" card (6.10).
+5. Run log dialog (6.8).
+6. Computers page with the connect guide (6.11).
+7. Sign in (6.1), Inbox (6.12), Usage (6.13), Settings pages (6.14), Agents (6.9), Projects (6.5).
