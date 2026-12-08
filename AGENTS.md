@@ -33,8 +33,17 @@ Decided by the human (do not change without asking):
 - **Sandbox:** the daemon runs every agent execution inside a sandbox. No silent fallback to running unconfined.
 - **Rewrite, not migration:** same repository, new branch; v1 is reference only (read it with `git show main:<path>`).
 - The PRD is a business document: keep technical detail out of it and put it in `docs/TECHNICAL-DESIGN.md`.
+- **Backend is one Maven module, packages by layer** (decided 2026-12-08): `com.orchestragent` is split into
+  `domain`, `application`, `interfaces`, `infrastructure` (not by business area; `interfaces` because `interface` is
+  a Java keyword). Business areas are sub-packages inside a layer and keep one Postgres schema each. Layer rules
+  are checked by ArchUnit tests.
+- **Repository layout and structure rules** (decided 2026-12-08): the skeleton folders exist on this branch, and
+  the rules are in `.claude/rules/` (`project-structure.md` always; `backend-structure.md`,
+  `cli-structure.md`, `frontend-structure.md` for their folders). They replace the v1 sections "Repository layout"
+  and "Clean Architecture layers" below. Agents that do not load `.claude/rules/` by themselves must read
+  `.claude/rules/project-structure.md` and the file for the area they change before creating files.
 
-Everything else in `docs/TECHNICAL-DESIGN.md` (single Maven module with Modulith packages, crate split, OpenAPI
+Everything else in `docs/TECHNICAL-DESIGN.md` (OpenAPI
 contract, `bwrap`/`seatbelt` drivers, TOML provider manifests, milestones M0 to M11) is a **proposal** until the
 human approves it. Rules of the v1 sections below that are not about the build tools (English code, no commits,
 never call real agent CLIs in tests, schema per context, ProblemDetail errors, zod parsing, token colours) still
@@ -54,7 +63,7 @@ apply to v2.
    real Claude CLI run only when `ORCHESTRAGENT_RUN_REAL_CLAUDE=1`.
 6. Keep changes scoped to the current step; no unrelated refactoring.
 
-## Repository layout
+## Repository layout (v1 only, see `.claude/rules/` for v2)
 
 ```
 build-logic/           convention plugins: oa.java-library, oa.spring-library, oa.spring-app, oa.java-app
@@ -73,7 +82,7 @@ Module build files apply exactly one convention plugin. Do not declare versions 
 use the version catalog (`libs.*`). Versions of Spring-managed libraries come from the Spring Boot and
 Spring Modulith BOMs.
 
-## Clean Architecture layers (per bounded context)
+## Clean Architecture layers (per bounded context; v1 only, see `.claude/rules/` for v2)
 
 | Module             | Contains                                                                                          | May depend on                                                                                     |
 | ------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |

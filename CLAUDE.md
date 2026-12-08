@@ -22,8 +22,21 @@ that the code alone does not explain.
   decided items at its top),
   `docs/UI-SPEC.md` (English brief for Claude Design: tokens copied from v1 `index.css`, components, 15 screens,
   delivery order).
-- Not decided yet (proposals in `TECHNICAL-DESIGN.md`, ask before relying on them): single Maven module with
-  Spring Modulith packages per context; OpenAPI file in `contracts/` as the daemon API source of truth; sandbox
+- **2026-12-08, decided by the user:** backend is **one Maven module packaged by layer**: `com.orchestragent` holds
+  `domain`, `application`, `interfaces`, `infrastructure` (the user asked for `interface`; it is a Java keyword, so
+  the package is `interfaces`), not one package per business area; areas are sub-packages inside a layer and keep
+  one schema each; ArchUnit checks the layers, Modulith only gives the event outbox (no `verify()`); the repository layout of `TECHNICAL-DESIGN.md` section 3 is built as empty folders kept
+  by `.gitkeep` (47 folders after the switch to layers, no build files yet: those are M0) plus a v2 `.gitignore`; the **structure rules for
+  agents live in `.claude/rules/`** (the user chose this over nested `AGENTS.md` files): `project-structure.md`
+  (always loaded), `backend-structure.md` (`backend/**`, `contracts/**`), `cli-structure.md` (`cli/**`,
+  `contracts/**`), `frontend-structure.md` (`frontend/**`, `e2e/**`). Codex and Pi do not read `.claude/rules/`;
+  `AGENTS.md` tells them to. My choices inside those rules (the user may change them): `*Test` unit / `*IT`
+  integration (Surefire/Failsafe); crate dependency table (providers, sandbox, protocol independent, the binary
+  joins them); test-only crate `oa-fake-cli` instead of `tests/fake_clis`; frontend features import each other only
+  through `index.ts`, `@/` alias; frontend feature folders `computer` and `run` (glossary) while server and daemon
+  API keep `runtime` and `task`; provider fixtures under `oa-provider-<id>/tests/fixtures/<cli-version>/`.
+- Not decided yet (proposals in `TECHNICAL-DESIGN.md`, ask before relying on them): OpenAPI file in `contracts/` as
+  the daemon API source of truth; sandbox
   drivers `bwrap` (Linux) / `seatbelt` (macOS) / `container` (P1); provider manifests in TOML; generic permission
   levels `read_only`/`workspace_write`/`full_access`; the M0–M11 order.
 - Provider CLI flags for Codex and Pi in the drafts were written from memory and are **not verified**; milestone M5

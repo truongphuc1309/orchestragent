@@ -10,7 +10,9 @@
 
 **Decided by the human:** Spring Boot built with Maven; Rust daemon/CLI; React + Vite with npm; providers Claude
 Code, Codex and Pi, extensible without server or frontend changes; every agent run sandboxed by the daemon; rewrite
-from scratch on this branch. **Everything else in this document is a proposal** until approved.
+from scratch on this branch. Decided on 2026-12-08: **one Maven module packaged by layer** (T3) and the
+**repository layout** of section 3, whose structure rules are in `.claude/rules/`. **Everything else in this document is a proposal** until
+approved.
 
 ## 1. Architecture
 
@@ -40,8 +42,10 @@ flowchart LR
   D --> SB1 & SB2 & SB3
 ```
 
-- The server is a **modular monolith**: one Spring Boot app; bounded contexts are packages whose boundaries are
-  checked by Spring Modulith (`ApplicationModules.verify()`) and ArchUnit. Each context owns a Postgres schema.
+- The server is **one Spring Boot app in one Maven module, packaged by layer**: `domain`, `application`,
+  `interfaces`, `infrastructure` (decided 2026-12-08). Business areas (identity, workspace, issue, agent, inbox) are
+  sub-packages inside a layer; each area still owns a Postgres schema. Layer boundaries are checked by ArchUnit;
+  Spring Modulith provides only the event publication registry.
 - The daemon only calls out to the server (polling and long-polling). The server never connects to a user's computer.
 - The server knows only the generic provider model (section 4.1). Everything specific to an agent CLI (arguments,
   output format, where skills go, credential files) lives in the daemon.
@@ -54,19 +58,24 @@ flowchart LR
 | File storage | S3 API (RustFS in development, MinIO Java SDK as the client) |
 | Backend tests | JUnit 5, AssertJ, MockMvc, Testcontainers, ArchUnit |
 | Daemon | Rust stable (edition 2024), `tokio`, `reqwest` (rustls), `serde`/`serde_json`, `clap`, `tracing`, `thiserror`/`anyhow` |
-| Daemon tests | `cargo test`, `wiremock` (fake server), fake CLI binaries in `tests/fake_clis` |
+| Daemon tests | `cargo test`, `wiremock` (fake server), fake CLI binary crate `oa-fake-cli` |
 | Frontend | React 19, Vite, TypeScript strict, Tailwind + shadcn/ui, TanStack Query, TanStack Router or React Router, zod, dnd-kit, react-markdown |
 | Frontend tests | Vitest + Testing Library, MSW as the fake server |
 | E2E | Playwright with the `mock` provider |
 | Daemon API contract | OpenAPI 3.1 (`contracts/daemon-api.yaml`) as the source of truth; contract tests in Java and Rust |
 
-## 3. Repository layout
+## 3. Repository layout (decided)
+
+The skeleton folders exist on `rebuild`; the rules for what goes where are in `.claude/rules/`
+(`project-structure.md`, `backend-structure.md`, `cli-structure.md`, `frontend-structure.md`).
 
 ```
-backend/                Maven project (pom.xml, mvnw)
+.claude/rules/          structure rules for agents
+.github/workflows/      CI
+backend/                ONE Maven module (pom.xml, mvnw)
   src/main/java/com/orchestragent/
-    identity/ workspace/ issue/ agent/ inbox/ platform/ shared/
-  src/main/resources/db/migration/<context>/
+    domain/ application/ interfaces/ infrastructure/
+  src/main/resources/db/migration/<schema>/
 cli/                    Rust workspace (Cargo.toml)
   crates/orchestragent/        binary: commands, daemon loop
   crates/oa-protocol/          daemon API types
@@ -77,17 +86,23 @@ cli/                    Rust workspace (Cargo.toml)
   crates/oa-provider-mock/
   crates/oa-provider-manifest/ providers described by a TOML file
   crates/oa-sandbox/           SandboxDriver trait + drivers
+  crates/oa-fake-cli/          test-only binary that pretends to be claude, codex or pi
 frontend/               Vite + React (package.json, package-lock.json)
+  src/app/ src/features/<feature>/ src/shared/{api,ui,components,layout,lib}/ src/test/
 contracts/              daemon-api.yaml, shared JSON fixtures
 e2e/                    Playwright
 docs/                   PRD, technical design, UI spec, provider guide
 docker-compose.yml      Postgres, Mailpit, RustFS
 ```
 
-Inside each backend context, packages by layer: `domain` (plain Java: no Spring, no JPA), `application` (use cases,
-ports), `infrastructure` (web, persistence, listeners), `api` (facades and integration events for other contexts).
-Other contexts may import only `api`. This keeps v1's boundaries (four Gradle modules per context) with far fewer
-build files.
+The backend is packaged by layer: `domain` (business rules, plain Java: no Spring, no JPA), `application` (use
+cases, ports), `interfaces` (browser REST API, daemon API, event listeners, scheduled jobs: everything that calls
+into the application) and `infrastructure` (persistence, security, storage, mail, SSE hub, configuration).
+Dependencies point inwards (`interfaces` → `application` → `domain` ← `infrastructure`). Business areas are
+sub-packages inside `domain` and `application`; between areas the rule is "own schema, refer by ID, call the other
+area's application service or react to its event, never its repository" (`backend-structure.md`). Unlike v1 (four
+Gradle modules per context), the areas are not compile-time modules, so splitting one out later costs more. Crates depend on each other in one direction only: providers, the sandbox
+and the protocol know nothing of each other; the binary joins them (`cli-structure.md`).
 
 ## 4. Agent providers
 
@@ -299,7 +314,7 @@ The contract is versioned (`X-OA-Protocol: 1`); the server refuses a daemon that
 
 - **Schemas:** `identity` (users, login_codes, api_tokens), `workspace` (workspaces, members, invitations), `issue`
   (projects, statuses, issues, comments, attachments), `agent` (runtimes, runtime_capabilities, agents, skills,
-  tasks, task_events), `inbox` (notifications). Flyway location per context; migration order platform, identity,
+  tasks, task_events), `inbox` (notifications). Flyway location per schema; migration order platform, identity,
   workspace, issue, agent, inbox. No foreign keys or joins across schemas. Never edit a merged migration.
 - **IDs:** UUIDv7 generated in the application.
 - **Auth:** JWT in the HttpOnly cookie `oa_session`, CSRF double-submit cookie; a separate filter chain for the
@@ -335,8 +350,8 @@ The contract is versioned (`X-OA-Protocol: 1`); the server refuses a daemon that
 
 ## 10. Testing
 
-- Tests never call a real agent CLI. Each provider has a **fake CLI** (a small Rust binary in `tests/fake_clis`)
-  that replays real fixtures and scenarios (`hang`, `crash`, `huge-output`, `spawn-orphan`). Real-CLI tests run only
+- Tests never call a real agent CLI. The **fake CLI** (the test-only crate `oa-fake-cli`, one binary that
+  pretends to be any provider) replays real fixtures and scenarios (`hang`, `crash`, `huge-output`, `spawn-orphan`). Real-CLI tests run only
   with `ORCHESTRAGENT_RUN_REAL_<PROVIDER>=1`, and only after asking the user (they cost money).
 - Sandbox tests run for real on Linux (bwrap) and macOS (seatbelt) in CI; a machine without the driver skips them
   with a stated reason, never a silent pass.
@@ -377,8 +392,8 @@ behaviour, and updated docs. AI agents do not commit; the human reviews and comm
   dependent), and Seatbelt inside Seatbelt may be refused on macOS. Proposal: when the daemon sandbox is on, run
   Codex with `--sandbox danger-full-access` for `full_access`, and keep Codex's own sandbox for
   `read_only`/`workspace_write` if M5 shows nesting works.
-- **T3. One Maven module or several:** proposal is one module with Modulith-verified packages; split per context
-  later if build times or team size require it.
+- **T3. One Maven module or several:** decided 2026-12-08: one module, packages by layer (`domain`,
+  `application`, `interfaces`, `infrastructure`), layer rules checked by ArchUnit.
 - **T4. v1 code:** decided: deleted from `rebuild` on 2026-12-08; read it with `git show main:<path>`.
 - **R1. CLI output formats change between versions.** Parsers skip unknown event kinds; fixtures per CLI version;
   `doctor` warns about untested versions.

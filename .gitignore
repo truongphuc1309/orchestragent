@@ -1,0 +1,34 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Maven (backend)
+backend/target/
+!backend/.mvn/wrapper/maven-wrapper.properties
+
+# Rust (cli)
+cli/target/
+
+# Node (frontend, e2e)
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Claude Code: personal settings stay local, shared rules are committed
+.claude/settings.local.json
+
+# IDE and OS
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
+
+# Logs
+*.log
+
+# Plan (kept on disk only)
+PLAN.md
