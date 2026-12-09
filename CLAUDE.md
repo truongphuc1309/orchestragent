@@ -44,7 +44,14 @@ that the code alone does not explain.
 - **Environment changed:** the machine is now **Linux** (zsh), not Windows; `java`, `mvn`, `cargo`, `node`, `npm`
   were not on PATH on 2026-12-07 and the user said they will install them. The "Environment (Windows)" section below
   is v1 history.
-- Next step: the user reviews the three documents, answers the open questions, then says "Làm M0 luôn".
+- **2026-12-08:** `PLAN.md` (Vietnamese, on disk only) was written from the three documents: Steps 0–17 split
+  M0–M10, Steps 18–28 are the P1 items of M11; section 2 lists which open question blocks which step and the
+  assumption used if it is still open. My proposals inside it (the user may change them): projects managed by admins
+  and owners only (PRD section 3; v1 let every member), `members.last_opened_at` for the landing workspace, a system
+  comment on status changes (UI-SPEC 6.7, ask first), the first agent form already built from the descriptor in
+  Step 8, and the real-CLI spike (Step 9) moved before Step 7 if the user accepts the cost.
+- Next step: the user reviews the three documents and `PLAN.md`, answers the open questions, then says "Làm Bước 0
+  luôn".
 
 ## Status
 
