@@ -36,7 +36,7 @@ docker-compose.yml    Postgres, Mailpit, RustFS for development
    `backend/.../interfaces/daemon/` (Java) and `cli/crates/oa-protocol` (Rust). A change touches all three
    in the same step, plus a fixture in `contracts/fixtures/`, and needs human review.
 4. **Tests sit with what they test**, by each area's convention (backend: mirrored package under `src/test/java`;
-   Rust: `#[cfg(test)]` in the file and `crates/<crate>/tests/`; frontend: `*.test.ts(x)` next to the file).
+   Rust: `#[cfg(test)]` in the file and `crates/<crate>/tests/`; frontend: `frontend/__tests__/`, a tree that mirrors `src/`).
    Cross-part flows go in `e2e/`. Fixtures recorded from real agent CLIs go in the provider crate
    (`cli/crates/oa-provider-<id>/tests/fixtures/<cli-version>/`), cleaned of paths and account details.
 5. **Generated output is never committed:** `backend/target/`, `cli/target/`, `frontend/dist/`, `node_modules/`,

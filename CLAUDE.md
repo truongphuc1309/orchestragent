@@ -53,6 +53,65 @@ that the code alone does not explain.
 - Next step: the user reviews the three documents and `PLAN.md`, answers the open questions, then says "Làm Bước 0
   luôn".
 
+## v2 frontend foundation and shared components (2026-12-09, **not committed yet**)
+
+- Asked by the user: shared components for the whole app from page "1 Components" of the Claude Design canvas
+  "Orchestragent v2 - UI Design" (claude.ai artifact `19Jc2mzgZyW1gwK7ZynMMM`, read with the claude-artifacts MCP tools;
+  its stylesheet is an asset of the canvas), with shadcn, and a route to view them in the browser.
+- **Node 22 LTS was installed by me at the user's request** in `~/.local/node` (official tarball, checksum checked), PATH
+  line added to `~/.zshrc`. Shell commands in this harness need `PATH=$HOME/.local/node/bin:$PATH`.
+- This is the frontend part of PLAN.md Step 0 plus the `shared/ui` part of Step 1: Vite 8, React 19, TS 6 strict,
+  Tailwind 4 (`@tailwindcss/vite`), shadcn (style new-york, aliases in `components.json`: ui → `@/shared/ui`, utils →
+  `@/shared/lib/utils`), React Router 8, Vitest 5 + Testing Library, ESLint flat config (no `any`, no `as` outside
+  `shared/ui`, import rules of `frontend-structure.md`). **MSW is not set up yet** (no API exists): Step 1 adds it.
+- **The design's palette is teal** (`#0b7a75`), not the Jira blue of the first UI-SPEC draft. Decided: follow the design;
+  `docs/UI-SPEC.md` section 3 now holds the design's values. Tokens in `src/index.css`: shadcn names plus `*-hover`,
+  `*-pressed`, `selected`, nine tones as `bg-<tone>-subtle text-<tone>`, `agent`, `priority-*`, `logo-1..3`,
+  `avatar-1..4`, `tooltip`, `scrim`, shadows `raised`/`overlay`, radius sm 3 px / md 4 px, `text-2xs` 11 px, animations
+  `agent-pulse`, `typing`, `skeleton`. Dark theme = `.dark` on `<html>`; `index.html` sets it before first paint.
+- **shadcn pitfall:** `shadcn add` wrote `import { cn } from "cn"` and installed the unrelated npm package `cn` plus
+  `next-themes`. Both were removed and every primitive was rewritten to the design (single quotes, no semicolons).
+  After a future `shadcn add`, check the imports and restyle the file.
+- `shared/ui`: button (primary, default, subtle, danger, link; 32/24 px; icon sizes; `loading`), input
+  (`fieldSize` default/sm/lg; `fieldVariants` shared with the select trigger), textarea, label, select, tabs (underline),
+  dialog (sizes default 480 / md 640 / lg 960, `DialogBody`), dropdown-menu, tooltip, sonner (theme passed in from
+  `app/`), skeleton, checkbox, radio-group (+ `RadioCard`), separator.
+- `shared/components`: Lozenge (+ `tones.ts`), StatusDot, PriorityIcon (+ `priority.ts`), UserAvatar, AgentAvatar
+  (running pulse, badge), ActorAvatar / ActorName / ActorChip (`actor.ts` type), ProviderLabel (icon key from the
+  daemon, generic fallback: the frontend names no CLI), SandboxBadge, TypingDots, Kbd, CountBadge, Notice, EmptyState;
+  `shared/layouts/Logo` with the design's teal logo colours, `public/favicon.svg` the same.
+- Issue card, activity bubble, comment and markdown editor appear on the gallery only as **examples built from the shared
+  parts** (inside `pages/dev/ComponentsPage.tsx`); the real ones belong to `features/issue` and `features/run` (Steps 5, 6, 8).
+- Gallery route `/dev/components` (`app/routes.tsx`, page `pages/dev/ComponentsPage.tsx`) exists only when `import.meta.env.DEV`; checked that the production
+  bundle has no "Component sheet" text. `/` is a placeholder page until sign-in exists.
+- Guard tests ported from v1: `designTokens.test.ts` and `scrollContainers.test.ts` (the v1 regex missed classes inside
+  `cn('...')`; the v2 one reads every class string, found by a break-the-rule check).
+- **2026-12-09, decided by the user: `src/` = `app`, `pages`, `features`, `shared`, and tests in `frontend/__tests__/`**
+  (a tree mirroring `src/`; not next to the file as first written). `shared/layout` was renamed `shared/layouts`. Layers
+  app → pages → features → shared, each checked by `no-restricted-imports` regex patterns in `eslint.config.js` (a page
+  never imports `app/` or another page; features never import `pages/`). My choices inside it (the user agreed to the
+  sketch): theme context/hook in `shared/theme/` (pages need `useTheme`, and they may not import `app/`), mounting the
+  providers in `app/App.tsx`; presentational shell parts in `shared/layouts/`, layouts that join features
+  (`WorkspaceLayout`, `RequireAuth`) in `app/layouts/` (not created yet: nothing to put there); `__tests__/setup.ts`,
+  `__tests__/support/` (not created yet) and `__tests__/rules/` (the two guard tests) have no `src/` twin. Tests import
+  their subject through `@/`. 6 lint break-the-rule probes (page → app, page → page by `../` and by `@/pages`, shared →
+  pages, feature → pages and deep feature import, page → deep feature import) each failed with the right message.
+- `components.json` alias `hooks` → `@/shared/hooks` (was `@/shared/lib`, which holds only pure helpers without React);
+  the folder is created with the first hook.
+- `tones.ts`, `priority.ts`, `avatarSizes.ts` moved from `shared/components/` to `shared/constants/`, imported through the
+  alias `@constants/*` (asked by the user; alias in `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json`). `actor.ts`
+  then moved to `shared/types/` (asked by the user), alias `@typings/*` (not `@types/*`: that is the npm scope of type
+  packages). The user moved `NotFoundPage` to
+  `pages/error/`.
+- **2026-12-09, decided by the user: frontend tests are unit tests only, one source file each, no integration
+  tests.** Every file of `src/` has its twin in `__tests__/` (47 files, 245 tests; `actor.ts` is a type-only file, so its
+  test uses `expectTypeOf` and is checked by `typecheck`). The mocking rule is in `frontend-structure.md` (my choice;
+  the user may change it). The old gallery test rendered the real route tree with the real ThemeProvider: replaced by
+  separate tests of `routes`, the pages, `App` and `main`. 11 break-the-rule edits in `src/` plus one type edit each
+  failed the right test. `index.css` got `@source not '../__tests__'`: Tailwind scanned the test files and put their
+  class names into the production CSS (36.66 kB, now 35.29 kB).
+
+
 ## Status
 
 Steps 0 to 15 of `PLAN.md` (step 15: editable statuses per workspace), the Home page removal and the board/list

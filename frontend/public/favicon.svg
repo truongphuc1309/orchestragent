@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .a { stroke: #6d4fd6 } .b { stroke: #0b7a75 } .c { stroke: #2bb3aa }
+    @media (prefers-color-scheme: dark) { .a { stroke: #a38ff0 } .b { stroke: #4fd1c5 } .c { stroke: #7ee3da } }
+  </style>
+  <g fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="32 106.23">
+    <circle class="a" cx="32" cy="32" r="22" transform="rotate(-87 32 32)" />
+    <circle class="b" cx="32" cy="32" r="22" transform="rotate(33 32 32)" />
+    <circle class="c" cx="32" cy="32" r="22" transform="rotate(153 32 32)" />
+  </g>
+</svg>

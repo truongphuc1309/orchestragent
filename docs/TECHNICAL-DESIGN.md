@@ -88,7 +88,7 @@ cli/                    Rust workspace (Cargo.toml)
   crates/oa-sandbox/           SandboxDriver trait + drivers
   crates/oa-fake-cli/          test-only binary that pretends to be claude, codex or pi
 frontend/               Vite + React (package.json, package-lock.json)
-  src/app/ src/features/<feature>/ src/shared/{api,ui,components,layout,lib}/ src/test/
+  src/{app,pages,features/<feature>,shared/{api,ui,components,layouts,theme,lib}}/  __tests__/ (mirrors src/)
 contracts/              daemon-api.yaml, shared JSON fixtures
 e2e/                    Playwright
 docs/                   PRD, technical design, UI spec, provider guide

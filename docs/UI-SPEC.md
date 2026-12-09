@@ -32,37 +32,44 @@ phones are not a target for v2.0, but nothing should break below 768 px.
 
 ### 3.1 Colour (light / dark)
 
+Source of truth: the Claude Design canvas "Orchestragent v2 - UI Design", page "1 Components" (a teal primary; the
+first draft of this table used a blue primary). The code copy is `frontend/src/index.css`; keep the two in step.
+
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `background` | `#ffffff` | `#1d2125` | page |
-| `foreground` | `#172b4d` | `#b6c2cf` | body text |
-| `card` | `#ffffff` | `#22272b` | cards, panels |
-| `popover` | `#ffffff` | `#282e33` | menus, dialogs |
-| `primary` | `#0c66e4` | `#579dff` | primary buttons, links, focus |
-| `primary-hover` | `#0055cc` | `#85b8ff` | |
-| `primary-pressed` | `#09326c` | `#cce0ff` | |
-| `primary-foreground` | `#ffffff` | `#1d2125` | text on primary |
-| `secondary` | `#f1f2f4` | `#2c333a` | default buttons, chips |
-| `secondary-hover` | `#dcdfe4` | `#38414a` | |
-| `muted` | `#f7f8f9` | `#22272b` | subtle backgrounds |
-| `muted-foreground` | `#44546f` | `#9fadbc` | secondary text, labels |
-| `selected` | `#e9f2ff` | `#1c2b41` | selected nav item, selected row |
-| `selected-foreground` | `#0c66e4` | `#85b8ff` | |
+| `background` | `#ffffff` | `#101a22` | page |
+| `foreground` | `#12263a` | `#c5d3de` | body text |
+| `card` | `#ffffff` | `#16222b` | cards, panels |
+| `popover` | `#ffffff` | `#1c2a35` | menus, dialogs |
+| `primary` | `#0b7a75` | `#4fd1c5` | primary buttons, links, focus |
+| `primary-hover` | `#0a655f` | `#7ee3da` | |
+| `primary-pressed` | `#084b47` | `#c3f3ee` | |
+| `primary-foreground` | `#ffffff` | `#0c1a1f` | text on primary |
+| `secondary` | `#edf1f4` | `#22313d` | default buttons, chips |
+| `secondary-hover` | `#d8e0e6` | `#2d3f4e` | |
+| `muted` | `#f5f8f9` | `#16222b` | subtle backgrounds |
+| `muted-foreground` | `#4b5f73` | `#93a7b8` | secondary text, labels |
+| `selected` | `#e3f5f3` | `#12333a` | selected nav item, selected row |
+| `selected-foreground` | `#0b7a75` | `#7ee3da` | |
 | `destructive` | `#c9372c` | `#f87168` | delete, errors |
-| `border` | `#dcdfe4` | `#38414a` | dividers, card borders |
-| `input` | `#8590a2` | `#738496` | input borders |
-| `ring` | `#388bff` | `#85b8ff` | focus ring (2 px) |
+| `destructive-foreground` | `#ffffff` | `#1d2125` | text on destructive |
+| `border` | `#d8e0e6` | `#2d3f4e` | dividers, card borders |
+| `input` | `#7d8fa0` | `#62788a` | input borders |
+| `ring` | `#2bb3aa` | `#4fd1c5` | focus ring (2 px) |
+| `agent` | `#6d4fd6` | `#a38ff0` | agent ring, running dot, typing dots |
+| `tooltip` / `tooltip-foreground` | `#12263a` / `#ffffff` | `#c5d3de` / `#0c1a1f` | tooltips |
+| `scrim` | `#091e4266` | `#000000a6` | behind dialogs |
 
 Lozenges (small uppercase labels for statuses and states), background / text:
 
 | Tone | Light | Dark | Meaning |
 | --- | --- | --- | --- |
-| neutral | `#dcdfe4` / `#172b4d` | `#38414a` / `#b6c2cf` | to do, idle |
+| neutral | `#d8e0e6` / `#12263a` | `#2d3f4e` / `#c5d3de` | to do, idle |
 | info | `#cce0ff` / `#0055cc` | `#09326c` / `#85b8ff` | in progress |
 | success | `#baf3db` / `#216e4e` | `#1c3329` / `#7ee2b8` | done, online |
 | warning | `#f8e6a0` / `#7f5f01` | `#413001` / `#f5cd47` | awaiting review, waiting |
 | danger | `#ffd5d2` / `#ae2e24` | `#42221f` / `#fd9891` | failed, offline |
-| discovery | `#dfd8fd` / `#5e4db2` | `#352c63` / `#b8acf6` | **agents** |
+| discovery | `#e6defc` / `#4b34a8` | `#352c63` / `#b8acf6` | **agents** |
 | orange | `#fedec8` / `#a54800` | `#4d2a0b` / `#fca56a` | custom status colour |
 | teal | `#c6edfb` / `#206a83` | `#164555` / `#9dd9ee` | custom status colour |
 | pink | `#fdd0ec` / `#943d73` | `#50253f` / `#f797d2` | custom status colour |
@@ -70,7 +77,9 @@ Lozenges (small uppercase labels for statuses and states), background / text:
 Priority icon colours: urgent `#c9372c`, high `#e56910`, medium `#e2b203`, low `#388bff`, none `#8590a2` (dark:
 `#f15b50`, `#f38a3f`, `#f5cd47`, `#579dff`, `#8c9bab`).
 
-Logo colours: blue `#0c66e4`, sky `#579dff`, violet `#8270db` (dark: `#579dff`, `#85b8ff`, `#9f8fef`).
+Initials avatars: `#1f845a`, `#b65c02`, `#206a83`, `#943d73` with white text, in both themes.
+
+Logo colours: teal `#0b7a75`, light teal `#2bb3aa`, violet `#6d4fd6` (dark: `#4fd1c5`, `#7ee3da`, `#a38ff0`).
 
 ### 3.2 Type, size, shape
 
@@ -86,15 +95,15 @@ Logo colours: blue `#0c66e4`, sky `#579dff`, violet `#8270db` (dark: `#579dff`, 
 
 ### 3.3 Logo
 
-"Triad": three round-capped arcs turning around one centre, two blue (people) and one violet (the agent), no tile
+"Triad": three round-capped arcs turning around one centre, two teal (people) and one violet (the agent), no tile
 behind it. SVG source:
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <g fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="32 106.23">
-    <circle cx="32" cy="32" r="22" stroke="#8270db" transform="rotate(-87 32 32)"/>
-    <circle cx="32" cy="32" r="22" stroke="#0c66e4" transform="rotate(33 32 32)"/>
-    <circle cx="32" cy="32" r="22" stroke="#579dff" transform="rotate(153 32 32)"/>
+    <circle cx="32" cy="32" r="22" stroke="#6d4fd6" transform="rotate(-87 32 32)"/>
+    <circle cx="32" cy="32" r="22" stroke="#0b7a75" transform="rotate(33 32 32)"/>
+    <circle cx="32" cy="32" r="22" stroke="#2bb3aa" transform="rotate(153 32 32)"/>
   </g>
 </svg>
 ```
@@ -105,8 +114,8 @@ Lockup: mark + "Orchestragent" in the UI font, semibold.
 
 | Component | Notes |
 | --- | --- |
-| Button | Variants: primary (blue), default (secondary grey), subtle (no background until hover), danger, link. Sizes 32 px and 24 px. Icon-only buttons are square with a tooltip. Loading state shows a spinner and keeps the width. |
-| Input, Textarea, Select, Combobox | 32 px, 2 px blue focus ring, error text in `destructive` under the field. Combobox for assignee (people and agents in two groups). |
+| Button | Variants: primary (teal), default (secondary grey), subtle (no background until hover), danger, link. Sizes 32 px and 24 px. Icon-only buttons are square with a tooltip. Loading state shows a spinner and keeps the width. |
+| Input, Textarea, Select, Combobox | 32 px, 2 px `ring` focus ring, error text in `destructive` under the field. Combobox for assignee (people and agents in two groups). |
 | Lozenge | Uppercase 11–12 px bold text, tones from 3.1. Used for statuses, task states, roles, runtime state. |
 | Avatar | Person: photo or initials on a coloured circle. **Agent: photo or a bot icon, with a 2 px violet ring** and a tiny violet badge with the provider initial on hover cards. Sizes 16, 24, 32, 48, 96 px. |
 | Actor chip | Avatar + name. Agents show a small "Agent" discovery lozenge after the name in detailed contexts. |
@@ -123,7 +132,7 @@ Lockup: mark + "Orchestragent" in the UI font, semibold.
 | Markdown editor | Write / Preview tabs, toolbar (bold, italic, code, link, quote, bulleted list, numbered list, task list), attach button, hint "Ctrl+Enter to send", `@` mention suggestions. |
 | Markdown view | Headings, lists, task lists, tables, code blocks (monospace, muted background, horizontal scroll), quotes. Images appear as links (by design). |
 | Typing dots | Three dots bouncing, violet; static when the user prefers reduced motion. |
-| Provider label | Generic icon + provider name ("Claude Code", "Codex", "Pi"), neutral styling. |
+| Provider label | Generic icon + provider name ("Claude Code", "Codex", "Pi"), neutral styling. The daemon reports the name and an icon key (`sparkles`, `terminal`, `pi`); an unknown key shows a generic terminal icon. |
 | Sandbox indicator | Shield icon + driver name ("Sandbox: bwrap"); warning tone with `ShieldOff` when the sandbox is off. |
 
 ## 5. App shell

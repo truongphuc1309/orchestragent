@@ -1,0 +1,259 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Tests hold class names too; keep them out of the production stylesheet. */
+@source not '../__tests__';
+
+/*
+ * Design tokens: the ONLY place for raw colours (a test checks it). Values come from the Claude Design canvas
+ * "Orchestragent v2 - UI Design", page "1 Components". Components use token classes (bg-primary, text-muted-foreground,
+ * bg-info-subtle text-info ...). To change the look, change the tokens here, not the components.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #12263a;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #0b7a75;
+  --primary-hover: #0a655f;
+  --primary-pressed: #084b47;
+  --primary-foreground: #ffffff;
+  --secondary: #edf1f4;
+  --secondary-hover: #d8e0e6;
+  --muted: #f5f8f9;
+  --muted-foreground: #4b5f73;
+  --selected: #e3f5f3;
+  --selected-foreground: #0b7a75;
+  --destructive: #c9372c;
+  --destructive-foreground: #ffffff;
+  --border: #d8e0e6;
+  --input: #7d8fa0;
+  --ring: #2bb3aa;
+
+  /* Lozenge tones: subtle background / text. */
+  --neutral-subtle: #d8e0e6;
+  --neutral: #12263a;
+  --info-subtle: #cce0ff;
+  --info: #0055cc;
+  --success-subtle: #baf3db;
+  --success: #216e4e;
+  --warning-subtle: #f8e6a0;
+  --warning: #7f5f01;
+  --danger-subtle: #ffd5d2;
+  --danger: #ae2e24;
+  --discovery-subtle: #e6defc;
+  --discovery: #4b34a8;
+  --orange-subtle: #fedec8;
+  --orange: #a54800;
+  --teal-subtle: #c6edfb;
+  --teal: #206a83;
+  --pink-subtle: #fdd0ec;
+  --pink: #943d73;
+
+  /* Agents always use the violet "discovery" tone; this is its strong accent (rings, running dot). */
+  --agent: #6d4fd6;
+
+  --priority-urgent: #c9372c;
+  --priority-high: #e56910;
+  --priority-medium: #e2b203;
+  --priority-low: #388bff;
+  --priority-none: #8590a2;
+
+  --logo-1: #0b7a75;
+  --logo-2: #2bb3aa;
+  --logo-3: #6d4fd6;
+
+  --tooltip: #12263a;
+  --tooltip-foreground: #ffffff;
+
+  /* Initials avatars: the same four colours in both themes, white text. */
+  --avatar-1: #1f845a;
+  --avatar-2: #b65c02;
+  --avatar-3: #206a83;
+  --avatar-4: #943d73;
+  --avatar-foreground: #ffffff;
+
+  --scrim: #091e4266;
+  --shadow-raised-value: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  --shadow-overlay-value: 0 8px 12px #091e4226, 0 0 1px #091e424f;
+
+  color-scheme: light;
+}
+
+.dark {
+  --background: #101a22;
+  --foreground: #c5d3de;
+  --card: #16222b;
+  --popover: #1c2a35;
+  --primary: #4fd1c5;
+  --primary-hover: #7ee3da;
+  --primary-pressed: #c3f3ee;
+  --primary-foreground: #0c1a1f;
+  --secondary: #22313d;
+  --secondary-hover: #2d3f4e;
+  --muted: #16222b;
+  --muted-foreground: #93a7b8;
+  --selected: #12333a;
+  --selected-foreground: #7ee3da;
+  --destructive: #f87168;
+  --destructive-foreground: #1d2125;
+  --border: #2d3f4e;
+  --input: #62788a;
+  --ring: #4fd1c5;
+
+  --neutral-subtle: #2d3f4e;
+  --neutral: #c5d3de;
+  --info-subtle: #09326c;
+  --info: #85b8ff;
+  --success-subtle: #1c3329;
+  --success: #7ee2b8;
+  --warning-subtle: #413001;
+  --warning: #f5cd47;
+  --danger-subtle: #42221f;
+  --danger: #fd9891;
+  --discovery-subtle: #352c63;
+  --discovery: #b8acf6;
+  --orange-subtle: #4d2a0b;
+  --orange: #fca56a;
+  --teal-subtle: #164555;
+  --teal: #9dd9ee;
+  --pink-subtle: #50253f;
+  --pink: #f797d2;
+
+  --agent: #a38ff0;
+
+  --priority-urgent: #f15b50;
+  --priority-high: #f38a3f;
+  --priority-medium: #f5cd47;
+  --priority-low: #579dff;
+  --priority-none: #8c9bab;
+
+  --logo-1: #4fd1c5;
+  --logo-2: #7ee3da;
+  --logo-3: #a38ff0;
+
+  --tooltip: #c5d3de;
+  --tooltip-foreground: #0c1a1f;
+
+  --scrim: #000000a6;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+
+  --radius-sm: 3px;
+  --radius-md: 4px;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-neutral-subtle: var(--neutral-subtle);
+  --color-neutral: var(--neutral);
+  --color-info-subtle: var(--info-subtle);
+  --color-info: var(--info);
+  --color-success-subtle: var(--success-subtle);
+  --color-success: var(--success);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning: var(--warning);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger: var(--danger);
+  --color-discovery-subtle: var(--discovery-subtle);
+  --color-discovery: var(--discovery);
+  --color-orange-subtle: var(--orange-subtle);
+  --color-orange: var(--orange);
+  --color-teal-subtle: var(--teal-subtle);
+  --color-teal: var(--teal);
+  --color-pink-subtle: var(--pink-subtle);
+  --color-pink: var(--pink);
+  --color-agent: var(--agent);
+
+  --color-priority-urgent: var(--priority-urgent);
+  --color-priority-high: var(--priority-high);
+  --color-priority-medium: var(--priority-medium);
+  --color-priority-low: var(--priority-low);
+  --color-priority-none: var(--priority-none);
+
+  --color-logo-1: var(--logo-1);
+  --color-logo-2: var(--logo-2);
+  --color-logo-3: var(--logo-3);
+
+  --color-tooltip: var(--tooltip);
+  --color-tooltip-foreground: var(--tooltip-foreground);
+
+  --color-avatar-1: var(--avatar-1);
+  --color-avatar-2: var(--avatar-2);
+  --color-avatar-3: var(--avatar-3);
+  --color-avatar-4: var(--avatar-4);
+  --color-avatar-foreground: var(--avatar-foreground);
+
+  --color-scrim: var(--scrim);
+
+  --shadow-raised: var(--shadow-raised-value);
+  --shadow-overlay: var(--shadow-overlay-value);
+
+  --animate-agent-pulse: agent-pulse 1.6s ease-in-out infinite;
+  --animate-typing: typing 1s ease-in-out infinite;
+  --animate-skeleton: skeleton 1.4s ease-in-out infinite;
+
+  @keyframes agent-pulse {
+    50% {
+      transform: scale(1.35);
+      opacity: 0.7;
+    }
+  }
+  @keyframes typing {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0);
+    }
+    30% {
+      transform: translateY(-3px);
+    }
+  }
+  @keyframes skeleton {
+    50% {
+      opacity: 0.5;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background font-sans text-sm text-foreground antialiased;
+  }
+}
