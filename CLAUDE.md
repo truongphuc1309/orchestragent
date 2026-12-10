@@ -55,6 +55,12 @@ that the code alone does not explain.
 
 ## v2 frontend foundation and shared components (2026-12-09, **not committed yet**)
 
+- **UI design source (read before any UI work):** Claude Design canvas "Orchestragent v2 - UI Design",
+  https://claude.ai/artifact/19Jc2mzgZyW1gwK7ZynMMM (private; read with the `claude-artifacts` MCP tools, slug `0128cc8a-fc91-4623-8806-fa15ac844a74`).
+  Seven pages: 1 Components, 2 Issue detail, 3 My Issues, 4 Agent form, 5 Run log and computers, 6 Sign in/Inbox/Usage,
+  7 Settings/Agents/Projects. The canvas wins on looks, `docs/UI-SPEC.md` (section 0) and the PRD on behaviour; tokens
+  are copied into `frontend/src/index.css`. The `#page-...` part of the link the user first sent matched no page id.
+
 - Asked by the user: shared components for the whole app from page "1 Components" of the Claude Design canvas
   "Orchestragent v2 - UI Design" (claude.ai artifact `19Jc2mzgZyW1gwK7ZynMMM`, read with the claude-artifacts MCP tools;
   its stylesheet is an asset of the canvas), with shadcn, and a route to view them in the browser.

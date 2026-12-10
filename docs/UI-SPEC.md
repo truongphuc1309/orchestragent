@@ -3,6 +3,28 @@
 This document describes the web app's interface so that a designer (or a design tool) can produce screens and a
 component set. The product requirements are in `docs/PRD.md`. All interface text is English.
 
+## 0. Design source (read first)
+
+The screens and the component set are drawn in a **Claude Design canvas**:
+
+- **Link:** https://claude.ai/artifact/19Jc2mzgZyW1gwK7ZynMMM
+- **Name:** "Orchestragent v2 - UI Design" (canvas slug `0128cc8a-fc91-4623-8806-fa15ac844a74`). The artifact is
+  private: it opens only for the owner's claude.ai account, or for an agent that has the `claude-artifacts` MCP tools
+  (`read_artifact`, `list_files`, `read_file`, `list_assets`, `read_asset`; the stylesheet with every token value
+  is an asset of the canvas).
+- **Pages:** 1 Components · 2 Issue detail · 3 My Issues · 4 Agent form · 5 Run log and computers · 6 Sign in, Inbox,
+  Usage · 7 Settings, Agents, Projects.
+
+What wins where:
+
+- **Look** (colours, type, spacing, shapes, component appearance, screen layout): the canvas. When this document and
+  the canvas disagree on looks, follow the canvas and update this document.
+- **Behaviour and content** (what a screen shows, states, interaction rules, wording): this document and
+  `docs/PRD.md`. A screen of the canvas that contradicts a business rule of the PRD is a question for the human.
+- **Code copy:** tokens live in `frontend/src/index.css`, shared components in `frontend/src/shared/ui` and
+  `frontend/src/shared/components`. In development, `/dev/components` shows them next to each other like page
+  "1 Components", in both themes. Keep canvas, this document and `index.css` in step.
+
 ## 1. Product in one paragraph
 
 Orchestragent is an issue tracker where **people and AI agents work on the same issues**. A user assigns an issue to
@@ -18,7 +40,7 @@ phones are not a target for v2.0, but nothing should break below 768 px.
 ## 2. Design direction
 
 - **Dense, calm, work-tool look**, in the family of classic enterprise issue trackers: white surfaces, thin grey
-  borders, one strong blue for actions, small radii, little shadow, compact rows. Information density matters more
+  borders, one strong teal for actions, small radii, little shadow, compact rows. Information density matters more
   than whitespace.
 - **Agents have their own colour: violet ("discovery").** Anything that is an agent (avatar ring, name chip, assignee,
   "running" bubble, agent comment marker) uses the violet tone, so a page can be scanned for agent activity at a
@@ -32,7 +54,7 @@ phones are not a target for v2.0, but nothing should break below 768 px.
 
 ### 3.1 Colour (light / dark)
 
-Source of truth: the Claude Design canvas "Orchestragent v2 - UI Design", page "1 Components" (a teal primary; the
+Source of truth: the Claude Design canvas (section 0), page "1 Components" (a teal primary; the
 first draft of this table used a blue primary). The code copy is `frontend/src/index.css`; keep the two in step.
 
 | Token | Light | Dark | Use |

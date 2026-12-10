@@ -37,6 +37,11 @@ Decided by the human (do not change without asking):
   `domain`, `application`, `interfaces`, `infrastructure` (not by business area; `interfaces` because `interface` is
   a Java keyword). Business areas are sub-packages inside a layer and keep one Postgres schema each. Layer rules
   are checked by ArchUnit tests.
+- **UI design** (decided 2026-12-09): the look of v2 comes from the Claude Design canvas "Orchestragent v2 - UI
+  Design" (https://claude.ai/artifact/19Jc2mzgZyW1gwK7ZynMMM; private, read it with the `claude-artifacts` MCP tools). Before building or changing any
+  screen or component, read the matching canvas page and `docs/UI-SPEC.md` (section 0 says which one wins for what).
+  The palette is teal, not the v1 Jira blue; the v1 section "UI style (Jira-like)" below only still applies for its
+  token rules (no raw colours, token classes only, agents in the violet discovery tone, Lucide icons).
 - **Repository layout and structure rules** (decided 2026-12-08): the skeleton folders exist on this branch, and
   the rules are in `.claude/rules/` (`project-structure.md` always; `backend-structure.md`,
   `cli-structure.md`, `frontend-structure.md` for their folders). They replace the v1 sections "Repository layout"
@@ -118,7 +123,7 @@ Spring Modulith BOMs.
   `daemon-protocol`.
 - Never log login codes, tokens, or `Authorization` headers.
 
-## UI style (Jira-like)
+## UI style (Jira-like; v1 only, v2 follows the design canvas, see "UI design" above)
 
 The UI follows the Jira / Atlassian Design System look: palette, density and shapes are specified in
 `PLAN.md` ("Giao diện (UI)").
