@@ -40,7 +40,9 @@ frontend/
 
 Features (names from the PRD glossary): `auth` (sign in), `workspace` (onboarding, members, invitations,
 switcher), `project`, `issue` (board, list, detail, comments, attachments), `status`, `agent` (agents, skills),
-`computer` (runtimes), `run` (run activity, log, history), `inbox`, `usage`, `profile`, `token` (API tokens).
+`computer` (runtimes and the connected computers of the signed-in person, disconnect), `run` (run activity, log, history),
+`inbox`, `usage`, `profile`. `auth` also holds the device approval page (`/device`). There is no `token` feature: API
+tokens made by hand do not exist (OpenSpec change `google-sign-in`).
 
 Inside a feature:
 
@@ -84,6 +86,7 @@ shared/    knows no feature                                    → imports none 
 ## Files and tests
 
 - Components and pages `PascalCase.tsx`, other modules `camelCase.ts`, one exported component per file.
+- Every `interface` starts with `I` (`IEventSourceLike`; ESLint checks it); `type` aliases do not.
 - **Tests live in `frontend/__tests__/`, never in `src/`.** The tree mirrors `src/`: the test of
   `src/shared/ui/button.tsx` is `__tests__/shared/ui/button.test.tsx`, of `src/features/issue/permissions.ts` is
   `__tests__/features/issue/permissions.test.ts`. Moving or renaming a source file moves its test too.

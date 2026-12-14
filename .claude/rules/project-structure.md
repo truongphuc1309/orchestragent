@@ -33,7 +33,7 @@ docker-compose.yml    Postgres, Mailpit, RustFS for development
    instant feedback (and says which backend class is the truth); everything specific to one agent CLI lives in its
    provider crate, never in the server or the frontend.
 3. **The daemon API has one contract.** Wire shapes are described in `contracts/` and implemented twice:
-   `backend/.../interfaces/daemon/` (Java) and `cli/crates/oa-protocol` (Rust). A change touches all three
+   `backend/.../presentation/daemon/` (Java) and `cli/crates/oa-protocol` (Rust). A change touches all three
    in the same step, plus a fixture in `contracts/fixtures/`, and needs human review.
 4. **Tests sit with what they test**, by each area's convention (backend: mirrored package under `src/test/java`;
    Rust: `#[cfg(test)]` in the file and `crates/<crate>/tests/`; frontend: `frontend/__tests__/`, a tree that mirrors `src/`).
@@ -49,7 +49,13 @@ docker-compose.yml    Postgres, Mailpit, RustFS for development
    the real-CLI spike in `docs/providers-findings.md`, logo files in `docs/brand/`. Working state and decisions the
    code does not explain go in `CLAUDE.md`.
 8. **Names follow the PRD glossary.** User-facing text and frontend feature folders say *computer* and *run*;
-   the server, the daemon API and the database keep the technical names *runtime* and *task*. Code, comments,
+   the server, the daemon API and the database keep the technical names *machine* (a connected computer),
+   *runtime* and *task*. Code, comments,
    file names and identifiers are English.
 9. **Configuration** comes from environment variables only; add each new one to `.env.example` in the same step.
    No secrets, real keys or personal data in any committed file, fixture included.
+10. **Every interface name starts with `I`** followed by a capital letter (decided by the human, 2026-12-14), in Java
+   (`IUserRepository`, `ICurrentUser`, sealed interfaces and Spring Data repositories included) and in TypeScript
+   (`IEventSourceLike`). Classes, records, enums, annotations, TypeScript `type` aliases and Rust traits do not take
+   the prefix; an implementation keeps a plain name (`UserRepository implements IUserRepository`). Checked by
+   `LayerRulesTest` (Java main code) and ESLint (frontend).

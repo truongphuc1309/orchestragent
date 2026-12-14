@@ -34,14 +34,17 @@ Decided by the human (do not change without asking):
 - **Rewrite, not migration:** same repository, new branch; v1 is reference only (read it with `git show main:<path>`).
 - The PRD is a business document: keep technical detail out of it and put it in `docs/TECHNICAL-DESIGN.md`.
 - **Backend is one Maven module, packages by layer** (decided 2026-12-08): `com.orchestragent` is split into
-  `domain`, `application`, `interfaces`, `infrastructure` (not by business area; `interfaces` because `interface` is
-  a Java keyword). Business areas are sub-packages inside a layer and keep one Postgres schema each. Layer rules
-  are checked by ArchUnit tests.
+  `domain`, `application`, `presentation`, `infrastructure` (not by business area; `presentation` was called
+  `interfaces` until 2026-12-14). Business areas are sub-packages inside a layer and keep one Postgres schema each. Layer rules
+  are checked by ArchUnit tests. Since 2026-12-14 the layers meet only through interfaces in
+  `domain/<area>/interfaces/`: `application`, `presentation` and `infrastructure` each depend on `domain`, not on each other.
 - **UI design** (decided 2026-12-09): the look of v2 comes from the Claude Design canvas "Orchestragent v2 - UI
   Design" (https://claude.ai/artifact/19Jc2mzgZyW1gwK7ZynMMM; private, read it with the `claude-artifacts` MCP tools). Before building or changing any
   screen or component, read the matching canvas page and `docs/UI-SPEC.md` (section 0 says which one wins for what).
   The palette is teal, not the v1 Jira blue; the v1 section "UI style (Jira-like)" below only still applies for its
   token rules (no raw colours, token classes only, agents in the violet discovery tone, Lucide icons).
+- **Interface names start with `I`** (decided 2026-12-14) in Java and TypeScript (`IUserRepository`); Rust traits do not.
+  Details in `.claude/rules/project-structure.md` rule 10.
 - **Repository layout and structure rules** (decided 2026-12-08): the skeleton folders exist on this branch, and
   the rules are in `.claude/rules/` (`project-structure.md` always; `backend-structure.md`,
   `cli-structure.md`, `frontend-structure.md` for their folders). They replace the v1 sections "Repository layout"

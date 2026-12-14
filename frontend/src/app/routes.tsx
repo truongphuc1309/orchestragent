@@ -1,13 +1,26 @@
 import type { RouteObject } from 'react-router'
 import { HomePlaceholderPage } from '@/pages/HomePlaceholderPage'
+import { DeviceApprovalPage } from '@/pages/auth/DeviceApprovalPage'
+import { SignInPage } from '@/pages/auth/SignInPage'
+import { ComputersPage } from '@/pages/computers/ComputersPage'
 import { NotFoundPage } from '@/pages/error/NotFoundPage'
+import { RequireAuth } from './layouts/RequireAuth'
 
 /**
- * The route tree. The component gallery exists only in development builds: `import.meta.env.DEV` is false in
- * `vite build`, so the route and its lazy chunk are left out of production.
+ * The route tree. Pages behind `RequireAuth` need a signed-in person. `/computers` is temporary: the Computers page
+ * moves inside a workspace when workspaces exist. The component gallery exists only in development builds:
+ * `import.meta.env.DEV` is false in `vite build`, so the route and its lazy chunk are left out of production.
  */
 export const routes: RouteObject[] = [
-  { path: '/', element: <HomePlaceholderPage /> },
+  { path: '/sign-in', element: <SignInPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      { path: '/', element: <HomePlaceholderPage /> },
+      { path: '/device', element: <DeviceApprovalPage /> },
+      { path: '/computers', element: <ComputersPage /> },
+    ],
+  },
   ...(import.meta.env.DEV
     ? [
         {

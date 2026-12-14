@@ -1,0 +1,7 @@
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiJ9.e30.access-example",
+  "refreshToken": "eyJhbGciOiJIUzI1NiJ9.e30.refresh-example",
+  "accessExpiresAt": "2026-12-13T10:15:00Z",
+  "refreshExpiresAt": "2026-12-20T10:00:00Z",
+  "email": "ada@example.com"
+}

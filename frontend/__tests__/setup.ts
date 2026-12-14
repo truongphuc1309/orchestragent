@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
+import { listen, server, unhandledRequests } from './support/server'
 
 // jsdom lacks a few browser APIs that Radix UI and sonner touch.
 class ResizeObserverStub {
@@ -29,7 +30,16 @@ Element.prototype.scrollIntoView = () => {}
 Element.prototype.hasPointerCapture = () => false
 Element.prototype.releasePointerCapture = () => {}
 
+beforeAll(() => {
+  listen()
+})
+
+afterAll(() => {
+  server.close()
+})
+
 beforeEach(() => {
+  unhandledRequests.length = 0
   localStorage.clear()
   media.prefersDark = false
   document.documentElement.className = ''
@@ -39,4 +49,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  server.resetHandlers()
+  // A request the test did not declare is a failure, even when the code under test swallowed the error.
+  const unhandled = unhandledRequests.splice(0)
+  if (unhandled.length > 0) throw new Error('Requests without a handler:\n' + unhandled.join('\n'))
 })

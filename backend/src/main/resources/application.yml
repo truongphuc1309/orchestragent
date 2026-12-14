@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: orchestragent
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/orchestragent}
+    username: ${DATABASE_USERNAME:orchestragent}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    # One Flyway run per schema is done by FlywayMigrations (infrastructure/config).
+    enabled: false
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      # Fail fast: a request waiting on Redis is answered 503 auth.unavailable, not after a minute.
+      timeout: 2s
+      connect-timeout: 2s
+  modulith:
+    events:
+      jdbc:
+        schema: platform
+        schema-initialization:
+          enabled: false
+      completion-mode: delete
+
+orchestragent:
+  auth:
+    jwt-secret: ${JWT_SECRET:}
+    base-url: ${APP_BASE_URL:}
+    allowed-domains: ${AUTH_ALLOWED_DOMAINS:}
+    oidc-issuer-uri: ${AUTH_OIDC_ISSUER_URI:}
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    google-client-secret: ${GOOGLE_CLIENT_SECRET:}
+
+server:
+  forward-headers-strategy: native
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

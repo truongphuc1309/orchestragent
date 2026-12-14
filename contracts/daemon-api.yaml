@@ -1,0 +1,203 @@
+openapi: 3.1.0
+info:
+  title: Orchestragent daemon API
+  version: 0.1.0
+  description: |
+    The API that the `orchestragent` CLI and daemon call. Implemented twice: by the server
+    (backend/src/main/java/com/orchestragent/presentation/daemon) and by the CLI (cli/crates/oa-protocol).
+    A change touches this file, both implementations and a fixture in contracts/fixtures/ in the same step,
+    and needs human review.
+
+    Sign-in (OpenSpec change google-sign-in): the CLI connects with the OAuth 2.0 device authorization grant
+    (RFC 8628). It never sees Google tokens. It receives an access token (15 minutes, audience "machine") and a
+    refresh token (7 days, renewed and rotated at each refresh). The endpoints under /api/auth/device and
+    /api/auth/token take no cookie and no CSRF header. Every /api/daemon endpoint takes
+    "Authorization: Bearer <access token>".
+
+    Errors are RFC 7807 problem details with a "code" property. Codes the CLI must handle:
+      auth.token_expired        401: refresh, then retry once
+      auth.unauthenticated      401: signed out (from the refresh endpoint) or a bad token
+      auth.refresh_superseded   409: another request already rotated this refresh token: reload and retry
+      auth.unavailable          503: the server cannot check sign-ins now: keep the tokens, retry after Retry-After
+      rate_limited              429: wait Retry-After seconds
+      device.authorization_pending, device.slow_down, device.access_denied, device.expired   400 (RFC 8628)
+      validation.invalid        400: the request body is not valid
+servers:
+  - url: http://localhost:8080
+security:
+  - machineAccessToken: []
+paths:
+  /api/auth/device:
+    post:
+      operationId: startDeviceAuthorization
+      summary: Start a connection request (orchestragent login)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceAuthorizationRequest' }
+      responses:
+        '200':
+          description: The request was created; show the link and the code, then poll /api/auth/device/token.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceAuthorizationResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/auth/device/token:
+    post:
+      operationId: exchangeDeviceCode
+      summary: Poll for the result of a connection request; returns the tokens once
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceTokenRequest' }
+      responses:
+        '200':
+          description: Approved. The tokens are returned only to the first successful call.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '400':
+          description: device.authorization_pending, device.slow_down (add 5 s to the interval), device.access_denied, device.expired, validation.invalid
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/auth/token/refresh:
+    post:
+      operationId: refreshTokens
+      summary: Exchange a refresh token for a new pair (the old refresh token stops working)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: A new pair.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/auth/token/revoke:
+    post:
+      operationId: revokeTokens
+      summary: Sign this machine out (orchestragent logout); also disconnects it
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevokeRequest' }
+      responses:
+        '204': { description: Done. Also answered for a token that was already invalid. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/me:
+    get:
+      operationId: whoami
+      summary: Who this machine is signed in as (orchestragent whoami)
+      responses:
+        '200':
+          description: The signed-in person and this machine.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DaemonMe' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    machineAccessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Problem:
+      description: Problem detail; see the codes in the description of this API.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    DeviceAuthorizationRequest:
+      type: object
+      required: [machineId, hostname, os, cliVersion]
+      properties:
+        machineId: { type: string, format: uuid, description: Random ID the CLI keeps in its data folder; a label, not a secret }
+        hostname: { type: string, minLength: 1, maxLength: 255 }
+        os: { type: string, minLength: 1, maxLength: 64, description: 'linux, macos or windows' }
+        cliVersion: { type: string, minLength: 1, maxLength: 64 }
+    DeviceAuthorizationResponse:
+      type: object
+      required: [deviceCode, userCode, verificationUri, verificationUriComplete, expiresIn, interval]
+      properties:
+        deviceCode: { type: string, description: Secret; sent only back to /api/auth/device/token }
+        userCode: { type: string, pattern: '^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$' }
+        verificationUri: { type: string, format: uri }
+        verificationUriComplete: { type: string, format: uri, description: The link with the code filled in }
+        expiresIn: { type: integer, description: Seconds }
+        interval: { type: integer, description: Minimum seconds between two polls }
+    DeviceTokenRequest:
+      type: object
+      required: [deviceCode]
+      properties:
+        deviceCode: { type: string }
+        previousRefreshToken:
+          type: [string, 'null']
+          description: The refresh token this CLI stored before, if any; the server revokes it (same account only)
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    RevokeRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, accessExpiresAt, refreshExpiresAt, email]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        accessExpiresAt: { type: string, format: date-time }
+        refreshExpiresAt: { type: string, format: date-time }
+        email: { type: string }
+    DaemonMe:
+      type: object
+      required: [userId, email, displayName, machine]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string }
+        machine: { $ref: '#/components/schemas/Machine' }
+    Machine:
+      type: object
+      required: [id, machineId, hostname, os, cliVersion, connectedAt, lastSeenAt]
+      properties:
+        id: { type: string, format: uuid }
+        machineId: { type: string, format: uuid }
+        hostname: { type: string }
+        os: { type: string }
+        cliVersion: { type: string }
+        connectedAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code: { type: string }

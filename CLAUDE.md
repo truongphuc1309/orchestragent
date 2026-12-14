@@ -23,8 +23,9 @@ that the code alone does not explain.
   `docs/UI-SPEC.md` (English brief for Claude Design: tokens copied from v1 `index.css`, components, 15 screens,
   delivery order).
 - **2026-12-08, decided by the user:** backend is **one Maven module packaged by layer**: `com.orchestragent` holds
-  `domain`, `application`, `interfaces`, `infrastructure` (the user asked for `interface`; it is a Java keyword, so
-  the package is `interfaces`), not one package per business area; areas are sub-packages inside a layer and keep
+  `domain`, `application`, `presentation`, `infrastructure` (`presentation` was `interfaces` until the user renamed it
+  on 2026-12-14, with request/response records in `request/` and `response/` sub-packages, one file each; value objects in `domain/<area>/valueobject/` or `domain/shared/valueobject/`, entities in `domain/<area>/entity/`, enums in `<area>/enums/` or `shared/enums/`, business limits and `XxxPolicy` classes in `domain/<area>/policy/`, exceptions in `<area>/exception/` or
+  `shared/exception/`, static helpers `XxxUtil` in `domain/shared/util/`; **since 2026-12-14 the layers meet only through domain interfaces**, in `domain/<area>/interfaces/{service,repository,gateway}/`: `service` is implemented by `application`, the other two by `infrastructure`, and only `infrastructure/context` (`IdentityContext`) creates application classes; `gateway` is my addition for what is neither a use case nor stored data), not one package per business area; areas are sub-packages inside a layer and keep
   one schema each; ArchUnit checks the layers, Modulith only gives the event outbox (no `verify()`); the repository layout of `TECHNICAL-DESIGN.md` section 3 is built as empty folders kept
   by `.gitkeep` (47 folders after the switch to layers, no build files yet: those are M0) plus a v2 `.gitignore`; the **structure rules for
   agents live in `.claude/rules/`** (the user chose this over nested `AGENTS.md` files): `project-structure.md`
@@ -52,6 +53,50 @@ that the code alone does not explain.
   Step 8, and the real-CLI spike (Step 9) moved before Step 7 if the user accepts the cost.
 - Next step: the user reviews the three documents and `PLAN.md`, answers the open questions, then says "Làm Bước 0
   luôn".
+
+## v2 sign-in: Google only (2026-12-11 to 2026-12-13, OpenSpec change `google-sign-in`)
+
+- Decided by the user in an explore session: sign in **only with Google** (any account; optional `AUTH_ALLOWED_DOMAINS`),
+  **no email code**, no hand-made API tokens; web and CLI share one session model: JWT access (15 min) + refresh
+  (7 days, renewed and rotated at each use, no maximum), revocation list in **Redis without persistence** (fail closed:
+  503); CLI connects with the device authorization flow (`/device` page, Approve always shown), plus `logout` and
+  `whoami`; Postgres keeps `users` and `machines` only. "Sign out everywhere" dropped for now. The full design and the
+  task list are in `openspec/changes/google-sign-in/`; PRD 5/14/20, TECHNICAL-DESIGN 2/6/7/8.1/9/10/11, UI-SPEC 6.1/
+  6.11/6.16 and PLAN.md were updated on 2026-12-13. The Claude Design canvas still shows the old email-code sign-in.
+- **Built on 2026-12-13 (not committed; authentication and the daemon API need the human's review):** PLAN Step 0
+  (Maven, Cargo, npm, E2E skeletons, docker-compose, CI) and the change's groups 2–6 plus the web part of 8.1 and 8.2.
+  `tasks.md` shows what is ticked. The user installed `build-essential pkg-config libdbus-1-dev` on 2026-12-13, and group 7 was built
+  the same day (`login`, `logout`, `whoami`, credential store, auto-renewal). Open: 3.3 (SSE closed at access expiry:
+  no SSE endpoint exists yet), 7.2 (the keyring backend has no test: tests force the file store so they never touch
+  the user's keyring), 7.4 (the daemon's signed-out stop needs `start`), 7.6 (needs the sandbox, Step 10), 7.7 (by
+  hand: browser login and a daemon running for 30+ minutes need `start`), 8.1 (mock daemon picking a task).
+- **Tools installed by me in user space:** JDK 21 in `~/.local/jdk-21`, Rust via rustup (`~/.cargo`, toolchain pinned
+  by `cli/rust-toolchain.toml`), Node in `~/.local/node`; `~/.zshrc` sets `JAVA_HOME` and `PATH`. Playwright's
+  Chromium is in `~/.cache/ms-playwright` (no Google Chrome on the machine; `E2E_CHROME=1` uses an installed Chrome).
+- **Backend choices (mine, may be changed):** Modulith `spring-modulith-starter-jdbc` (event outbox only);
+  `users`/`machines` through **Spring Data JPA** (asked by the user on 2026-12-13, after a feature-module restructure
+  they tried and dropped: the layer packaging stays): `XxxEntity` + `IXxxJpaRepository` + `XxxRepository` implementing the
+  domain repository in `infrastructure/persistence/identity/db`; writes that race stay one native `INSERT ... ON CONFLICT`
+  (`@Modifying`), `connect` locks the row first (`@Lock(PESSIMISTIC_WRITE)`), proved by `IdentityRepositoriesIT`
+  (removing the lock or the upsert fails it); `DomainException` with an `ErrorKind` that `GlobalExceptionHandler` maps to
+  a status; Redis classes (`XxxStore`, `RateLimiterRedis`) in `infrastructure/persistence/identity/cache` and `infrastructure/ratelimit`; OAuth state in an
+  HMAC-signed cookie (`oa_oauth2`, key derived from `JWT_SECRET`), no HTTP session anywhere. `oa_access` cookie lives
+  7 days on purpose so an expired token still reaches the server and gets `auth.token_expired` (not
+  `unauthenticated`).
+- **Redis pitfall found by `RedisDownIT`:** a `SET` sent while Redis was paused was applied after the request had
+  already answered 503, so the client's retry looked like a replay and signed the person out. `markRotated` is
+  therefore a Lua script with a deadline read from Redis `TIME` (`late` → 503, nothing written).
+- **Tests:** fake Google is `ghcr.io/navikt/mock-oauth2-server:8.0.1` (Testcontainers and docker-compose); its form
+  posts `username` (the subject) and `claims` (JSON). `BrowserClient` sends `X-Forwarded-Host: localhost:5173` so
+  the redirect URI matches `APP_BASE_URL` (`server.forward-headers-strategy: native`). Failsafe waits 30 s at the
+  end for a lingering non-daemon thread (not found yet). E2E: own ports 18080/15173, database `orchestragent_e2e`,
+  Redis database 15, Vite started with `--bypass-lock` (Vite 8 refuses a second dev server of one project otherwise).
+- **CLI choices (mine):** `reqwest` 0.13 with rustls (aws-lc-rs built without cmake), `keyring` 4 (v1 API, pure-Rust
+  Secret Service), tokio. `ORCHESTRAGENT_CREDENTIAL_STORE=file|keyring` forces a store (tests always `file`);
+  `ORCHESTRAGENT_NO_BROWSER=1` skips opening the browser; the server address is `--server` (or
+  `ORCHESTRAGENT_SERVER`) and `login` saves it in `config.json`. A refused renewal (401) deletes the stored entry.
+  Binary tests run `CARGO_BIN_EXE_orchestragent` against wiremock (one test uses a hand-written TCP server that drops
+  a connection). E2E runs the real binary (`e2e/support/cli.ts`).
 
 ## v2 frontend foundation and shared components (2026-12-09, **not committed yet**)
 

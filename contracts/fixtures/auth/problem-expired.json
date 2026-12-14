@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "The connection request expired or was already used.",
+  "instance": "/api/auth/device/token",
+  "code": "device.expired"
+}

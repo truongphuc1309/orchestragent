@@ -1,12 +1,20 @@
 import { isValidElement } from 'react'
 import type { RouteObject } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import { RequireAuth } from '@/app/layouts/RequireAuth'
 import { routes } from '@/app/routes'
+import { DeviceApprovalPage } from '@/pages/auth/DeviceApprovalPage'
+import { SignInPage } from '@/pages/auth/SignInPage'
+import { ComputersPage } from '@/pages/computers/ComputersPage'
 import { ComponentsPage } from '@/pages/dev/ComponentsPage'
 import { NotFoundPage } from '@/pages/error/NotFoundPage'
 import { HomePlaceholderPage } from '@/pages/HomePlaceholderPage'
 
+vi.mock('@/app/layouts/RequireAuth', () => ({ RequireAuth: () => null }))
 vi.mock('@/pages/HomePlaceholderPage', () => ({ HomePlaceholderPage: () => null }))
+vi.mock('@/pages/auth/SignInPage', () => ({ SignInPage: () => null }))
+vi.mock('@/pages/auth/DeviceApprovalPage', () => ({ DeviceApprovalPage: () => null }))
+vi.mock('@/pages/computers/ComputersPage', () => ({ ComputersPage: () => null }))
 vi.mock('@/pages/error/NotFoundPage', () => ({ NotFoundPage: () => null }))
 vi.mock('@/pages/dev/ComponentsPage', () => ({ ComponentsPage: () => null }))
 
@@ -14,9 +22,21 @@ function elementType(route: RouteObject | undefined) {
   return isValidElement(route?.element) ? route.element.type : undefined
 }
 
+const guard = routes.find((route) => elementType(route) === RequireAuth)
+
 describe('routes', () => {
-  it('shows the start page at /', () => {
-    expect(elementType(routes.find((route) => route.path === '/'))).toBe(HomePlaceholderPage)
+  it('shows the sign-in page to everybody', () => {
+    expect(elementType(routes.find((route) => route.path === '/sign-in'))).toBe(SignInPage)
+  })
+
+  it.each([
+    ['/', HomePlaceholderPage],
+    ['/device', DeviceApprovalPage],
+    ['/computers', ComputersPage],
+  ])('puts %s behind the sign-in guard', (path, page) => {
+    expect(guard?.path).toBeUndefined()
+    expect(elementType(guard?.children?.find((route) => route.path === path))).toBe(page)
+    expect(routes.find((route) => route.path === path)).toBeUndefined()
   })
 
   it('ends with the not-found page for every other address', () => {
@@ -37,6 +57,6 @@ describe('routes', () => {
     vi.stubEnv('DEV', false)
     vi.resetModules()
     const production = await import('@/app/routes')
-    expect(production.routes.map((route) => route.path)).toEqual(['/', '*'])
+    expect(production.routes.map((route) => route.path)).toEqual(['/sign-in', undefined, '*'])
   })
 })

@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Service Unavailable",
+  "status": 503,
+  "detail": "Sign-in cannot be checked right now; try again shortly.",
+  "instance": "/api/daemon/me",
+  "code": "auth.unavailable"
+}

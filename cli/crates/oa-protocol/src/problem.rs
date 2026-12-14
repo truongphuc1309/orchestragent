@@ -1,0 +1,43 @@
+//! Errors of the API: RFC 7807 ProblemDetail with the `code` the clients branch on.
+
+use serde::{Deserialize, Serialize};
+
+/// An error answer of the server (`application/problem+json`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Problem {
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    pub problem_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub status: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}
+
+impl Problem {
+    /// True when the problem carries this `code`.
+    pub fn is(&self, code: &str) -> bool {
+        self.code.as_deref() == Some(code)
+    }
+}
+
+/// The `code` values of the sign-in endpoints (contract `Problem.code`).
+pub mod codes {
+    /// The access token is past its expiry: refresh, then retry once.
+    pub const TOKEN_EXPIRED: &str = "auth.token_expired";
+    /// Not signed in, or the credentials were revoked: run `orchestragent login`.
+    pub const UNAUTHENTICATED: &str = "auth.unauthenticated";
+    /// Another request renewed this refresh token a moment ago: reload the stored pair.
+    pub const REFRESH_SUPERSEDED: &str = "auth.refresh_superseded";
+    /// Sign-in cannot be checked right now (503): keep the tokens, retry later.
+    pub const UNAVAILABLE: &str = "auth.unavailable";
+    pub const RATE_LIMITED: &str = "rate_limited";
+    pub const AUTHORIZATION_PENDING: &str = "device.authorization_pending";
+    pub const SLOW_DOWN: &str = "device.slow_down";
+    pub const ACCESS_DENIED: &str = "device.access_denied";
+    pub const EXPIRED: &str = "device.expired";
+}

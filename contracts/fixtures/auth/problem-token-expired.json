@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "The access token has expired.",
+  "instance": "/api/daemon/me",
+  "code": "auth.token_expired"
+}

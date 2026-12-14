@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Status | Draft 2, waiting for review |
-| Date | 2026-12-08 |
+| Status | Draft 3, waiting for review |
+| Date | 2026-12-13 (sign-in changed to Google only) |
 | Scope | Business requirements: features, rules and decisions. How it is built is in `docs/TECHNICAL-DESIGN.md`; how it looks is in `docs/UI-SPEC.md`. |
 | Replaces | Orchestragent v1 (all decisions taken during v1 are carried over here unless marked "changed in v2") |
 
@@ -91,22 +91,41 @@ Rules:
 
 ## 5. Sign in and account
 
-- **P0** Passwordless sign-in: the user enters their email and receives a 6-digit code. No passwords exist.
-- **P0** Sending codes is rate-limited per network address and per email address, so nobody can flood an inbox or
-  guess codes.
-- **P0** Signing in with a new email creates the account.
-- **P0** Profile: display name, short bio, picture. Email is shown but cannot be changed.
+(Changed in v2: v1 signed people in with a code sent by email, and computers with tokens made by hand.)
+
+- **P0** People sign in **only with a Google account** (Gmail or Google Workspace). There are no passwords, no codes
+  sent by email and no other way in. Signing in sends no email.
+- **P0** An account belongs to **one Google account**, not to an email address. The first sign-in creates the account
+  with the email and name Google gives; when Google later reports a different email, the account follows it. Two
+  Google accounts that share an address are two different accounts.
+- **P0** Only emails that Google reports as verified are accepted.
+- **P0** Whoever runs an Orchestragent installation can limit sign-in to a list of email domains (for example only
+  `company.com`); with no list, any Google account may sign in. The limit also ends sessions and computer
+  connections that are already open: they stop working within 15 minutes.
+- **P0** A browser stays signed in as long as it is used at least once every 7 days; after that the person signs in
+  with Google again. After signing in, people land on the page they were trying to open (only pages of the app).
+- **P0** Signing out ends that browser's session at once. It does not sign the person out of Google and does not
+  disconnect their computers.
+- **P0** A stolen session is cut off: when a copy of a session is used after the real one has renewed itself, both
+  are ended and the person signs in again.
+- **P0** When the service cannot check whether a session is still valid, it refuses the request for a moment rather
+  than letting it through, and it does not sign anyone out.
+- **P0** Profile: display name, short bio, picture. Email is shown but cannot be changed in the app (it comes from
+  Google).
 - **P0** Picture: PNG, JPEG, WebP or GIF, at most 2 MB, no cropping tool; the real file type is checked (a renamed
   file is refused). A person's picture appears **everywhere that person appears** (comments, cards, members, menus).
-- **P0** Personal access tokens, used only to connect a computer: the user names them, sees each one **once** at
-  creation, sees when each was last used, and can revoke them. A token is not a way to sign in to the web app, and
-  the web sign-in cannot be used by a computer.
+- **P0** There are no access tokens to create or copy by hand. A computer is connected only by signing it in
+  through the web app (section 14). A computer's sign-in does not open the web app, and a browser's session cannot
+  act as a computer.
+- **P2** "Sign out everywhere" (every browser at once). Not in v2.0; computers are disconnected one by one
+  (section 14).
 
 ## 6. Workspaces and members
 
 - **P0** Anyone signed in can create a workspace (name and a web address slug).
-- **P0** Owners and admins invite people by email with a role. Invitations can be resent and revoked. A person who
-  signs in with an invited email sees the invitation and joins with one click.
+- **P0** Owners and admins invite people by email with a role. Invitations can be resent and revoked. A person whose
+  account email (from Google) equals the invited address, ignoring case, sees the invitation and joins with one
+  click. A person who signed in with another Google account sees which email they are signed in with.
 - **P0** Role changes and removals follow the rules of section 3.
 - **P0** After signing in, a user lands on **My Issues** of their last workspace; a user with no workspace is asked
   to create one (pending invitations are shown first).
@@ -314,8 +333,22 @@ Rules:
 
 ## 14. Computers (new name for runtimes)
 
-- **P0** A user connects a computer in three steps shown in the app: install the program, sign it in with a personal
-  access token, start it. The page shows "Waiting for your computer..." and then "Connected".
+- **P0** A user connects a computer in three steps shown in the app: install the program, run
+  `orchestragent login`, start it. The page shows "Waiting for your computer..." and then "Connected". (Changed in
+  v2: no token is created or pasted.)
+- **P0** `orchestragent login` shows a link with a short code already in it, and the code itself, and opens the
+  browser when the computer has one (on a server without a browser, the link is opened on any other device). The
+  person signs in with Google if needed and approves the computer on a screen that shows its name, system, network
+  address and the code to compare with the terminal, with a warning to approve only a login they started. Opening
+  the link never approves anything. The code is valid for 10 minutes and used once; typed codes ignore case and
+  dashes, and wrong codes are limited per person.
+- **P0** A computer stays connected as long as it is used at least once every 7 days; after that the person runs
+  `orchestragent login` again. Logging in again on a computer ends its previous connection, even when the computer
+  lost its stored sign-in. A temporary problem on the server never signs a computer out.
+- **P0** The **Computers** page lists the person's own connected computers (name, system, connected on, last used)
+  and lets them **disconnect** one: it stops working at once and has to log in again. `orchestragent logout` does
+  the same from the computer itself (and still forgets the sign-in locally when the server cannot be reached).
+  `orchestragent whoami` shows which account, server and computer it is signed in as, and until when.
 - **P0** A computer offers each installed agent program to every workspace of its owner. The **Computers** page
   shows each computer, its providers, their versions, online state, whether it is sandboxed and whether full access
   is allowed.
@@ -335,7 +368,7 @@ therefore assumes an agent may try anything its permission level allows, and con
 
 - read or change files outside its own work folder (for example the user's SSH keys, cloud credentials, other
   projects);
-- see the sign-in of another provider, or the computer's Orchestragent token;
+- see the sign-in of another provider, or the computer's Orchestragent sign-in;
 - leave programs running after its run ends;
 - exhaust the computer (time, memory, number of processes are limited).
 
@@ -347,7 +380,8 @@ therefore assumes an agent may try anything its permission level allows, and con
   computer; the app then shows a warning on the computer and on every agent that uses it. Never for Pi.
 - **P0** Agents have network access (they need it to reach their AI service); the app says so.
 - **P0** Default limits per run: 60 minutes, 4 GB of memory; the computer's owner can change them.
-- **P0** A built-in safety check proves the sandbox works by attempting forbidden actions (they must all fail).
+- **P0** A built-in safety check proves the sandbox works by attempting forbidden actions, including reading the
+  computer's Orchestragent sign-in (they must all fail).
 - **P1** Network allow-list: agents may reach only their AI service and a list of approved sites (package
   registries, code hosting).
 - **P1** A container-based sandbox for users who prefer it (and as a route for Windows).
@@ -384,6 +418,10 @@ therefore assumes an agent may try anything its permission level allows, and con
 
 | What | Limit |
 | --- | --- |
+| Browser session without use | 7 days |
+| Computer connection without use | 7 days |
+| Domain limit reaches open sessions | within 15 minutes |
+| Computer connection code | 10 minutes, used once; 10 wrong codes per person per hour |
 | Profile picture | 2 MB; PNG, JPEG, WebP, GIF |
 | Project key | 2 to 10 capital letters, never changes |
 | Status name | 1 to 30 characters, unique ignoring case |

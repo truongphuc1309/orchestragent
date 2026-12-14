@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Polling too fast; wait longer between requests.",
+  "instance": "/api/auth/device/token",
+  "code": "device.slow_down"
+}

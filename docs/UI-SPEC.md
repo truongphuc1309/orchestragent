@@ -14,6 +14,9 @@ The screens and the component set are drawn in a **Claude Design canvas**:
   is an asset of the canvas).
 - **Pages:** 1 Components · 2 Issue detail · 3 My Issues · 4 Agent form · 5 Run log and computers · 6 Sign in, Inbox,
   Usage · 7 Settings, Agents, Projects.
+- **Not on the canvas yet (2026-12-13, OpenSpec change `google-sign-in`):** the Google sign-in screen (6.1), the
+  device approval page (6.16) and the connected-computers part of the Computers page (6.11). The canvas still shows
+  the old email-code sign-in and the API tokens page; this document wins on behaviour until the canvas is updated.
 
 What wins where:
 
@@ -109,7 +112,7 @@ Logo colours: teal `#0b7a75`, light teal `#2bb3aa`, violet `#6d4fd6` (dark: `#4f
   for logs, keys and code: the system monospace stack.
 - Base size **14 px / 20 px**. Small text 12 px / 16 px (labels, meta, lozenges). Page title 24 px / 28 px semibold;
   section title 16 px semibold; dialog title 20 px semibold.
-- Controls (buttons, inputs, selects) **32 px high**; 40 px only on the login form. Compact selects inside cards: 24 px.
+- Controls (buttons, inputs, selects) **32 px high**; 40 px only on the sign-in and device approval pages. Compact selects inside cards: 24 px.
 - Radius: 3 px for controls, 4 px for cards and dialogs, full round for avatars. Lozenges 3 px.
 - Spacing scale: 4, 8, 12, 16, 24, 32 px. Page padding 24 px (16 px under 768 px).
 - Elevation: `raised` (cards when dragged/hovered) `0 1px 1px #091e4240, 0 0 1px #091e424f`; `overlay` (menus,
@@ -155,6 +158,7 @@ Lockup: mark + "Orchestragent" in the UI font, semibold.
 | Markdown view | Headings, lists, task lists, tables, code blocks (monospace, muted background, horizontal scroll), quotes. Images appear as links (by design). |
 | Typing dots | Three dots bouncing, violet; static when the user prefers reduced motion. |
 | Provider label | Generic icon + provider name ("Claude Code", "Codex", "Pi"), neutral styling. The daemon reports the name and an icon key (`sparkles`, `terminal`, `pi`); an unknown key shows a generic terminal icon. |
+| Google sign-in button | Follows Google's sign-in branding guidelines (white or neutral button, the Google "G" mark, text "Sign in with Google"); the only third-party mark in the app. 40 px. |
 | Sandbox indicator | Shield icon + driver name ("Sandbox: bwrap"); warning tone with `ShieldOff` when the sandbox is off. |
 
 ## 5. App shell
@@ -163,10 +167,10 @@ Lockup: mark + "Orchestragent" in the UI font, semibold.
   1. Workspace switcher at the top (workspace name, chevron; menu lists workspaces and "Create workspace").
   2. Main: **My Issues**, **Inbox** (unread count badge), **Projects** (expandable list of projects with their keys),
      **Agents**.
-  3. Workspace: **Computers** (runtimes), **Usage**, **Settings** (Members, Statuses, API tokens, Profile).
+  3. Workspace: **Computers** (runtimes), **Usage**, **Settings** (Members, Statuses, Profile).
   4. Bottom: "Connect a computer" call to action when the workspace has no online computer.
 - **Top bar** (48 px): page breadcrumb on the left; global search (P1, show the field), "Create issue" primary button,
-  theme switch, account menu (avatar → Profile, API tokens, Sign out) on the right.
+  theme switch, account menu (avatar → signed-in email, Profile, Sign out) on the right.
 - Only the main area scrolls; the sidebar scrolls on its own; the window itself never scrolls (board pages fill the
   screen).
 - Below 768 px the sidebar becomes a drawer opened from a menu button in the top bar.
@@ -178,15 +182,21 @@ For each screen, design the normal state plus the states listed. Use realistic s
 ### 6.1 Sign in
 
 - Centred card (400 px) on a muted background, logo lockup on top.
-- Step 1: "Sign in to Orchestragent", email field (40 px), "Send code".
-- Step 2: "Check your email", 6-digit code field (six boxes or one field), "Sign in", "Resend code" with a countdown
-  ("Resend in 42 s"), "Use another email".
-- States: sending, wrong code, too many attempts ("Try again in 10 minutes"), expired code.
+- "Sign in to Orchestragent", one button **Sign in with Google** (40 px), a muted line "Use your Google account.
+  Orchestragent never sees your Google password." No email field, no code step (changed 2026-12-13).
+- After Google, the person lands on the page they were opening (for example an issue link or the device page).
+- States: redirecting (button loading); messages shown above the button, from the `?error=` the server sets:
+  `cancelled` "Sign-in was cancelled. Try again.", `unverified_email` "Your Google account's email is not verified.",
+  `domain_not_allowed` "This Google account is not allowed here. Ask your administrator which accounts can sign in.";
+  "You signed out." after sign-out; "Your session ended. Sign in again." after an expired or revoked session;
+  "Orchestragent is temporarily unavailable. Try again in a moment." when the server answers 503.
 
 ### 6.2 Onboarding: first workspace
 
 - After the first sign-in with no workspace: "Create your workspace": name, URL slug (auto-filled, editable,
   `orchestragent.app/w/acme`), "Create workspace". Pending invitations are listed above it with "Join".
+- Always shows "Signed in as an@gmail.com" with "Not the right account? Sign out", so a person invited on another
+  address understands why no invitation appears.
 
 ### 6.3 My Issues (landing page)
 
@@ -294,13 +304,18 @@ Errors: invalid name, duplicate name, missing frontmatter.
 
 ### 6.11 Computers (runtimes)
 
-- Explains in one line: "A computer runs your agents. Install the daemon, sign it in with a token, and start it."
+- Explains in one line: "A computer runs your agents. Install the program, run orchestragent login, and start it."
 - Table grouped by computer: computer name, OS, daemon version, last seen, then one row per provider: provider label,
   CLI version, state lozenge (Online / Offline / CLI missing / Not signed in), sandbox indicator, "full access
   allowed" yes/no, agents using it.
+- Each of **my** computers also shows "Connected" date and "Last used", and a **Disconnect** action (danger, in a row
+  menu) with a confirmation: "Disconnect minh-workstation? It stops picking up work until you run orchestragent
+  login on it again." A computer that is connected but never started shows "Connected, not started yet: run
+  orchestragent start". Other members' computers show no Disconnect.
 - **Connect a computer** panel (also the empty state), a 3-step guide with copy buttons:
   1. Install: `curl -fsSL https://.../install.sh | sh` (tabs Linux / macOS / Windows (WSL)).
-  2. Create a token (button opens the token dialog) and run `orchestragent login`.
+  2. Run `orchestragent login` and approve the computer in the browser page that opens (on a server without a
+     browser, open the printed link on any device). No token to create or copy.
   3. Run `orchestragent doctor`, then `orchestragent start`. A live "Waiting for your computer..." indicator turns
      into "Connected: truong-laptop" when the daemon registers.
 
@@ -324,14 +339,29 @@ Errors: invalid name, duplicate name, missing frontmatter.
 - **Statuses:** list grouped by category (To do / In progress / Done) with colour dot, name, issue count, move up/down,
   edit, delete. Dialogs: create/edit (name, colour picker of 9 swatches, category); delete with "Move its issues to"
   select. Explanation of categories at the top.
-- **API tokens:** table (name, created, last used, revoke); "New token" dialog shows the token once with copy button
-  and a warning.
 - **Profile:** picture, name, bio, email (read only).
 
 ### 6.15 System pages
 
 - 404 page, generic error page with "Reload", "Invitation" acceptance page (workspace name, inviter, "Join workspace"),
-  expired invitation.
+  expired invitation, invitation for another address ("This invitation is for an@company.com. You are signed in as
+  an.personal@gmail.com." with "Sign out").
+
+### 6.16 Connect a computer (device approval, `/device`)
+
+Opened from the link `orchestragent login` prints (`/device?code=WDJB-MJHT`). Centred card (480 px) like sign-in. A
+signed-out visitor signs in with Google first and comes back here.
+
+- **Enter code** (only when the link has no code): "Enter the code shown in your terminal", one field `XXXX-XXXX`
+  (40 px, monospace, case and dash ignored), "Continue". Errors: "No pending request for this code", "Too many wrong
+  codes. Try again in 12 minutes."
+- **Approve:** title "Connect a computer to your account?"; computer name, system, CLI version, network address; the
+  code in large monospace ("Code in your terminal: WDJB-MJHT"); a warning notice: "Only approve if you ran
+  orchestragent login yourself just now. This computer will be able to run agents as you." Buttons **Approve**
+  (primary) and **Deny** (default). Opening the page never approves anything.
+- **Done:** "minh-workstation is connected. You can close this tab and go back to your terminal."
+- **Denied:** "Request denied. Nothing was connected."
+- **Expired or already used:** "This code expired. Run orchestragent login again."
 
 ## 7. Interaction rules
 
@@ -343,6 +373,8 @@ Errors: invalid name, duplicate name, missing frontmatter.
 - Contrast WCAG AA in both themes; never use colour alone (lozenges have text, the running dot has a tooltip and the
   bubble has text).
 - Respect reduced motion: no bouncing dots or slides.
+- Sessions renew silently. A "temporarily unavailable" answer shows an inline error with "Try again" and never signs
+  the person out; only an ended session leads to the sign-in page (with the page to come back to).
 - Times: relative under 7 days ("5 min ago"), full date after; tooltip with the exact time.
 
 ## 8. Sample data for mockups
@@ -367,4 +399,5 @@ In this order, light theme first, then dark theme for the first four:
 4. Agent form, both tabs, including the disabled "Full access" card (6.10).
 5. Run log dialog (6.8).
 6. Computers page with the connect guide (6.11).
-7. Sign in (6.1), Inbox (6.12), Usage (6.13), Settings pages (6.14), Agents (6.9), Projects (6.5).
+7. Sign in (6.1), Connect a computer (6.16), Inbox (6.12), Usage (6.13), Settings pages (6.14), Agents (6.9),
+   Projects (6.5).

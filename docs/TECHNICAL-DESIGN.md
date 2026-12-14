@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft, waiting for review |
-| Date | 2026-12-08 |
+| Date | 2026-12-08, sign-in and sessions revised 2026-12-13 |
 | Branch | `rebuild` |
 | Business rules | `docs/PRD.md` (features, limits, permissions, workflow). This document does not repeat them; it says how they are built. |
 | UI | `docs/UI-SPEC.md` |
@@ -11,7 +11,9 @@
 **Decided by the human:** Spring Boot built with Maven; Rust daemon/CLI; React + Vite with npm; providers Claude
 Code, Codex and Pi, extensible without server or frontend changes; every agent run sandboxed by the daemon; rewrite
 from scratch on this branch. Decided on 2026-12-08: **one Maven module packaged by layer** (T3) and the
-**repository layout** of section 3, whose structure rules are in `.claude/rules/`. **Everything else in this document is a proposal** until
+**repository layout** of section 3, whose structure rules are in `.claude/rules/`. Decided on 2026-12-13 (OpenSpec change
+`google-sign-in`): **Google-only sign-in, the access/refresh token model with a Redis revocation list, and the
+device-authorization login of the CLI** (sections 6, 7, 8.1). **Everything else in this document is a proposal** until
 approved.
 
 ## 1. Architecture
@@ -26,24 +28,29 @@ flowchart LR
     PG[(PostgreSQL)]
     S3[(S3: RustFS)]
     MAIL[SMTP / Mailpit]
+    RD[(Redis: revocation list,<br/>device requests, rate limits)]
   end
+  G[Google OpenID Connect]
   subgraph "User's computer"
     D[orchestragent daemon<br/>Rust]
     SB1[[Sandbox: claude]]
     SB2[[Sandbox: codex]]
     SB3[[Sandbox: pi]]
   end
-  FE -- session cookie --> API
+  FE -- "cookies oa_access / oa_refresh" --> API
+  FE -. sign-in redirect .-> G
+  API -- code exchange --> G
+  API --- RD
   API -- SSE --> FE
   API --- PG
   API --- S3
   API --- MAIL
-  D -- "HTTPS + API token (oat_...)" --> API
+  D -- "HTTPS + Bearer access token (JWT)" --> API
   D --> SB1 & SB2 & SB3
 ```
 
 - The server is **one Spring Boot app in one Maven module, packaged by layer**: `domain`, `application`,
-  `interfaces`, `infrastructure` (decided 2026-12-08). Business areas (identity, workspace, issue, agent, inbox) are
+  `presentation`, `infrastructure` (decided 2026-12-08). Business areas (identity, workspace, issue, agent, inbox) are
   sub-packages inside a layer; each area still owns a Postgres schema. Layer boundaries are checked by ArchUnit;
   Spring Modulith provides only the event publication registry.
 - The daemon only calls out to the server (polling and long-polling). The server never connects to a user's computer.
@@ -54,14 +61,16 @@ flowchart LR
 
 | Part | Choice |
 | --- | --- |
-| Backend | Java 21, Spring Boot 4.0.x, Spring Modulith 2.0.x, Spring Security, Spring Data JPA + `JdbcClient`, Flyway, PostgreSQL 17, Maven (wrapper `mvnw`) |
+| Backend | Java 21, Spring Boot 4.0.x, Spring Modulith 2.0.x, Spring Security, Spring Data JPA (native `INSERT ... ON CONFLICT` for writes that race), Flyway, PostgreSQL 17, Maven (wrapper `mvnw`) |
+| Sign-in and sessions | Spring Security OAuth2 client (Google OpenID Connect), JWT access and refresh tokens (Nimbus JOSE, HS256) |
+| Key-value store | Redis, no persistence: token revocation list, CLI device requests, rate limits (Spring Data Redis, Lettuce) |
 | File storage | S3 API (RustFS in development, MinIO Java SDK as the client) |
-| Backend tests | JUnit 5, AssertJ, MockMvc, Testcontainers, ArchUnit |
-| Daemon | Rust stable (edition 2024), `tokio`, `reqwest` (rustls), `serde`/`serde_json`, `clap`, `tracing`, `thiserror`/`anyhow` |
+| Backend tests | JUnit 5, AssertJ, MockMvc, Testcontainers (Postgres, Redis, RustFS, `navikt/mock-oauth2-server` as a fake Google), ArchUnit |
+| Daemon | Rust stable (edition 2024), `tokio`, `reqwest` (rustls), `serde`/`serde_json`, `clap`, `tracing`, `thiserror`/`anyhow`, `keyring` (OS keyring) |
 | Daemon tests | `cargo test`, `wiremock` (fake server), fake CLI binary crate `oa-fake-cli` |
 | Frontend | React 19, Vite, TypeScript strict, Tailwind + shadcn/ui, TanStack Query, TanStack Router or React Router, zod, dnd-kit, react-markdown |
 | Frontend tests | Vitest + Testing Library, MSW as the fake server |
-| E2E | Playwright with the `mock` provider |
+| E2E | Playwright with the `mock` provider and the fake Google (`mock-oauth2-server`) |
 | Daemon API contract | OpenAPI 3.1 (`contracts/daemon-api.yaml`) as the source of truth; contract tests in Java and Rust |
 
 ## 3. Repository layout (decided)
@@ -74,7 +83,7 @@ The skeleton folders exist on `rebuild`; the rules for what goes where are in `.
 .github/workflows/      CI
 backend/                ONE Maven module (pom.xml, mvnw)
   src/main/java/com/orchestragent/
-    domain/ application/ interfaces/ infrastructure/
+    domain/ application/ presentation/ infrastructure/
   src/main/resources/db/migration/<schema>/
 cli/                    Rust workspace (Cargo.toml)
   crates/orchestragent/        binary: commands, daemon loop
@@ -95,10 +104,11 @@ docs/                   PRD, technical design, UI spec, provider guide
 docker-compose.yml      Postgres, Mailpit, RustFS
 ```
 
-The backend is packaged by layer: `domain` (business rules, plain Java: no Spring, no JPA), `application` (use
-cases, ports), `interfaces` (browser REST API, daemon API, event listeners, scheduled jobs: everything that calls
-into the application) and `infrastructure` (persistence, security, storage, mail, SSE hub, configuration).
-Dependencies point inwards (`interfaces` → `application` → `domain` ← `infrastructure`). Business areas are
+The backend is packaged by layer: `domain` (business rules and the interfaces between the layers, plain Java: no
+Spring, no JPA), `application` (use cases), `presentation` (browser REST API, daemon API, event listeners, scheduled jobs: everything that calls
+into the use cases) and `infrastructure` (persistence, security, storage, mail, SSE hub, configuration).
+`application`, `presentation` and `infrastructure` each depend on `domain` only and meet through its interfaces
+(`domain/<area>/interfaces/`); only `infrastructure/context` creates the application classes. Business areas are
 sub-packages inside `domain` and `application`; between areas the rule is "own schema, refer by ID, call the other
 area's application service or react to its event, never its repository" (`backend-structure.md`). Unlike v1 (four
 Gradle modules per context), the areas are not compile-time modules, so splitting one out later costs more. Crates depend on each other in one direction only: providers, the sandbox
@@ -261,7 +271,8 @@ With no usable driver, the daemon fails the task with `sandbox_unavailable`; it 
     read-only by default, read-write when the CLI must refresh tokens (T1).
   - Private `/tmp` (tmpfs). No host `/proc`, no real `/home`, no Docker socket, no ssh-agent socket.
 - **Environment:** cleared; only an allow-list is kept (`PATH`, `LANG`, `TERM`, plus the provider's declared
-  variables). The Orchestragent token never enters the sandbox.
+  variables). The computer's Orchestragent credentials never enter the sandbox: `<data>/credentials.json` is not
+  bound, and there is no session D-Bus (so no Secret Service) and no Keychain access.
 - **Network:** open in P0 (reported in the descriptor). P1 `allowlist`: the sandbox's only route out is an HTTP
   CONNECT proxy inside the daemon that allows the provider's hosts plus configured hosts (npm, crates.io, GitHub...).
 - **Resources:** run timeout, memory, process count (default 512), work folder size warning (5 GB); all configurable
@@ -272,14 +283,28 @@ With no usable driver, the daemon fails the task with `sandbox_unavailable`; it 
   (v1 rule).
 
 `orchestragent sandbox check` runs real escape attempts: read `~/.ssh`, write outside the work folder, leave a
-process running after the end, read another provider's credentials. All must fail. The same suite runs in CI on
+process running after the end, read another provider's credentials, read the computer's Orchestragent credentials
+(`<data>/credentials.json` and the OS keyring). All must fail. The same suite runs in CI on
 Linux and macOS.
 
 ## 6. Daemon CLI
 
-Commands: `login` (paste a token; stored in the OS keyring, or a 0600 file when there is none), `doctor`, `start`
-(foreground), `status`, `providers list`, `sandbox check`. P1: `service install` (`systemd --user` unit or `launchd`
-agent).
+Commands: `login`, `logout`, `whoami`, `doctor`, `start` (foreground), `status`, `providers list`, `sandbox check`.
+P1: `service install` (`systemd --user` unit or `launchd` agent).
+
+- **Credentials:** `{accessToken, refreshToken, accessExpiresAt, refreshExpiresAt, email}` per server URL, in the OS
+  keyring (service `orchestragent`, account = server URL), or in `<data>/credentials.json` (mode 0600, atomic write)
+  when there is no keyring (common over SSH and in WSL2). The machine ID (random UUID, not a secret) is a separate
+  file in `<data>`. No token in `config.json`, flags or environment variables.
+- **`login`** (OAuth 2.0 device authorization grant, section 8.1): `POST /api/auth/device`; open
+  `verificationUriComplete` with `xdg-open`/`open` (skipped without `DISPLAY`/`WAYLAND_DISPLAY` on Linux or under
+  SSH); print the link and the code; poll `/api/auth/device/token` at `interval` (+5 s on `slow_down`, backoff on
+  network errors) until it expires; send the stored refresh token as `previousRefreshToken`; store the new pair.
+- **Refresh:** one in-process mutex refreshes when the access token expires within 60 s, or once after a 401
+  `auth.token_expired`; on 409 `auth.refresh_superseded` reload the store and retry; a 401 from refresh means signed
+  out (`start` stops claiming, prints "Signed out: run orchestragent login"); a 503 keeps the tokens and retries.
+- **`logout`:** `POST /api/auth/token/revoke`, then delete the stored entry even when the server cannot be reached
+  (and say so). **`whoami`:** `GET /api/daemon/me`, then print email, name, server, computer and `refreshExpiresAt`.
 
 `start` registers one runtime per available provider in each of the user's workspaces, sends the descriptors, then
 polls for tasks. SIGINT/SIGTERM: stop claiming, give the running task a grace period, then cancel it and report
@@ -292,12 +317,24 @@ the worktree mounted.
 
 ## 7. Daemon API
 
-Everything under `/api/daemon/**` accepts only `Authorization: Bearer oat_...`: no cookies, no CSRF. Every endpoint
-checks that the runtime or task belongs to the token owner and that the owner is still a workspace member.
+Everything under `/api/daemon/**` accepts only `Authorization: Bearer <access token>` with `aud=machine` (section
+8.1): no cookies, no CSRF. Every endpoint checks that the runtime or task belongs to the token's user and that the
+user is still a workspace member.
+
+Sign-in endpoints used by the CLI (no session, no CSRF, no cookies; part of the same contract in `contracts/`):
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/daemon/me` | Check the token, list workspaces |
+| POST | `/api/auth/device` | Start a connection request `{machineId, hostname, os, cliVersion}` → `{deviceCode, userCode, verificationUri, verificationUriComplete, expiresIn: 600, interval: 5}` |
+| POST | `/api/auth/device/token` | `{deviceCode, previousRefreshToken?}` → the token pair once; else `device.authorization_pending`, `device.slow_down`, `device.access_denied`, `device.expired` |
+| POST | `/api/auth/token/refresh` | `{refreshToken}` → a new pair (rotation) |
+| POST | `/api/auth/token/revoke` | `{refreshToken}` → revoke the family and forget the computer (`logout`) |
+
+Daemon API:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/daemon/me` | Check the token; account, computer and workspaces (used by `whoami` and `start`) |
 | PUT | `/api/daemon/runtimes` | Register or update a runtime (machine, provider, descriptor); idempotent on `machineId + provider + workspace` |
 | POST | `/api/daemon/runtimes/heartbeat` | Heartbeat for all runtimes of the machine; renews leases; returns cancel requests |
 | POST | `/api/daemon/tasks/claim` | Long-poll up to 25 s; returns the task with issue, comments, attachments, agent settings, skills, teammate names |
@@ -312,13 +349,12 @@ The contract is versioned (`X-OA-Protocol: 1`); the server refuses a daemon that
 
 ## 8. Server internals
 
-- **Schemas:** `identity` (users, login_codes, api_tokens), `workspace` (workspaces, members, invitations), `issue`
+- **Schemas:** `identity` (users, machines), `workspace` (workspaces, members, invitations), `issue`
   (projects, statuses, issues, comments, attachments), `agent` (runtimes, runtime_capabilities, agents, skills,
   tasks, task_events), `inbox` (notifications). Flyway location per schema; migration order platform, identity,
   workspace, issue, agent, inbox. No foreign keys or joins across schemas. Never edit a merged migration.
 - **IDs:** UUIDv7 generated in the application.
-- **Auth:** JWT in the HttpOnly cookie `oa_session`, CSRF double-submit cookie; a separate filter chain for the
-  daemon API. API tokens stored as hashes.
+- **Auth:** see 8.1.
 - **Events:** integration events through the Spring Modulith event publication registry (transactional outbox);
   listeners idempotent by source event ID.
 - **Tasks:** states `queued, dispatched, running, completed, failed, cancelled`; partial unique index for one queued
@@ -334,10 +370,55 @@ The contract is versioned (`X-OA-Protocol: 1`); the server refuses a daemon that
   downloads `application/octet-stream` + `Content-Disposition: attachment` + `nosniff` + CSP sandbox + `no-store`;
   a scheduled sweeper deletes stale drafts.
 
+### 8.1 Sign-in, tokens and revocation
+
+Business rules are in PRD section 5 and 14; the full design and its alternatives are in the OpenSpec change
+`google-sign-in` (`design.md`).
+
+- **Google sign-in:** Spring Security `oauth2Login()` (state, nonce, PKCE, ID token checks). No HTTP session: the
+  pending authorization request is kept in a signed 10-minute cookie, and the success handler issues the web token
+  pair instead of a Spring session. Issuer from `AUTH_OIDC_ISSUER_URI` (default Google, the fake in dev and tests).
+  The account key is Google's `sub`; `email_verified` must be true; `AUTH_ALLOWED_DOMAINS` (empty = any) is checked
+  at sign-in and at every refresh. `returnTo` must be a same-origin path. Errors go to `/sign-in?error=cancelled|
+  unverified_email|domain_not_allowed`. Vite proxies `/oauth2/**` and `/login/oauth2/**` in development.
+- **Tokens:** JWT, HS256, key `JWT_SECRET` (the app refuses to start without it), header `kid`. Claims `iss`,
+  `sub`, `aud` (`web` | `machine`), `typ` (`access` | `refresh`), `jti` (one per token), `fid` (family, fixed
+  from the sign-in or login), `mid` (`machines.id`, machine tokens only), `iat`, `exp`; leeway 30 s. Access 15 minutes;
+  refresh 7 days from issue, a new one at every refresh, no maximum. Web: cookies `oa_access` (`Path=/api`) and
+  `oa_refresh` (`Path=/api/auth`), HttpOnly, `SameSite=Lax`, `Secure` outside dev; CSRF double-submit cookie on
+  writes. CLI: `Authorization: Bearer` on the daemon API, tokens in the body of `/api/auth/token/*`.
+- **Checking a request:** signature, `iss`, `exp`, `aud` and `typ` of the chain (`web` on `/api/**`, `machine`
+  on `/api/daemon/**`), then one Redis round trip: `blacklist:<jti>` and `family:<fid>` must be absent. Expired →
+  401 `auth.token_expired`; anything else → 401 `auth.unauthenticated`; Redis down → 503 `auth.unavailable`. SSE
+  streams are closed when their access token expires.
+- **Refresh and rotation:** web `POST /api/auth/refresh` (cookie, CSRF), CLI `POST /api/auth/token/refresh`.
+  `SET blacklist:<jti> "rotated:<now>" NX` decides which request rotates; a second request within 10 s gets 409
+  `auth.refresh_superseded` and retries; later, a replayed refresh token revokes `family:<fid>`. The user must still
+  exist and pass the domain check; a computer must still have its `machines` row (updates `last_seen_at`).
+- **Revocation:** web sign-out blacklists both `jti`; replay, `logout`, disconnect (`DELETE /api/me/machines/{id}`)
+  and a new login on the same `(user, machine_id)` revoke the family (and the last three delete or replace the
+  `machines` row). No "sign out everywhere" in v2.0.
+- **Device flow (CLI login):** state in Redis: `device:<sha256(deviceCode)>` and `usercode:<sha256(userCode)>`,
+  TTL 10 minutes. Browser endpoints `GET /api/auth/device/{userCode}`, `POST .../approve`, `POST .../deny` need a
+  web session; approve, deny and the single-use exchange are Lua scripts. The exchange upserts `machines` with a new
+  `fid` in one transaction and revokes the old one, plus `previousRefreshToken` (same `sub` only). Codes: 8 letters
+  from `BCDFGHJKLMNPQRSTVWXZ`, shown `XXXX-XXXX`, case and dashes ignored.
+- **Storage:** Postgres `identity.users` (`google_subject` unique, email not unique) and `identity.machines`
+  (`user_id`, `machine_id`, hostname, os, cli_version, `fid` unique, connected_at, last_seen_at; unique
+  `(user_id, machine_id)`); every table also has `created_at`, `created_by`, `updated_at`, `updated_by` (user ID or
+  `system`). Redis keys `blacklist:<jti>` (TTL = time left on the token), `family:<fid>` (7 days),
+  device keys (10 minutes), `ratelimit:<rule>:<key>`. **Redis has no persistence** (decided): after a restart,
+  signed-out web sessions can refresh again until they expire; computers stay protected by the `machines` check.
+- **Rate limits (Redis, fail closed):** `POST /api/auth/device` 20 per hour per IP; wrong connection codes 10 per hour
+  per account; device polling 1 per `interval`; refresh 300 per hour per IP.
+
 ## 9. Non-functional
 
-- **Security:** never log login codes, tokens, `Authorization` headers or CLI credential contents. Changes to
-  authentication, API tokens, the daemon API and the sandbox need human review.
+- **Security:** never log tokens, connection codes, `Authorization` headers, cookies or CLI credential contents; the
+  server keeps no copy of a token (only `jti`, `fid` and hashes). Changes to authentication, tokens, the daemon API
+  and the sandbox need human review.
+- **Availability:** when Redis cannot be reached, every authenticated request and every refresh answers 503
+  `auth.unavailable` (fail closed); clients keep their tokens and retry.
 - **Performance:** a 500-issue board loads under 1 s on a dev machine; daemon events reach the browser within 1 s;
   an idle daemon uses under 30 MB of RAM.
 - **Reliability:** every retryable daemon call is idempotent.
@@ -359,7 +440,9 @@ The contract is versioned (`X-OA-Protocol: 1`); the server refuses a daemon that
   (`oa-protocol`).
 - Every important rule needs proof that its test can fail: break the rule, see the test fail, restore (v1 practice).
   Report something as tested only when the command was run.
-- E2E: sign in → workspace → agent (mock provider) → assign → live log → answer comment → reply comment → resume →
+- Sign-in tests use the fake Google (`mock-oauth2-server`) and never call Google. At least one integration test stops
+  the Redis container and checks the 503 path.
+- E2E: sign in (fake Google) → workspace → agent (mock provider) → assign → live log → answer comment → reply comment → resume →
   move to Done.
 
 ## 11. Milestones
@@ -369,11 +452,11 @@ behaviour, and updated docs. AI agents do not commit; the human reviews and comm
 
 | Milestone | Content | Proof |
 | --- | --- | --- |
-| M0 | Maven skeleton, Cargo workspace, Vite with npm, docker-compose, CI | `./mvnw verify`, `cargo test`, `npm test` pass on the empty skeleton |
-| M1 | Platform + identity: ProblemDetail, security, email-code login, API tokens, profile, S3 | Sign in from the browser, create a token |
+| M0 | Maven skeleton, Cargo workspace, Vite with npm, docker-compose (Postgres, Mailpit, RustFS, Redis, fake Google), CI | `./mvnw verify`, `cargo test`, `npm test` pass on the empty skeleton |
+| M1 | Platform + identity: ProblemDetail, security, Google sign-in, access/refresh tokens and revocation, profile, S3 | Sign in from the browser through the fake Google; sign out; refresh after 15 minutes |
 | M2 | Workspaces, members, invitations; frontend shell (layout, sidebar, tokens, logo) | Invite a second user, change roles |
 | M3 | Projects, statuses, issues, board/list, markdown comments, SSE | Two tabs see each other's changes live |
-| M4 | Daemon API + task queue + `contracts/daemon-api.yaml` + minimal Rust daemon with the mock provider (`login`, `start`), `none` sandbox in tests only | Assign to a mock agent, watch the log, get the answer comment |
+| M4 | Daemon API + task queue + `contracts/daemon-api.yaml` + minimal Rust daemon with the mock provider (`login` by device flow, `logout`, `whoami`, `start`), the `machines` list, `none` sandbox in tests only | Assign to a mock agent, watch the log, get the answer comment |
 | M5 | Spike with the 3 real CLIs: record fixtures, confirm flags, resume, skill folders, credential files, network hosts (ask first) | `docs/providers-findings.md` + fixtures |
 | M6 | Sandbox: `bwrap`, `seatbelt`, `sandbox check`, default policy; unconfined runs refused | Every escape attempt fails |
 | M7 | Providers `claude`, `codex`, `pi` + capability descriptors + dynamic agent form | The 3 providers pass with fake CLIs; one real run each (asked first) |
@@ -393,7 +476,7 @@ behaviour, and updated docs. AI agents do not commit; the human reviews and comm
   Codex with `--sandbox danger-full-access` for `full_access`, and keep Codex's own sandbox for
   `read_only`/`workspace_write` if M5 shows nesting works.
 - **T3. One Maven module or several:** decided 2026-12-08: one module, packages by layer (`domain`,
-  `application`, `interfaces`, `infrastructure`), layer rules checked by ArchUnit.
+  `application`, `presentation`, `infrastructure`), layer rules checked by ArchUnit.
 - **T4. v1 code:** decided: deleted from `rebuild` on 2026-12-08; read it with `git show main:<path>`.
 - **R1. CLI output formats change between versions.** Parsers skip unknown event kinds; fixtures per CLI version;
   `doctor` warns about untested versions.

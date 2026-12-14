@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "Another request already renewed this sign-in.",
+  "instance": "/api/auth/token/refresh",
+  "code": "auth.refresh_superseded"
+}
