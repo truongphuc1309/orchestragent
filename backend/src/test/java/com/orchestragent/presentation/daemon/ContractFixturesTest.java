@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The wire records of the server read and write exactly the shapes of contracts/fixtures (the Rust side reads the
- * same files in oa-protocol).
+ * same files in oa_protocol).
  */
 class ContractFixturesTest {
 

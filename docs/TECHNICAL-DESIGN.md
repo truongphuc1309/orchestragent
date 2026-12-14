@@ -67,7 +67,7 @@ flowchart LR
 | File storage | S3 API (RustFS in development, MinIO Java SDK as the client) |
 | Backend tests | JUnit 5, AssertJ, MockMvc, Testcontainers (Postgres, Redis, RustFS, `navikt/mock-oauth2-server` as a fake Google), ArchUnit |
 | Daemon | Rust stable (edition 2024), `tokio`, `reqwest` (rustls), `serde`/`serde_json`, `clap`, `tracing`, `thiserror`/`anyhow`, `keyring` (OS keyring) |
-| Daemon tests | `cargo test`, `wiremock` (fake server), fake CLI binary crate `oa-fake-cli` |
+| Daemon tests | `cargo test`, `wiremock` (fake server), fake CLI binary crate `oa_fake_cli` |
 | Frontend | React 19, Vite, TypeScript strict, Tailwind + shadcn/ui, TanStack Query, TanStack Router or React Router, zod, dnd-kit, react-markdown |
 | Frontend tests | Vitest + Testing Library, MSW as the fake server |
 | E2E | Playwright with the `mock` provider and the fake Google (`mock-oauth2-server`) |
@@ -87,15 +87,15 @@ backend/                ONE Maven module (pom.xml, mvnw)
   src/main/resources/db/migration/<schema>/
 cli/                    Rust workspace (Cargo.toml)
   crates/orchestragent/        binary: commands, daemon loop
-  crates/oa-protocol/          daemon API types
-  crates/oa-provider/          AgentProvider trait + registry
-  crates/oa-provider-claude/
-  crates/oa-provider-codex/
-  crates/oa-provider-pi/
-  crates/oa-provider-mock/
-  crates/oa-provider-manifest/ providers described by a TOML file
-  crates/oa-sandbox/           SandboxDriver trait + drivers
-  crates/oa-fake-cli/          test-only binary that pretends to be claude, codex or pi
+  crates/oa_protocol/          daemon API types
+  crates/oa_provider/          AgentProvider trait + registry
+  crates/oa_provider_claude/
+  crates/oa_provider_codex/
+  crates/oa_provider_pi/
+  crates/oa_provider_mock/
+  crates/oa_provider_manifest/ providers described by a TOML file
+  crates/oa_sandbox/           SandboxDriver trait + drivers
+  crates/oa_fake_cli/          test-only binary that pretends to be claude, codex or pi
 frontend/               Vite + React (package.json, package-lock.json)
   src/{app,pages,features/<feature>,shared/{api,ui,components,layouts,theme,lib}}/  __tests__/ (mirrors src/)
 contracts/              daemon-api.yaml, shared JSON fixtures
@@ -431,13 +431,13 @@ Business rules are in PRD section 5 and 14; the full design and its alternatives
 
 ## 10. Testing
 
-- Tests never call a real agent CLI. The **fake CLI** (the test-only crate `oa-fake-cli`, one binary that
+- Tests never call a real agent CLI. The **fake CLI** (the test-only crate `oa_fake_cli`, one binary that
   pretends to be any provider) replays real fixtures and scenarios (`hang`, `crash`, `huge-output`, `spawn-orphan`). Real-CLI tests run only
   with `ORCHESTRAGENT_RUN_REAL_<PROVIDER>=1`, and only after asking the user (they cost money).
 - Sandbox tests run for real on Linux (bwrap) and macOS (seatbelt) in CI; a machine without the driver skips them
   with a stated reason, never a silent pass.
 - Daemon API contract: JSON fixtures in `contracts/` are read by Java tests (controller serialisation) and Rust tests
-  (`oa-protocol`).
+  (`oa_protocol`).
 - Every important rule needs proof that its test can fail: break the rule, see the test fail, restore (v1 practice).
   Report something as tested only when the command was run.
 - Sign-in tests use the fake Google (`mock-oauth2-server`) and never call Google. At least one integration test stops

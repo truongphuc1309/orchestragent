@@ -114,16 +114,16 @@ Authentication, computer credentials and the daemon API need human review before
 
 ## 7. CLI
 
-- [x] 7.1 `oa-protocol` types for the device and token endpoints and their errors; verify a Rust test reads the
+- [x] 7.1 `oa_protocol` types for the device and token endpoints and their errors; verify a Rust test reads the
   `contracts/` fixtures.
 - [ ] 7.2 Credential store (keyring, 0600 file fallback, atomic write, per server URL) and the machine ID file; verify
   unit tests for both backends and the file mode.
-- [x] 7.3 `commands/login.rs` (design D8) including `previousRefreshToken`; verify tests against a wiremock fake
+- [x] 7.3 `commands/auth/login.rs` (design D8) including `previousRefreshToken`; verify tests against a wiremock fake
   server for success, denied, expired, slow_down and a dropped connection.
 - [ ] 7.4 Automatic refresh in the client (mutex, 60 s margin, retry after `auth.token_expired`, 409 reload, 401
   signs out, 503 backoff) and the daemon's signed-out stop; verify tests of the binary against the fake server for
   each path.
-- [x] 7.5 `commands/logout.rs` and `commands/whoami.rs`; verify tests for logout online and offline, whoami signed in,
+- [x] 7.5 `commands/auth/logout.rs` and `commands/me/whoami.rs`; verify tests for logout online and offline, whoami signed in,
   not signed in and revoked.
 - [ ] 7.6 `sandbox check` attempts to read `credentials.json` and the keyring from inside the sandbox; verify the
   check fails when the sandbox policy is loosened to allow either.

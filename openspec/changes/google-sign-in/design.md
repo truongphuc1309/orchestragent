@@ -11,7 +11,7 @@ approach:
   `/api/daemon/**` stay.
 - Backend is one Maven module packaged by layer; all of this belongs to the `identity` area and its schema
   (`.claude/rules/backend-structure.md`). The daemon API wire shapes live in `contracts/`, `presentation/daemon`
-  and `cli/crates/oa-protocol` and change together (`project-structure.md` rule 3).
+  and `cli/crates/oa_protocol` and change together (`project-structure.md` rule 3).
 - In development the browser talks to Vite, which proxies `/api` to Spring. Cookies set during the Google
   redirect must land on the same origin the SPA uses.
 - Tests never call Google, as they never call a real agent CLI.
@@ -202,7 +202,7 @@ fails on headless computers, two flows to maintain). Rejected by the user, as wa
   keyring (service `orchestragent`, account = server URL), or in `<data>/credentials.json` with mode 0600 when there
   is no keyring (common on SSH servers and WSL2). Writes are atomic (temporary file + rename). The machine ID is a
   separate, non-secret file in `<data>`. No token in `config.json`, flags or environment variables.
-- **login** (`commands/login.rs`): read or create the machine ID; `POST /api/auth/device`; open
+- **login** (`commands/auth/login.rs`): read or create the machine ID; `POST /api/auth/device`; open
   `verificationUriComplete` with `xdg-open` / `open` (skipped when `DISPLAY`/`WAYLAND_DISPLAY` are unset on
   Linux or under SSH); print link and code; poll at `interval` (+5 s on `slow_down`, backoff on network errors)
   until `expiresIn`; send the stored refresh token, if any, as `previousRefreshToken`; store the new pair; print

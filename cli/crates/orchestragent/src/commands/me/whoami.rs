@@ -3,9 +3,9 @@
 use std::process::ExitCode;
 use std::time::Duration;
 
-use super::NOT_SIGNED_IN;
 use crate::client::Api;
 use crate::client::session::{Session, SessionError};
+use crate::commands::NOT_SIGNED_IN;
 use crate::config::DataDir;
 use crate::config::credentials::CredentialStore;
 

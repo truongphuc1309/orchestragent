@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: |
     The API that the `orchestragent` CLI and daemon call. Implemented twice: by the server
-    (backend/src/main/java/com/orchestragent/presentation/daemon) and by the CLI (cli/crates/oa-protocol).
+    (backend/src/main/java/com/orchestragent/presentation/daemon) and by the CLI (cli/crates/oa_protocol).
     A change touches this file, both implementations and a fixture in contracts/fixtures/ in the same step,
     and needs human review.
 

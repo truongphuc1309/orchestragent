@@ -62,7 +62,7 @@ change rewrites them.
 - **Backend (`identity` area):** Google OpenID Connect sign-in, token issue, refresh, rotation and revocation,
   device authorization requests, the `machines` table, rate limits in Redis; migration `identity/V1` takes the new
   shape (nothing is merged yet, so no data migration). Sign-in needs no mail.
-- **Daemon API contract (`contracts/`, `oa-protocol`, `presentation/daemon`):** device, token refresh and token
+- **Daemon API contract (`contracts/`, `oa_protocol`, `presentation/daemon`):** device, token refresh and token
   revoke endpoints; the daemon API takes a Bearer access token instead of `oat_...`. Needs human review.
 - **CLI:** `orchestragent login` rewritten (no token prompt), automatic refresh, `logout`, `whoami`, a new
   check in `sandbox check`; a machine ID identifies the computer.

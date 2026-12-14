@@ -47,9 +47,9 @@ async fn main() -> ExitCode {
 async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     let data = DataDir::resolve()?;
     match cli.command {
-        Command::Login => commands::login::run(&data, cli.server.as_deref()).await,
-        Command::Logout => commands::logout::run(&data, cli.server.as_deref()).await,
-        Command::Whoami => commands::whoami::run(&data, cli.server.as_deref()).await,
+        Command::Login => commands::auth::login::run(&data, cli.server.as_deref()).await,
+        Command::Logout => commands::auth::logout::run(&data, cli.server.as_deref()).await,
+        Command::Whoami => commands::me::whoami::run(&data, cli.server.as_deref()).await,
     }
 }
 

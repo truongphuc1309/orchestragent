@@ -33,9 +33,11 @@ that the code alone does not explain.
   `contracts/**`), `frontend-structure.md` (`frontend/**`, `e2e/**`). Codex and Pi do not read `.claude/rules/`;
   `AGENTS.md` tells them to. My choices inside those rules (the user may change them): `*Test` unit / `*IT`
   integration (Surefire/Failsafe); crate dependency table (providers, sandbox, protocol independent, the binary
-  joins them); test-only crate `oa-fake-cli` instead of `tests/fake_clis`; frontend features import each other only
+  joins them); test-only crate `oa_fake_cli` instead of `tests/fake_clis`; frontend features import each other only
   through `index.ts`, `@/` alias; frontend feature folders `computer` and `run` (glossary) while server and daemon
-  API keep `runtime` and `task`; provider fixtures under `oa-provider-<id>/tests/fixtures/<cli-version>/`.
+  API keep `runtime` and `task`; provider fixtures under `oa_provider_<id>/tests/fixtures/<cli-version>/`.
+- **2026-12-15, decided by the user:** CLI crates are named with `_` (`oa_protocol`, was `oa-protocol`), and the eight empty
+  crates (`oa_provider*`, `oa_sandbox`, `oa_fake_cli`) were deleted; each comes back with its first real code.
 - Not decided yet (proposals in `TECHNICAL-DESIGN.md`, ask before relying on them): OpenAPI file in `contracts/` as
   the daemon API source of truth; sandbox
   drivers `bwrap` (Linux) / `seatbelt` (macOS) / `container` (P1); provider manifests in TOML; generic permission

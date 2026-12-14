@@ -1,1 +1,1 @@
-[{"name":"com.orchestragent.architecture.LayerRulesTest","comment":"The layer and naming rules of .claude/rules/backend-structure.md."}]
+[{"name":"com.orchestragent.presentation.daemon.ContractFixturesTest","comment":"The wire records of the server read and write exactly the shapes of contracts/fixtures (the Rust side reads the same files in oa_protocol)."}]

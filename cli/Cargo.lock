@@ -1431,45 +1431,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "oa-fake-cli"
-version = "0.1.0"
-
-[[package]]
-name = "oa-protocol"
+name = "oa_protocol"
 version = "0.1.0"
 dependencies = [
  "chrono",
  "serde",
  "serde_json",
 ]
-
-[[package]]
-name = "oa-provider"
-version = "0.1.0"
-
-[[package]]
-name = "oa-provider-claude"
-version = "0.1.0"
-
-[[package]]
-name = "oa-provider-codex"
-version = "0.1.0"
-
-[[package]]
-name = "oa-provider-manifest"
-version = "0.1.0"
-
-[[package]]
-name = "oa-provider-mock"
-version = "0.1.0"
-
-[[package]]
-name = "oa-provider-pi"
-version = "0.1.0"
-
-[[package]]
-name = "oa-sandbox"
-version = "0.1.0"
 
 [[package]]
 name = "once_cell"
@@ -1505,7 +1473,7 @@ dependencies = [
  "dirs",
  "gethostname",
  "keyring",
- "oa-protocol",
+ "oa_protocol",
  "reqwest",
  "serde",
  "serde_json",
