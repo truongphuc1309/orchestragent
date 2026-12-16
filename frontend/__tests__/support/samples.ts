@@ -3,6 +3,8 @@ export const SAMPLE_ME = {
   id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b5a69',
   email: 'ana@acme.dev',
   displayName: 'Ana Silva',
+  bio: 'Product manager',
+  avatarUrl: '/api/users/0193b9a2-7c1e-7d40-8a5e-2f1d3c4b5a69/avatar/0193b9a2-7c1e-7d40-8a5e-2f1d3c4b5b01',
 }
 
 export const SAMPLE_DEVICE_REQUEST = {

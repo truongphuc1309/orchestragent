@@ -17,8 +17,9 @@ export function UserAvatar({
   size?: AvatarSize
   className?: string
 }) {
-  const [broken, setBroken] = useState(false)
-  const showImage = Boolean(imageUrl) && !broken
+  // The address that failed, not just "failed": the next picture gets its own try.
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
+  const showImage = Boolean(imageUrl) && imageUrl !== brokenUrl
   return (
     <span
       role="img"
@@ -33,7 +34,7 @@ export function UserAvatar({
       )}
     >
       {showImage ? (
-        <img src={imageUrl ?? undefined} alt="" className="size-full object-cover" onError={() => setBroken(true)} />
+        <img src={imageUrl ?? undefined} alt="" className="size-full object-cover" onError={() => setBrokenUrl(imageUrl ?? null)} />
       ) : (
         <span aria-hidden="true">{initials(name)}</span>
       )}

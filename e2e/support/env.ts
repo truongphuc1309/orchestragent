@@ -15,11 +15,21 @@ if (!password) {
   throw new Error('Set DATABASE_PASSWORD (the password of the docker-compose Postgres) before running E2E.')
 }
 
+const storageAccessKey = process.env.STORAGE_ACCESS_KEY
+const storageSecretKey = process.env.STORAGE_SECRET_KEY
+if (!storageAccessKey || !storageSecretKey) {
+  throw new Error('Set STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY (the keys of the docker-compose RustFS) before running E2E.')
+}
+
 /** Environment of the backend under test: a fresh signing key per run, nothing read from .env. */
 export const backendEnv: Record<string, string> = {
   DATABASE_URL: `jdbc:postgresql://localhost:5432/${DATABASE}`,
   DATABASE_USERNAME: process.env.DATABASE_USERNAME || 'orchestragent',
   DATABASE_PASSWORD: password,
+  STORAGE_ENDPOINT: process.env.STORAGE_ENDPOINT || 'http://localhost:9000',
+  STORAGE_BUCKET: 'orchestragent-e2e',
+  STORAGE_ACCESS_KEY: storageAccessKey,
+  STORAGE_SECRET_KEY: storageSecretKey,
   REDIS_URL: `redis://localhost:6379/${REDIS_DATABASE}`,
   GOOGLE_CLIENT_ID: 'e2e-client',
   GOOGLE_CLIENT_SECRET: 'e2e-secret',

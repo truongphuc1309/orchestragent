@@ -9,6 +9,7 @@ import { ComputersPage } from '@/pages/computers/ComputersPage'
 import { ComponentsPage } from '@/pages/dev/ComponentsPage'
 import { NotFoundPage } from '@/pages/error/NotFoundPage'
 import { HomePlaceholderPage } from '@/pages/HomePlaceholderPage'
+import { ProfilePage } from '@/pages/profile/ProfilePage'
 
 vi.mock('@/app/layouts/RequireAuth', () => ({ RequireAuth: () => null }))
 vi.mock('@/pages/HomePlaceholderPage', () => ({ HomePlaceholderPage: () => null }))
@@ -16,6 +17,7 @@ vi.mock('@/pages/auth/SignInPage', () => ({ SignInPage: () => null }))
 vi.mock('@/pages/auth/DeviceApprovalPage', () => ({ DeviceApprovalPage: () => null }))
 vi.mock('@/pages/computers/ComputersPage', () => ({ ComputersPage: () => null }))
 vi.mock('@/pages/error/NotFoundPage', () => ({ NotFoundPage: () => null }))
+vi.mock('@/pages/profile/ProfilePage', () => ({ ProfilePage: () => null }))
 vi.mock('@/pages/dev/ComponentsPage', () => ({ ComponentsPage: () => null }))
 
 function elementType(route: RouteObject | undefined) {
@@ -33,6 +35,7 @@ describe('routes', () => {
     ['/', HomePlaceholderPage],
     ['/device', DeviceApprovalPage],
     ['/computers', ComputersPage],
+    ['/profile', ProfilePage],
   ])('puts %s behind the sign-in guard', (path, page) => {
     expect(guard?.path).toBeUndefined()
     expect(elementType(guard?.children?.find((route) => route.path === path))).toBe(page)

@@ -11,11 +11,15 @@ import com.orchestragent.domain.identity.interfaces.repository.IDeviceRequestSto
 import com.orchestragent.domain.identity.interfaces.repository.IMachineRepository;
 import com.orchestragent.domain.identity.interfaces.repository.IRevocationStore;
 import com.orchestragent.domain.identity.interfaces.repository.IUserRepository;
+import com.orchestragent.domain.identity.valueobject.Bio;
+import com.orchestragent.domain.identity.valueobject.DisplayName;
+import com.orchestragent.domain.identity.valueobject.ProfileChange;
 import com.orchestragent.domain.identity.valueobject.RevocationEntry;
 import com.orchestragent.domain.identity.valueobject.TokenClaims;
 import com.orchestragent.domain.shared.enums.ErrorKind;
 import com.orchestragent.domain.shared.exception.DomainException;
 import com.orchestragent.domain.shared.interfaces.gateway.IRateLimiter;
+import com.orchestragent.domain.shared.valueobject.Avatar;
 import com.orchestragent.domain.shared.valueobject.UserId;
 import java.time.Duration;
 import java.time.Instant;
@@ -104,6 +108,7 @@ public final class IdentityFakes {
 
     public static final class InMemoryUsers implements IUserRepository {
         public final Map<UserId, User> rows = new HashMap<>();
+        public boolean failAvatarChanges;
 
         @Override
         public Optional<User> findById(UserId id) {
@@ -119,10 +124,28 @@ public final class IdentityFakes {
         public User save(User user) {
             User existing = findByGoogleSubject(user.googleSubject()).orElse(null);
             User saved = existing == null ? user
-                    : new User(existing.id(), existing.googleSubject(), user.email(), user.displayName(),
-                    existing.createdAt());
+                    : new User(existing.id(), existing.googleSubject(), user.email(), existing.displayName(),
+                    existing.bio(), existing.avatar(), existing.createdAt());
             rows.put(saved.id(), saved);
             return saved;
+        }
+
+        @Override
+        public void updateProfile(UserId id, ProfileChange change) {
+            rows.computeIfPresent(id, (key, u) -> new User(u.id(), u.googleSubject(), u.email(),
+                    change.displayName().map(DisplayName::value).orElse(u.displayName()),
+                    change.bio().map(Bio::value).orElse(u.bio()), u.avatar(), u.createdAt()));
+        }
+
+        @Override
+        public Optional<Avatar> replaceAvatar(UserId id, Optional<Avatar> avatar) {
+            if (failAvatarChanges) {
+                throw new IllegalStateException("database down");
+            }
+            User u = rows.get(id);
+            rows.put(id, new User(u.id(), u.googleSubject(), u.email(), u.displayName(), u.bio(), avatar,
+                    u.createdAt()));
+            return u.avatar();
         }
 
         public User add(String subject, String email) {

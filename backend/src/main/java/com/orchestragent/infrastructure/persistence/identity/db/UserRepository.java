@@ -2,6 +2,10 @@ package com.orchestragent.infrastructure.persistence.identity.db;
 
 import com.orchestragent.domain.identity.entity.User;
 import com.orchestragent.domain.identity.interfaces.repository.IUserRepository;
+import com.orchestragent.domain.identity.valueobject.Bio;
+import com.orchestragent.domain.identity.valueobject.DisplayName;
+import com.orchestragent.domain.identity.valueobject.ProfileChange;
+import com.orchestragent.domain.shared.valueobject.Avatar;
 import com.orchestragent.domain.shared.valueobject.UserId;
 import com.orchestragent.infrastructure.persistence.CurrentActor;
 import java.time.Clock;
@@ -44,5 +48,19 @@ class UserRepository implements IUserRepository {
         rows.upsert(user.id().value(), user.googleSubject(), user.email(), user.displayName(), user.createdAt(),
                 clock.instant(), actor.id());
         return rows.findByGoogleSubject(user.googleSubject()).map(UserEntity::toDomain).orElseThrow();
+    }
+
+    @Override
+    public void updateProfile(UserId id, ProfileChange change) {
+        rows.updateProfile(id.value(), change.displayName().map(DisplayName::value).orElse(null),
+                change.bio().map(Bio::value).orElse(null), clock.instant(), actor.id());
+    }
+
+    @Override
+    public Optional<Avatar> replaceAvatar(UserId id, Optional<Avatar> avatar) {
+        Optional<Avatar> previous = rows.lockById(id.value()).orElseThrow().avatar();
+        rows.updateAvatar(id.value(), avatar.map(Avatar::id).orElse(null),
+                avatar.map(a -> a.type().mediaType()).orElse(null), clock.instant(), actor.id());
+        return previous;
     }
 }

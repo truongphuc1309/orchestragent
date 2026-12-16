@@ -1,8 +1,11 @@
-/** Up to two capital letters from a person's name: "Ana Silva" → "AS", "minh" → "M". */
+/**
+ * Two capital letters from a person's name: the first and last word ("Ana Silva" → "AS"), or the start of a one-word
+ * name ("minh" → "MI"). Counts whole characters, so a letter is never cut in half.
+ */
 export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  const first = words[0]?.[0] ?? '?'
-  const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : ''
+  const words = name.normalize('NFC').trim().split(/\s+/)
+  const [first = '?', next = ''] = words[0] ?? ''
+  const [last = ''] = words.length > 1 ? (words.at(-1) ?? '') : next
   return (first + last).toUpperCase()
 }
 

@@ -6,8 +6,12 @@ import com.orchestragent.domain.identity.enums.SignInRefusalReason;
 import com.orchestragent.domain.identity.valueobject.AllowedDomains;
 import com.orchestragent.domain.identity.valueobject.GoogleIdentity;
 import com.orchestragent.domain.identity.valueobject.ISignInResult;
+import com.orchestragent.domain.identity.valueobject.ProfileChange;
+import com.orchestragent.domain.shared.valueobject.Avatar;
 import com.orchestragent.support.IdentityFakes.InMemoryUsers;
 import com.orchestragent.support.MutableClock;
+import com.orchestragent.support.Pictures;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -44,6 +48,21 @@ class SignInServiceTest {
     }
 
     @Test
+    void aLaterSignInKeepsTheNameBioAndPictureThePersonChose() {
+        var first = (ISignInResult.SignedIn) signIn.googleSucceeded(
+                new GoogleIdentity("sub-1", "ada@old.com", true, "Ada Lovelace"));
+        users.updateProfile(first.user().id(), ProfileChange.of("Countess", "First programmer"));
+        Avatar avatar = Avatar.forUpload(Pictures.png("1"));
+        users.replaceAvatar(first.user().id(), Optional.of(avatar));
+        var again = (ISignInResult.SignedIn) signIn.googleSucceeded(
+                new GoogleIdentity("sub-1", "ada@new.com", true, "Ada Lovelace"));
+        assertThat(again.user().email()).isEqualTo("ada@new.com");
+        assertThat(again.user().displayName()).isEqualTo("Countess");
+        assertThat(again.user().bio()).isEqualTo("First programmer");
+        assertThat(again.user().avatar()).contains(avatar);
+    }
+
+    @Test
     void theAccountFollowsTheGoogleSubjectWhenTheEmailChanges() {
         var first = (ISignInResult.SignedIn) signIn.googleSucceeded(
                 new GoogleIdentity("sub-1", "ada@old.com", true, "Ada"));
@@ -51,7 +70,8 @@ class SignInServiceTest {
                 new GoogleIdentity("sub-1", "ada@new.com", true, "Ada L."));
         assertThat(second.user().id()).isEqualTo(first.user().id());
         assertThat(second.user().email()).isEqualTo("ada@new.com");
-        assertThat(second.user().displayName()).isEqualTo("Ada L.");
+        // Only the email follows Google (OpenSpec change user-profile): the name belongs to the person.
+        assertThat(second.user().displayName()).isEqualTo("Ada");
         assertThat(users.rows).hasSize(1);
     }
 

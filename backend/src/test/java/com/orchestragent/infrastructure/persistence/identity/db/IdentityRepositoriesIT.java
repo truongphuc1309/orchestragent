@@ -7,12 +7,16 @@ import com.orchestragent.domain.identity.entity.User;
 import com.orchestragent.domain.identity.interfaces.repository.IMachineRepository;
 import com.orchestragent.domain.identity.interfaces.repository.IMachineRepository.Connected;
 import com.orchestragent.domain.identity.interfaces.repository.IUserRepository;
+import com.orchestragent.domain.identity.valueobject.ProfileChange;
 import com.orchestragent.domain.shared.util.IdUtil;
+import com.orchestragent.domain.shared.valueobject.Avatar;
 import com.orchestragent.domain.shared.valueobject.UserId;
 import com.orchestragent.support.IntegrationTest;
+import com.orchestragent.support.Pictures;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
@@ -31,7 +35,7 @@ class IdentityRepositoriesIT extends IntegrationTest {
     private static final Instant T0 = Instant.parse("2026-12-01T10:00:00.123456Z");
 
     @Test
-    void savingAKnownGoogleAccountKeepsItsIdAndCreationTimeAndTakesTheNewEmailAndName() {
+    void savingAKnownGoogleAccountTakesTheNewEmailAndKeepsEverythingElse() {
         String subject = "sub-" + UUID.randomUUID();
         User first = users.save(new User(new UserId(IdUtil.newV7()), subject, "ada@example.com", "Ada", T0));
         User again = users.save(new User(new UserId(IdUtil.newV7()), subject, "ada@new.example", "Ada L.",
@@ -40,10 +44,52 @@ class IdentityRepositoriesIT extends IntegrationTest {
         assertThat(again.id()).isEqualTo(first.id());
         assertThat(again.createdAt()).isEqualTo(T0);
         assertThat(again.email()).isEqualTo("ada@new.example");
-        assertThat(again.displayName()).isEqualTo("Ada L.");
+        // Only the email follows Google (OpenSpec change user-profile): the name belongs to the person.
+        assertThat(again.displayName()).isEqualTo("Ada");
         assertThat(users.findById(first.id())).contains(again);
         assertThat(users.findByGoogleSubject(subject)).contains(again);
         assertThat(users.findByGoogleSubject("sub-unknown-" + UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void signInProfileAndPictureEachLeaveTheOthersAlone() {
+        UserId ada = user();
+        String subject = users.findById(ada).orElseThrow().googleSubject();
+        Avatar avatar = Avatar.forUpload(Pictures.webp("1"));
+
+        assertThat(users.findById(ada).orElseThrow().bio()).isEmpty();
+        assertThat(users.replaceAvatar(ada, Optional.of(avatar))).isEmpty();
+        users.updateProfile(ada, ProfileChange.of("Countess", "First\nprogrammer"));
+        users.save(new User(new UserId(IdUtil.newV7()), subject, "new@example.com", "Google Name", T0));
+
+        User stored = users.findById(ada).orElseThrow();
+        assertThat(stored.displayName()).isEqualTo("Countess");
+        assertThat(stored.bio()).isEqualTo("First\nprogrammer");
+        assertThat(stored.avatar()).contains(avatar);
+        assertThat(stored.email()).isEqualTo("new@example.com");
+
+        users.updateProfile(ada, ProfileChange.of(null, ""));
+        assertThat(users.findById(ada).orElseThrow().displayName()).isEqualTo("Countess");
+        assertThat(users.findById(ada).orElseThrow().bio()).isEmpty();
+        users.updateProfile(ada, ProfileChange.of("Ada", null));
+        assertThat(users.replaceAvatar(ada, Optional.empty())).contains(avatar);
+        assertThat(users.findById(ada).orElseThrow().avatar()).isEmpty();
+        assertThat(users.findById(ada).orElseThrow().displayName()).isEqualTo("Ada");
+    }
+
+    @Test
+    void picturesChangedAtOnceEachReplaceADifferentOne() {
+        UserId ada = user();
+        Avatar original = Avatar.forUpload(Pictures.png("0"));
+        users.replaceAvatar(ada, Optional.of(original));
+
+        List<Avatar> replaced = IntStream.range(0, 6)
+                .mapToObj(i -> CompletableFuture.supplyAsync(() -> users.replaceAvatar(ada,
+                        Optional.of(Avatar.forUpload(Pictures.png("" + i))))))
+                .toList().stream().map(CompletableFuture::join).map(Optional::orElseThrow).toList();
+
+        // Without the row lock two of them could both replace the original, and one file would never be deleted.
+        assertThat(replaced).doesNotHaveDuplicates().contains(original);
     }
 
     @Test

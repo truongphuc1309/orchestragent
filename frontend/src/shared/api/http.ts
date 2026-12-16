@@ -4,7 +4,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export type SendOptions = {
   method?: HttpMethod
-  /** Sent as JSON. Leave it out for requests without a body. */
+  /** Sent as JSON; a FormData (file upload) goes as it is. Leave it out for requests without a body. */
   body?: unknown
 }
 
@@ -26,7 +26,9 @@ export function readCookie(name: string): string | null {
  */
 export async function send(path: string, { method = 'GET', body }: SendOptions = {}): Promise<Response> {
   const headers = new Headers({ Accept: 'application/json, application/problem+json' })
-  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  // The browser writes the Content-Type of a FormData itself: only it knows the boundary between the parts.
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json')
   if (WRITES.has(method)) {
     const token = readCookie('XSRF-TOKEN')
     if (token !== null) headers.set('X-XSRF-TOKEN', token)
@@ -36,7 +38,7 @@ export async function send(path: string, { method = 'GET', body }: SendOptions =
       method,
       headers,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
     throw new ApiError({ status: 0, code: 'network.unreachable', detail: 'The server could not be reached.' })

@@ -366,8 +366,9 @@ The contract is versioned (`X-OA-Protocol: 1`); the server refuses a daemon that
 - **Realtime:** `GET /api/workspaces/{id}/events` (SSE); events name what changed and the client refetches; a real
   `heartbeat` event; the client treats 60 s of silence as a dead connection.
 - **Errors:** RFC 7807 `ProblemDetail` from one `@RestControllerAdvice`; outsiders get 404.
-- **Files:** objects `issue/attachments/{issueId}/{attachmentId}`, `identity/avatars/...`, `agent/avatars/...`;
-  downloads `application/octet-stream` + `Content-Disposition: attachment` + `nosniff` + CSP sandbox + `no-store`;
+- **Files:** one port, `IFileStorage` (S3; the bucket is created when a write finds none, a failure is 503
+  `storage.unavailable`, the server starts without a store). Objects `issue/attachments/{issueId}/{attachmentId}`,
+  `identity/avatars/{userId}/{avatarId}`, `agent/avatars/...`; attachment downloads `application/octet-stream` + `Content-Disposition: attachment` + `nosniff` + CSP sandbox + `no-store`;
   a scheduled sweeper deletes stale drafts.
 
 ### 8.1 Sign-in, tokens and revocation
@@ -403,7 +404,7 @@ Business rules are in PRD section 5 and 14; the full design and its alternatives
   web session; approve, deny and the single-use exchange are Lua scripts. The exchange upserts `machines` with a new
   `fid` in one transaction and revokes the old one, plus `previousRefreshToken` (same `sub` only). Codes: 8 letters
   from `BCDFGHJKLMNPQRSTVWXZ`, shown `XXXX-XXXX`, case and dashes ignored.
-- **Storage:** Postgres `identity.users` (`google_subject` unique, email not unique) and `identity.machines`
+- **Storage:** Postgres `identity.users` (`google_subject` unique, email not unique; profile columns in 8.2) and `identity.machines`
   (`user_id`, `machine_id`, hostname, os, cli_version, `fid` unique, connected_at, last_seen_at; unique
   `(user_id, machine_id)`); every table also has `created_at`, `created_by`, `updated_at`, `updated_by` (user ID or
   `system`). Redis keys `blacklist:<jti>` (TTL = time left on the token), `family:<fid>` (7 days),
@@ -411,6 +412,21 @@ Business rules are in PRD section 5 and 14; the full design and its alternatives
   signed-out web sessions can refresh again until they expire; computers stay protected by the `machines` check.
 - **Rate limits (Redis, fail closed):** `POST /api/auth/device` 20 per hour per IP; wrong connection codes 10 per hour
   per account; device polling 1 per `interval`; refresh 300 per hour per IP.
+
+### 8.2 Profile and pictures
+
+Business rules are in PRD section 5; the full design is in the OpenSpec change `user-profile` (`design.md`).
+
+- **Columns** of `identity.users` (migration V3): `bio` (at most 500), `avatar_id` and `avatar_type` (both or neither).
+  Three writers, each with its own columns: sign-in (`email` only on an existing account), profile (`display_name`,
+  `bio`), picture (`avatar_*`, row locked first, returns the previous picture so its file can be deleted).
+- **Endpoints:** `GET` / `PATCH /api/me` (`displayName`, `bio`), `PUT` (multipart part `file`) / `DELETE /api/me/avatar`,
+  all answering the profile; `GET /api/users/{userId}/avatar/{avatarId}` for any signed-in person, current picture only,
+  else 404. Picture answers carry the checked type, `nosniff`, a CSP sandbox and a private, immutable cache (a new
+  upload has a new ID).
+- **Upload:** type decided from the first bytes (PNG, JPEG, WebP), at most 2 MB (`400 avatar.too_large`); the servlet
+  refuses files over 10 MB (`413 upload.too_large`). The browser crops to a 512 x 512 PNG; the server does not decode
+  pictures and does not trust the browser's checks.
 
 ## 9. Non-functional
 

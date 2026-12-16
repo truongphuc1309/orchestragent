@@ -6,7 +6,7 @@ streams its progress back and posts the result as a comment.
 
 This branch (`rebuild`) is the v2 rewrite. What exists so far: the build skeletons of the three parts, Google sign-in,
 browser sessions, the connection of a computer by approving it in the browser (device flow), the connected-computers
-list. Business requirements: `docs/PRD.md`; technical design: `docs/TECHNICAL-DESIGN.md`; UI: `docs/UI-SPEC.md`.
+list, and the profile page (name, about text, picture). Business requirements: `docs/PRD.md`; technical design: `docs/TECHNICAL-DESIGN.md`; UI: `docs/UI-SPEC.md`.
 
 | Part | Folder | Stack |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ addresses of that domain may sign in.
 
 ### Environment variables
 
-Every variable is listed with a comment in `.env.example`. The ones of sign-in:
+Every variable is listed with a comment in `.env.example`. The ones of sign-in and file storage:
 
 | Variable | Meaning |
 | --- | --- |
@@ -74,6 +74,11 @@ Every variable is listed with a comment in `.env.example`. The ones of sign-in:
 | `APP_BASE_URL` | Public address of the web app (redirect URI, the link printed by `orchestragent login`). |
 | `JWT_SECRET` | At least 32 random bytes; signs access and refresh tokens. The server refuses to start without it. |
 | `REDIS_URL` | Redis holding revoked tokens, CLI connection requests and rate limits. |
+| `STORAGE_ENDPOINT`, `STORAGE_BUCKET` | Address of the S3 store (RustFS in docker-compose) and the bucket for files. The server creates the bucket when it is missing. |
+| `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | Keys of the store. |
+
+The store holds profile pictures. Without it the server still starts and people can sign in and edit their name; only
+uploading and showing pictures fails (503 `storage.unavailable`, the app shows the person's initials).
 
 Redis runs **without persistence on purpose**: it only holds short-lived data. When Redis is down the server answers
 503 (it never lets a token through unchecked) and nobody is signed out; when it comes back everything continues.
@@ -106,9 +111,11 @@ cd cli && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -
 ```
 
 End-to-end tests run the real server jar and Vite on their own ports (18080, 15173), their own database
-(`orchestragent_e2e`, recreated each run) and Redis database 15, against the fake Google. With docker-compose running:
+(`orchestragent_e2e`, recreated each run), Redis database 15 and storage bucket (`orchestragent-e2e`), against the fake
+Google. With docker-compose running:
 
 ```bash
 cd e2e && npm install && npx playwright install chromium
-DATABASE_PASSWORD=<the password from .env> npm test     # E2E_SKIP_BUILD=1 reuses backend/target/*.jar
+set -a; . ../.env; set +a     # E2E needs DATABASE_PASSWORD, STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY
+npm test                      # E2E_SKIP_BUILD=1 reuses backend/target/*.jar
 ```

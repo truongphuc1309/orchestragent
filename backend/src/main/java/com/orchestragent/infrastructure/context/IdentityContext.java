@@ -2,6 +2,7 @@ package com.orchestragent.infrastructure.context;
 
 import com.orchestragent.application.identity.DeviceAuthorizationService;
 import com.orchestragent.application.identity.MachineService;
+import com.orchestragent.application.identity.ProfileService;
 import com.orchestragent.application.identity.SessionService;
 import com.orchestragent.application.identity.SignInService;
 import com.orchestragent.application.identity.TokenService;
@@ -12,6 +13,7 @@ import com.orchestragent.domain.identity.interfaces.repository.IRevocationStore;
 import com.orchestragent.domain.identity.interfaces.repository.IUserRepository;
 import com.orchestragent.domain.identity.interfaces.service.IDeviceAuthorizationService;
 import com.orchestragent.domain.identity.interfaces.service.IMachineService;
+import com.orchestragent.domain.identity.interfaces.service.IProfileService;
 import com.orchestragent.domain.identity.interfaces.service.ISessionService;
 import com.orchestragent.domain.identity.interfaces.service.ISignInService;
 import com.orchestragent.domain.identity.interfaces.service.ITokenService;
@@ -19,6 +21,7 @@ import com.orchestragent.domain.identity.interfaces.service.IUserService;
 import com.orchestragent.domain.identity.policy.SignInLimits;
 import com.orchestragent.domain.identity.valueobject.AllowedDomains;
 import com.orchestragent.domain.shared.interfaces.gateway.IRateLimiter;
+import com.orchestragent.domain.shared.interfaces.repository.IFileStorage;
 import com.orchestragent.domain.shared.util.IdUtil;
 import com.orchestragent.infrastructure.security.AuthProperties;
 import com.orchestragent.infrastructure.security.JwtTokenCodec;
@@ -74,6 +77,11 @@ public class IdentityContext {
     @Bean
     IUserService userService(IUserRepository users) {
         return new UserService(users);
+    }
+
+    @Bean
+    IProfileService profileService(IUserRepository users, IFileStorage files) {
+        return new ProfileService(users, files);
     }
 
     @Bean

@@ -47,6 +47,13 @@ describe('UserAvatar', () => {
     expect(colourOf(screen.getByRole('img'))).toHaveLength(1)
   })
 
+  it('tries again with the next picture after one that could not load', () => {
+    const { container, rerender } = render(<UserAvatar name="Ana Silva" imageUrl="/api/users/1/avatar/2" />)
+    fireEvent.error(container.querySelector('img') ?? document.body)
+    rerender(<UserAvatar name="Ana Silva" imageUrl="/api/users/1/avatar/3" />)
+    expect(container.querySelector('img')).toHaveAttribute('src', '/api/users/1/avatar/3')
+  })
+
   it('treats an empty picture address as no picture', () => {
     const { container } = render(<UserAvatar name="Ana Silva" imageUrl="" />)
     expect(container.querySelector('img')).toBeNull()

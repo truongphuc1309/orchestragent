@@ -13,7 +13,7 @@ The screens and the component set are drawn in a **Claude Design canvas**:
   (`read_artifact`, `list_files`, `read_file`, `list_assets`, `read_asset`; the stylesheet with every token value
   is an asset of the canvas).
 - **Pages:** 1 Components · 2 Issue detail · 3 My Issues · 4 Agent form · 5 Run log and computers · 6 Sign in, Inbox,
-  Usage · 7 Settings, Agents, Projects.
+  Usage · 7 Settings, Agents, Projects · 8 Interactive prototype · 9 Profile.
 - **Not on the canvas yet (2026-12-13, OpenSpec change `google-sign-in`):** the Google sign-in screen (6.1), the
   device approval page (6.16) and the connected-computers part of the Computers page (6.11). The canvas still shows
   the old email-code sign-in and the API tokens page; this document wins on behaviour until the canvas is updated.
@@ -142,7 +142,7 @@ Lockup: mark + "Orchestragent" in the UI font, semibold.
 | Button | Variants: primary (teal), default (secondary grey), subtle (no background until hover), danger, link. Sizes 32 px and 24 px. Icon-only buttons are square with a tooltip. Loading state shows a spinner and keeps the width. |
 | Input, Textarea, Select, Combobox | 32 px, 2 px `ring` focus ring, error text in `destructive` under the field. Combobox for assignee (people and agents in two groups). |
 | Lozenge | Uppercase 11–12 px bold text, tones from 3.1. Used for statuses, task states, roles, runtime state. |
-| Avatar | Person: photo or initials on a coloured circle. **Agent: photo or a bot icon, with a 2 px violet ring** and a tiny violet badge with the provider initial on hover cards. Sizes 16, 24, 32, 48, 96 px. |
+| Avatar | Person: photo, or two letters of the name on a coloured circle ("Ana Silva" → AS, "minh" → MI). **Agent: photo or a bot icon, with a 2 px violet ring** and a tiny violet badge with the provider initial on hover cards. Sizes 16, 20, 24, 32, 48, 80, 96 px. |
 | Actor chip | Avatar + name. Agents show a small "Agent" discovery lozenge after the name in detailed contexts. |
 | Priority icon | Bars/arrow icon in the priority colour, with label in menus. |
 | Status lozenge / status dot | Status uses its own chosen colour (9 colours). The dot is used in compact places (board column header, menus). |
@@ -339,7 +339,17 @@ Errors: invalid name, duplicate name, missing frontmatter.
 - **Statuses:** list grouped by category (To do / In progress / Done) with colour dot, name, issue count, move up/down,
   edit, delete. Dialogs: create/edit (name, colour picker of 9 swatches, category); delete with "Move its issues to"
   select. Explanation of categories at the top.
-- **Profile:** picture, name, bio, email (read only).
+- **Profile** (canvas page 9; until workspaces exist it lives at `/profile`, opened from the account menu), at most
+  720 px wide:
+  - Card: avatar (80 px) with **Change** and, only when there is an uploaded picture, **Remove**; "PNG, JPG or WebP, up
+    to 2 MB."; **Name** ("Name is required."); **Email**, read only on the muted colour, "Comes from your Google
+    account." (this note is not on the canvas); **About you** (4 rows, "Shown on your profile to other members."); **Save changes**
+    (toast "Profile saved"). A picture change is saved at once and leaves typed text alone.
+  - **Edit avatar** dialog (560 px), after a file is chosen: the picture behind a 300 px round frame on black, dimmed
+    outside the frame; drag or arrow keys move it, slider, - / + or the wheel zoom it, a button rotates it by a quarter
+    turn; it always fills the frame. Footer: Reset on the left, Cancel and Save on the right (toast "Avatar updated").
+  - **Dangerous Section** (danger border): "Delete Account", "Permanently deletes your account and all your data. This
+    cannot be undone.", a disabled danger button and the text "Not available yet."
 
 ### 6.15 System pages
 

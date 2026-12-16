@@ -3,7 +3,7 @@ import { BACKEND_URL, WEB_PORT, WEB_URL } from './support/env.ts'
 
 /**
  * End-to-end stories through the real app: backend jar, Vite dev server, the fake Google of docker-compose.
- * Start docker-compose first (postgres, redis, mock-oidc) and set DATABASE_PASSWORD; see README.
+ * Start docker-compose first (postgres, redis, rustfs, mock-oidc), set DATABASE_PASSWORD and the STORAGE_* keys; see README.
  * Chrome: the installed Google Chrome when E2E_CHROME=1, otherwise Playwright's Chromium (`npx playwright install chromium`).
  */
 export default defineConfig({

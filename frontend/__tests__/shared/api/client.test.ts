@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { apiRequest, apiSend } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/errors'
 import { goTo } from '@/shared/api/location'
-import { noContent, problem, server } from '../../support/server'
+import { apiUrl, noContent, problem, server } from '../../support/server'
 
 vi.mock('@/shared/api/location', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/api/location')>()),
@@ -164,6 +164,21 @@ describe('apiSend', () => {
     await apiSend('/api/thing', { method: 'POST', body: { name: 'x' } })
     expect(bodies).toEqual([{ name: 'x' }, { name: 'x' }])
     expect(refreshes).toBe(1)
+  })
+
+  it('sends a file again after a refresh', async () => {
+    const answers = [problem(401, 'auth.token_expired'), noContent(), noContent()]
+    const sent = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answers.shift() ?? noContent())
+    const form = new FormData()
+    form.set('file', new File(['picture'], 'me.png', { type: 'image/png' }))
+    await apiSend('/api/thing', { method: 'PUT', body: form })
+    const calls = sent.mock.calls.map(([url, init]) => [String(url), init?.body])
+    sent.mockRestore()
+    expect(calls).toEqual([
+      [apiUrl('/api/thing'), form],
+      [apiUrl('/api/auth/refresh'), undefined],
+      [apiUrl('/api/thing'), form],
+    ])
   })
 
   it('throws a failed write', async () => {

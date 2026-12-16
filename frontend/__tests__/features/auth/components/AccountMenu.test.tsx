@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountMenu } from '@/features/auth/components/AccountMenu'
@@ -7,7 +8,7 @@ import { useMe, useSignOut } from '@/features/auth/hooks'
 import { UserAvatar } from '@/shared/components/UserAvatar'
 import { SAMPLE_ME } from '../../../support/samples'
 
-type MeData = { id: string; email: string; displayName: string }
+type MeData = typeof SAMPLE_ME
 
 const state = vi.hoisted(() => {
   const holder: { me: MeData | undefined; mutate: ReturnType<typeof vi.fn>; isPending: boolean } = {
@@ -34,8 +35,21 @@ beforeEach(() => {
   vi.mocked(useSignOut).mockClear()
 })
 
+function Address() {
+  return <p>At {useLocation().pathname}</p>
+}
+
+function renderMenu() {
+  return render(
+    <MemoryRouter>
+      <AccountMenu />
+      <Address />
+    </MemoryRouter>,
+  )
+}
+
 async function openMenu() {
-  render(<AccountMenu />)
+  renderMenu()
   await userEvent.click(screen.getByRole('button', { name: 'Account: Ana Silva' }))
   return screen.getByRole('menu')
 }
@@ -43,14 +57,24 @@ async function openMenu() {
 describe('AccountMenu', () => {
   it('draws nothing until the session is known', () => {
     state.me = undefined
-    const { container } = render(<AccountMenu />)
-    expect(container).toBeEmptyDOMElement()
+    renderMenu()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('shows the avatar of the signed-in person', () => {
-    render(<AccountMenu />)
+    renderMenu()
     expect(screen.getByRole('button', { name: 'Account: Ana Silva' })).toHaveTextContent('Avatar Ana Silva')
-    expect(vi.mocked(UserAvatar).mock.calls[0]?.[0]).toEqual({ name: 'Ana Silva', size: 24 })
+    expect(vi.mocked(UserAvatar).mock.calls[0]?.[0]).toEqual({
+      name: 'Ana Silva',
+      imageUrl: SAMPLE_ME.avatarUrl,
+      size: 24,
+    })
+  })
+
+  it('opens the profile', async () => {
+    await openMenu()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Profile' }))
+    expect(screen.getByText('At /profile')).toBeInTheDocument()
   })
 
   it('shows the signed-in email in the menu', async () => {

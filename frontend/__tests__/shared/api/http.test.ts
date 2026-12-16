@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
 import { readCookie, send } from '@/shared/api/http'
 import { server } from '../../support/server'
@@ -83,6 +83,20 @@ describe('send', () => {
     await send('/api/things', { method: 'POST', body: { name: 'x' } })
     expect(type).toBe('application/json')
     expect(body).toEqual({ name: 'x' })
+  })
+
+  it('sends a form with a file as it is, with the CSRF header and no JSON type', async () => {
+    document.cookie = 'XSRF-TOKEN=token-3; path=/'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }))
+    const form = new FormData()
+    form.set('file', new File(['picture'], 'me.png', { type: 'image/png' }))
+    await send('/api/me/avatar', { method: 'PUT', body: form })
+    const init = fetchSpy.mock.calls[0]?.[1]
+    fetchSpy.mockRestore()
+    expect(init?.body).toBe(form)
+    const headers = new Headers(init?.headers)
+    expect(headers.get('Content-Type')).toBeNull()
+    expect(headers.get('X-XSRF-TOKEN')).toBe('token-3')
   })
 
   it('returns failed responses as they are', async () => {

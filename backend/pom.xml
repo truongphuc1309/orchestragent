@@ -22,6 +22,8 @@
     <spring-modulith.version>2.0.10</spring-modulith.version>
     <java-uuid-generator.version>5.2.0</java-uuid-generator.version>
     <minio.version>9.0.4</minio.version>
+    <!-- The OkHttp version of the MinIO SDK: change both together. -->
+    <okhttp.version>5.5.1</okhttp.version>
     <archunit.version>1.5.1</archunit.version>
   </properties>
 
@@ -92,6 +94,13 @@
       <groupId>io.minio</groupId>
       <artifactId>minio</artifactId>
       <version>${minio.version}</version>
+    </dependency>
+    <!-- The HTTP client of the MinIO SDK. Since 5.x its "okhttp" artifact is an empty shell that only Gradle resolves to
+         the real jar; Maven has to name the JVM one. -->
+    <dependency>
+      <groupId>com.squareup.okhttp3</groupId>
+      <artifactId>okhttp-jvm</artifactId>
+      <version>${okhttp.version}</version>
     </dependency>
 
     <dependency>

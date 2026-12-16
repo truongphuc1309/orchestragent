@@ -100,6 +100,30 @@ that the code alone does not explain.
   Binary tests run `CARGO_BIN_EXE_orchestragent` against wiremock (one test uses a hand-written TCP server that drops
   a connection). E2E runs the real binary (`e2e/support/cli.ts`).
 
+## v2 profile (2026-12-15, OpenSpec change `user-profile`, **not committed yet**)
+
+- Decided by the user: page `/profile` after canvas page "9 Profile"; the "Edit avatar" crop dialog is built (the PRD was
+  changed for it; v1 had no cropping); the default picture is drawn by the frontend (two letters on a colour), never taken
+  from Google; "Delete Account" is drawn but **disabled**, its open questions are in `BACKLOG.md` (gitignored, on disk only).
+- **Sign-in changed (needs the human's review):** for an existing account only the email follows Google; the name is the
+  person's own after the first sign-in. `SignInServiceTest` and `IdentityRepositoriesIT` expected the old rule and were changed
+  on purpose. The guard is the SQL of `IUserJpaRepository.upsert`, not `SignInService`.
+- **Three writers of `identity.users`, each with its own columns:** sign-in (email), `updateProfile` (name, about text),
+  `replaceAvatar` (locks the row, returns the old picture so its file can be deleted). Never save a whole `User`.
+- **Files:** `IFileStorage` (`put`, `read`, `delete`), `infrastructure/storage`. Agent pictures and attachments should reuse it.
+  Pitfalls: Maven needs `okhttp-jvm` named (`okhttp` 5 is an empty shell); Tomcat needs `max-swallow-size` or a too large upload
+  closes the connection instead of answering 413; the bucket is created when a write answers `NoSuchBucket` (a "bucket
+  ready" flag broke every upload after the store was emptied under a running server, found in the browser check).
+- **Frontend:** `features/profile`: `crop.ts` is the arithmetic, `cropImage.ts` the canvas (always a 512 x 512 PNG), no library.
+  Profile mutations share one `scope`, so they run one after another and an old answer cannot overwrite a new one. The crop
+  dialog gives the focus back itself (`returnFocusTo`): it is opened by the file picker, so Radix knows no trigger.
+- **E2E** needs `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` too (bucket `orchestragent-e2e`).
+- Run: backend 130 unit + 74 integration tests, frontend 608 tests (90 files), E2E 5 tests; `typecheck`, `lint`, `build` clean.
+  Checked with a script in a real Chromium on throwaway services: both themes, 768 px, keyboard only, a JPEG with a phone's
+  orientation mark, store stopped. **Not checked:** a real phone photo, a person using the mouse, Firefox, Safari (task 7.2
+  stays open for that).
+- Open: `/profile` has its own simple header until the workspace shell exists (PLAN Step 3).
+
 ## v2 frontend foundation and shared components (2026-12-09, **not committed yet**)
 
 - **UI design source (read before any UI work):** Claude Design canvas "Orchestragent v2 - UI Design",

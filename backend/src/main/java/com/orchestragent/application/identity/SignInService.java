@@ -39,8 +39,9 @@ public class SignInService implements ISignInService {
             return new ISignInResult.Refused(SignInRefusalReason.DOMAIN_NOT_ALLOWED);
         }
         User user = users.findByGoogleSubject(identity.subject())
+                // Only the email follows Google: the name, bio and avatar belong to the person.
                 .map(existing -> new User(existing.id(), existing.googleSubject(), identity.email(),
-                        identity.displayName(), existing.createdAt()))
+                        existing.displayName(), existing.bio(), existing.avatar(), existing.createdAt()))
                 .orElseGet(() -> new User(new UserId(ids.get()), identity.subject(), identity.email(),
                         identity.displayName(), clock.instant()));
         return new ISignInResult.SignedIn(users.save(user));

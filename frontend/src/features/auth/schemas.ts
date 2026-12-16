@@ -5,6 +5,9 @@ export const meSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   displayName: z.string(),
+  bio: z.string(),
+  /** The uploaded picture on our own server, or null: then the web app draws two letters of the name. */
+  avatarUrl: z.string().startsWith('/api/').nullable(),
 })
 export type Me = z.infer<typeof meSchema>
 

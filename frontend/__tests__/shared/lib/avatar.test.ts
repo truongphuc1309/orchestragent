@@ -4,7 +4,12 @@ import { colorSlot, initials } from '@/shared/lib/avatar'
 describe('initials', () => {
   it.each([
     ['Ana Silva', 'AS'],
-    ['minh', 'M'],
+    ['minh', 'MI'],
+    ['A', 'A'],
+    ['  b  ', 'B'],
+    // A letter outside the basic plane counts as one, and an accent typed as its own character belongs to its letter.
+    [String.fromCodePoint(0x10428) + 'x', String.fromCodePoint(0x10400) + 'X'],
+    ['e' + String.fromCodePoint(0x301) + 'a', String.fromCodePoint(0xc9) + 'A'],
     ['  Lena   Maria Kowalski ', 'LK'],
     ['Đặng Thu', 'ĐT'],
     ['', '?'],

@@ -1,6 +1,6 @@
 /**
  * Started by Playwright as a web server: resets the E2E database and Redis database, builds the jar unless
- * E2E_SKIP_BUILD=1, then runs it on the E2E port. Needs docker-compose's postgres, redis and mock-oidc running.
+ * E2E_SKIP_BUILD=1, then runs it on the E2E port. Needs docker-compose's postgres, redis, rustfs and mock-oidc running.
  */
 import { execFileSync, spawn } from 'node:child_process'
 import { readdirSync } from 'node:fs'

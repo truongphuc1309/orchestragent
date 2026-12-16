@@ -30,5 +30,6 @@ test-results/
 # Logs
 *.log
 
-# Plan (kept on disk only)
+# Plan and backlog (kept on disk only)
 PLAN.md
+BACKLOG.md

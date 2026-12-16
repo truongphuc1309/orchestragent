@@ -110,10 +110,16 @@ Rules:
   are ended and the person signs in again.
 - **P0** When the service cannot check whether a session is still valid, it refuses the request for a moment rather
   than letting it through, and it does not sign anyone out.
-- **P0** Profile: display name, short bio, picture. Email is shown but cannot be changed in the app (it comes from
-  Google).
-- **P0** Picture: PNG, JPEG, WebP or GIF, at most 2 MB, no cropping tool; the real file type is checked (a renamed
-  file is refused). A person's picture appears **everywhere that person appears** (comments, cards, members, menus).
+- **P0** Profile: display name, a short text about the person (at most 500 characters), picture. Email is shown but
+  cannot be changed in the app (it comes from Google).
+- **P0** The name comes from Google only when the account is created. Signing in again never changes the name, the
+  about text or the picture a person chose.
+- **P0** Picture: PNG, JPEG or WebP, at most 2 MB; the real file type is checked (a renamed file is refused). Before
+  it is saved, the person positions it in a round frame: move, zoom, rotate. A person's picture appears **everywhere
+  that person appears** (comments, cards, members, menus).
+- **P0** Without a picture, a person is shown by two letters of their name on a background colour. The Google
+  account's picture is not used.
+- Deleting an account is not available in the app yet: the Profile page shows the action, switched off.
 - **P0** There are no access tokens to create or copy by hand. A computer is connected only by signing it in
   through the web app (section 14). A computer's sign-in does not open the web app, and a browser's session cannot
   act as a computer.
@@ -422,7 +428,8 @@ therefore assumes an agent may try anything its permission level allows, and con
 | Computer connection without use | 7 days |
 | Domain limit reaches open sessions | within 15 minutes |
 | Computer connection code | 10 minutes, used once; 10 wrong codes per person per hour |
-| Profile picture | 2 MB; PNG, JPEG, WebP, GIF |
+| Profile picture | 2 MB; PNG, JPEG, WebP |
+| Display name, about text | 100 characters, 500 characters |
 | Project key | 2 to 10 capital letters, never changes |
 | Status name | 1 to 30 characters, unique ignoring case |
 | Statuses per workspace | 20; at least one per category |

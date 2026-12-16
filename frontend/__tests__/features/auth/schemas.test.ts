@@ -7,9 +7,16 @@ describe('meSchema', () => {
     expect(meSchema.parse(SAMPLE_ME)).toEqual(SAMPLE_ME)
   })
 
+  it('reads a person without a picture', () => {
+    expect(meSchema.parse({ ...SAMPLE_ME, avatarUrl: null }).avatarUrl).toBeNull()
+  })
+
   it.each([
     ['an ID that is not a UUID', { ...SAMPLE_ME, id: '42' }],
-    ['a missing email', { id: SAMPLE_ME.id, displayName: 'Ana' }],
+    ['a missing email', { ...SAMPLE_ME, email: undefined }],
+    ['a missing about text', { ...SAMPLE_ME, bio: undefined }],
+    ['a picture on another server', { ...SAMPLE_ME, avatarUrl: 'https://lh3.googleusercontent.com/a/1' }],
+    ['a picture address that runs a script', { ...SAMPLE_ME, avatarUrl: 'javascript:alert(1)' }],
   ])('refuses %s', (_name, value) => {
     expect(meSchema.safeParse(value).success).toBe(false)
   })

@@ -73,6 +73,46 @@ public final class BrowserClient {
         return send(withCsrf(request(path)).DELETE());
     }
 
+    public HttpResponse<String> patch(String path, String json) {
+        return send(withCsrf(request(path)).header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(json)));
+    }
+
+    /** Uploads a file as the multipart part "file", the way a browser form does. */
+    public HttpResponse<String> putFile(String path, String fileName, String declaredType, byte[] content) {
+        return send(multipart(withCsrf(request(path)), fileName, declaredType, content));
+    }
+
+    public HttpResponse<String> putFileWithoutCsrf(String path, String fileName, String declaredType, byte[] content) {
+        return send(multipart(request(path), fileName, declaredType, content));
+    }
+
+    private static HttpRequest.Builder multipart(HttpRequest.Builder request, String fileName, String declaredType,
+                                                 byte[] content) {
+        String boundary = "----test-boundary";
+        byte[] head = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + fileName
+                + "\"\r\nContent-Type: " + declaredType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] body = new byte[head.length + content.length + tail.length];
+        System.arraycopy(head, 0, body, 0, head.length);
+        System.arraycopy(content, 0, body, head.length, content.length);
+        System.arraycopy(tail, 0, body, head.length + content.length, tail.length);
+        return request.header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(body));
+    }
+
+    /** A GET whose answer is not text; keeps no cookies. */
+    public HttpResponse<byte[]> getBytes(String path) {
+        try {
+            return http.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Makes sure the CSRF cookie is there (any GET gives it). */
     public void ensureCsrf() {
         if (!cookies.containsKey("XSRF-TOKEN")) {
