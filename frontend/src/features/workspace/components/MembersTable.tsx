@@ -8,7 +8,7 @@ import { useRemoveMember } from '../hooks'
 import { failureMessage } from '../messages'
 import { canChangeRole, canRemove, roleLabel } from '../permissions'
 import type { Member, Role, Workspace } from '../schemas'
-import { ConfirmDialog } from './ConfirmDialog'
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { RoleMenu } from './RoleMenu'
 import { roleTone } from '../roleTone'
 

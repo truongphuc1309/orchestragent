@@ -20,8 +20,9 @@ cli/
     orchestragent/        the binary `orchestragent`
       src/main.rs         argument parsing (clap) and dispatch only
       src/commands/       one folder per area, one file per subcommand: auth/ (login, logout), me/ (whoami), workspace/
-                          (list, view, members: read only); later doctor, start, status, providers, sandbox. Shared: signed_in.rs
-                          (stored sign-in, GET with retries), output.rs (--json, tables, names made safe for a terminal)
+                          (list, view, members: read only), project/, status/ (issue statuses; both also change things); later
+                          doctor, start, daemon/ (status), providers, sandbox. Shared: signed_in.rs (stored sign-in, GET with
+                          retries, changes sent once), output.rs (--json, tables, names made safe for a terminal)
       src/daemon/         run loop: register, heartbeat, claim, run, report, cancel, shutdown
       src/client/         HTTP client of the daemon API (reqwest), retries for idempotent calls only
       src/config/         config file, data folder, keyring / token file

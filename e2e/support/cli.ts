@@ -17,9 +17,10 @@ export function buildCli(): void {
 export class Computer {
   readonly home = mkdtempSync(join(tmpdir(), 'oa-e2e-computer-'))
 
-  private env(): NodeJS.ProcessEnv {
+  private env(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
     return {
       ...process.env,
+      ...extra,
       ORCHESTRAGENT_HOME: this.home,
       ORCHESTRAGENT_CREDENTIAL_STORE: 'file',
       ORCHESTRAGENT_NO_BROWSER: '1',
@@ -27,9 +28,9 @@ export class Computer {
   }
 
   /** Runs a command to its end. */
-  run(args: string[]): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  run(args: string[], env?: Record<string, string>): Promise<{ code: number | null; stdout: string; stderr: string }> {
     return new Promise((done) => {
-      const child = spawn(binary, args, { env: this.env() })
+      const child = spawn(binary, args, { env: this.env(env) })
       let stdout = ''
       let stderr = ''
       child.stdout.on('data', (d: Buffer) => (stdout += d.toString()))

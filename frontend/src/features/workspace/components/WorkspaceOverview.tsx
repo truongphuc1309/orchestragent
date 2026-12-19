@@ -21,7 +21,16 @@ function tiles(overview: Overview): { label: string; value: number; detail: stri
           ? 'No invitation pending'
           : `${plural(overview.pendingInvitations, 'invitation', 'invitations')} pending`,
     },
-    { label: 'Projects', value: overview.projects, detail: overview.projects === 0 ? 'None yet' : 'In this workspace' },
+    {
+      label: 'Projects',
+      value: overview.projects,
+      detail:
+        overview.archivedProjects > 0
+          ? `${overview.archivedProjects} archived`
+          : overview.projects === 0
+            ? 'None yet'
+            : 'None archived',
+    },
     { label: 'Open issues', value: overview.openIssues, detail: overview.openIssues === 0 ? 'None yet' : 'Not done yet' },
     { label: 'Agents', value: overview.agents, detail: overview.agents === 0 ? 'None yet' : 'Ready to work' },
     { label: 'Machines', value: overview.machinesOnline, detail: `${overview.machinesOnline} online` },

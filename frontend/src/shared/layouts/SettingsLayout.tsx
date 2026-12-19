@@ -9,7 +9,7 @@ export function SettingsLayout() {
       <nav aria-label="Settings" className="flex shrink-0 flex-row flex-wrap gap-1 md:w-[180px] md:flex-col">
         <NavItem to="information" icon={Info} label="Information" />
         <NavItem to="members" icon={UsersRound} label="Members" />
-        <NavItem to="statuses" icon={ListChecks} label="Statuses" disabled />
+        <NavItem to="statuses" icon={ListChecks} label="Statuses" />
         <NavItem to="profile" icon={UserRound} label="Profile" />
       </nav>
       <div className="flex min-w-0 max-w-[960px] flex-1 flex-col gap-6">

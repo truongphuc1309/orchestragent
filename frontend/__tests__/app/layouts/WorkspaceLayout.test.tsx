@@ -11,6 +11,7 @@ import { Where } from '../../support/where'
 
 type Query = { data: Workspace[] | undefined; isPending: boolean; isError: boolean; error: Error | null }
 type NavProps = { to: string; label: string; disabled?: boolean; collapsed?: boolean }
+type ProjectsNavProps = { workspaceId: string; base: string; collapsed: boolean }
 type SidebarProps = {
   header: ReactNode
   sections: { heading?: string; items: ReactNode }[]
@@ -29,6 +30,7 @@ const state = vi.hoisted(() => {
     toggle: ReturnType<typeof vi.fn>
     sidebars: SidebarProps[]
     nav: NavProps[]
+    projects: ProjectsNavProps[]
     breadcrumb: string[] | null
     switcher: { workspaces: Workspace[]; current: Workspace; collapsed?: boolean } | null
     account: Record<string, string> | null
@@ -41,6 +43,7 @@ const state = vi.hoisted(() => {
     toggle: vi.fn(),
     sidebars: [],
     nav: [],
+    projects: [],
     breadcrumb: null,
     switcher: null,
     account: null,
@@ -65,6 +68,12 @@ vi.mock('@/features/auth', () => ({
   },
 }))
 vi.mock('@/features/computer', () => ({ ConnectMachineCard: ({ to }: { to: string }) => <p>Connect card {to}</p> }))
+vi.mock('@/features/project', () => ({
+  ProjectsNav: (props: ProjectsNavProps) => {
+    state.projects.push(props)
+    return <span>Projects</span>
+  },
+}))
 vi.mock('@/pages/error/WorkspaceNotFoundPage', () => ({ WorkspaceNotFoundPage: () => <p>Workspace not found page</p> }))
 vi.mock('@/shared/hooks/useSidebarCollapsed', () => ({ useSidebarCollapsed: () => [state.collapsed, state.toggle] }))
 vi.mock('@/shared/layouts/AppShell', () => ({
@@ -123,6 +132,7 @@ beforeEach(() => {
   state.toggle = vi.fn()
   state.sidebars = []
   state.nav = []
+  state.projects = []
   state.breadcrumb = null
   state.switcher = null
   state.account = null
@@ -140,6 +150,9 @@ function renderAt(path: string) {
         <Route path="/w/:key" element={<WorkspaceLayout />}>
           <Route path="issues" element={<Page />} />
           <Route path="settings/members" element={<Page />} />
+          <Route path="settings/statuses" element={<Page />} />
+          <Route path="projects" element={<Page />} />
+          <Route path="projects/:projectKey" element={<Page />} />
           <Route path="somewhere" element={<Page />} />
         </Route>
       </Routes>
@@ -148,7 +161,7 @@ function renderAt(path: string) {
   )
 }
 
-const lastNav = () => state.nav.slice(-7)
+const lastNav = () => state.nav.slice(-6)
 
 describe('WorkspaceLayout', () => {
   it('shows skeletons while the workspaces load', () => {
@@ -194,12 +207,13 @@ describe('WorkspaceLayout', () => {
     expect(lastNav().map(({ label, to, disabled }) => [label, to, disabled === true])).toEqual([
       ['My Issues', '/w/acme/issues', false],
       ['Inbox', '/w/acme/inbox', true],
-      ['Projects', '/w/acme/projects', true],
       ['Agents', '/w/acme/agents', true],
       ['Machines', '/w/acme/machines', false],
       ['Usage', '/w/acme/usage', true],
       ['Settings', '/w/acme/settings', false],
     ])
+    expect(state.projects.at(-1)).toEqual({ workspaceId: ACME.id, base: '/w/acme', collapsed: false })
+    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent(/My IssuesInboxProjectsAgentsMachines/)
     expect(state.sidebars.at(-1)?.sections.map((section) => section.heading)).toEqual([undefined, 'Workspace'])
     expect(screen.getByText('Connect card /w/acme/machines')).toBeInTheDocument()
   })
@@ -210,6 +224,7 @@ describe('WorkspaceLayout', () => {
     renderAt('/w/acme/issues')
     const [side, drawer] = state.sidebars.slice(-2)
     expect(side?.collapsed).toBe(true)
+    expect(state.projects.slice(-2).map(({ collapsed }) => collapsed)).toEqual([true, false])
     expect(side?.onToggleCollapsed).toBe(state.toggle)
     expect(side?.onClose).toBeUndefined()
     expect(drawer?.collapsed).toBe(false)
@@ -230,6 +245,10 @@ describe('WorkspaceLayout', () => {
   it.each([
     ['/w/acme/issues', ['My Issues']],
     ['/w/acme/settings/members', ['Settings', 'Members']],
+    ['/w/acme/settings/statuses', ['Settings', 'Statuses']],
+    ['/w/acme/projects', ['Projects']],
+    ['/w/acme/projects/', ['Projects']],
+    ['/w/acme/projects/web', ['Projects', 'WEB']],
     ['/w/acme/somewhere', ['Acme']],
   ])('names %s in the breadcrumb', (path, breadcrumb) => {
     renderAt(path)

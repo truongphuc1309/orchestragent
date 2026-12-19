@@ -23,6 +23,13 @@ info:
       device.authorization_pending, device.slow_down, device.access_denied, device.expired   400 (RFC 8628)
       validation.invalid        400: the request body is not valid
       workspace.not_found       404: no such workspace, or the person is not a member of it
+      project.not_found, status.not_found   404: not in this workspace
+      project.forbidden, status.forbidden   403: the person is neither owner nor admin of the workspace now
+      project.archived          409: the project is read only until it is restored
+      status.last_in_category   409: the last status of a category is neither deleted nor moved to another one
+    Every other refusal carries a "detail" that can be shown as it is.
+
+    Changes (POST, PATCH, DELETE below a workspace) are sent once: after a lost answer the CLI asks the person to check.
 servers:
   - url: http://localhost:8080
 security:
@@ -169,6 +176,317 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces/{id}/projects:
+    get:
+      operationId: listProjects
+      summary: The projects of one workspace (orchestragent project list, view)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Active ones first, then archived ones, each group by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Project' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: workspace.not_found, also for a person who is not a member
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createProject
+      summary: Create a project (orchestragent project create)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProjectRequest' }
+      responses:
+        '201':
+          description: The new project
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '400':
+          description: project.invalid_name, project.invalid_key or project.invalid_description
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: project.forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: workspace.not_found, also for a person who is not a member
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: project.key_taken, also when an archived project has the key
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces/{id}/projects/{key}:
+    patch:
+      operationId: editProject
+      summary: Change the name or the description; a missing field stays (orchestragent project edit)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: key, in: path, required: true, schema: { type: string }, description: The project key in any case }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EditProjectRequest' }
+      responses:
+        '200':
+          description: The project as it is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '400':
+          description: project.invalid_name or project.invalid_description
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: project.forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: workspace.not_found or project.not_found
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: project.archived, restore it first
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces/{id}/projects/{key}/archive:
+    post:
+      operationId: archiveProject
+      summary: Archive a project; repeating it changes nothing (orchestragent project archive)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: key, in: path, required: true, schema: { type: string }, description: The project key in any case }
+      responses:
+        '200':
+          description: The project as it is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: project.forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: workspace.not_found or project.not_found
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces/{id}/projects/{key}/restore:
+    post:
+      operationId: restoreProject
+      summary: Make an archived project active again; repeating it changes nothing (orchestragent project restore)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: key, in: path, required: true, schema: { type: string }, description: The project key in any case }
+      responses:
+        '200':
+          description: The project as it is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: project.forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: workspace.not_found or project.not_found
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces/{id}/statuses:
+    get:
+      operationId: listStatuses
+      summary: The statuses of one workspace (orchestragent status list)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: By category (todo, in_progress, done), then by their place in it; never empty
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Status' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: workspace.not_found, also for a person who is not a member
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createStatus
+      summary: Add a status, last in its category (orchestragent status create)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateStatusRequest' }
+      responses:
+        '201':
+          description: The new status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Status' }
+        '400':
+          description: status.invalid_name, status.invalid_color or status.invalid_category
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: status.forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: workspace.not_found, also for a person who is not a member
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: status.name_taken or status.limit_reached
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces/{id}/statuses/{statusId}:
+    patch:
+      operationId: editStatus
+      summary: Change name, colour or category; a missing field stays (orchestragent status edit)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: statusId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EditStatusRequest' }
+      responses:
+        '200':
+          description: The status as it is now; last in its category when that changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Status' }
+        '400':
+          description: status.invalid_name, status.invalid_color or status.invalid_category
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: status.forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: workspace.not_found or status.not_found
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: status.name_taken or status.last_in_category
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteStatus
+      summary: Delete a status (orchestragent status delete)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: statusId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204':
+          description: It is gone
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: status.forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: workspace.not_found or status.not_found
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: status.last_in_category
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces/{id}/statuses/{statusId}/move:
+    post:
+      operationId: moveStatus
+      summary: Move a status one place inside its category (orchestragent status move). Never repeat it after a lost answer.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: statusId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoveStatusRequest' }
+      responses:
+        '200':
+          description: Every status in its new order; unchanged at the edge of the category
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Status' }
+        '400':
+          description: status.invalid_direction
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: status.forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: workspace.not_found or status.not_found
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     machineAccessToken:
@@ -278,6 +596,56 @@ components:
         email: { type: string, description: Empty only when the account no longer exists }
         role: { type: string, enum: [owner, admin, member] }
         joinedAt: { type: string, format: date-time }
+    Project:
+      type: object
+      required: [id, key, name, description, archived, issueCount, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, pattern: '^[A-Z]{2,10}$', description: Unique in the workspace; never changes }
+        name: { type: string, minLength: 1, maxLength: 80, description: Written by people; show it as plain text }
+        description: { type: string, maxLength: 2000, description: Written by people; may span lines, may be empty }
+        archived: { type: boolean, description: Read only until it is restored }
+        issueCount: { type: integer, description: 0 until issues exist }
+        createdAt: { type: string, format: date-time }
+    CreateProjectRequest:
+      type: object
+      required: [name, key]
+      properties:
+        name: { type: string }
+        key: { type: string, description: 2 to 10 letters from A to Z in any case }
+        description: { type: string }
+    EditProjectRequest:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string, description: An empty text clears it }
+    Status:
+      type: object
+      required: [id, name, color, category, issueCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 30, description: Written by people; unique in the workspace ignoring case }
+        color: { type: string, enum: [grey, blue, green, yellow, red, purple, orange, teal, pink] }
+        category: { type: string, enum: [todo, in_progress, done], description: What the status means to the workflow }
+        issueCount: { type: integer, description: 0 until issues exist }
+    CreateStatusRequest:
+      type: object
+      required: [name, color, category]
+      properties:
+        name: { type: string }
+        color: { type: string, enum: [grey, blue, green, yellow, red, purple, orange, teal, pink] }
+        category: { type: string, enum: [todo, in_progress, done] }
+    EditStatusRequest:
+      type: object
+      properties:
+        name: { type: string }
+        color: { type: string, enum: [grey, blue, green, yellow, red, purple, orange, teal, pink] }
+        category: { type: string, enum: [todo, in_progress, done] }
+    MoveStatusRequest:
+      type: object
+      required: [direction]
+      properties:
+        direction: { type: string, enum: [up, down] }
     WorkspaceOwner:
       type: object
       required: [id, displayName]

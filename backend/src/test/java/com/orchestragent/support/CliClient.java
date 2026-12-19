@@ -37,6 +37,15 @@ public final class CliClient {
                 .POST(HttpRequest.BodyPublishers.ofString(json)));
     }
 
+    /** A change sent with a machine's access token; {@code json} may be null. */
+    public Response change(String method, String path, String bearer, String json) {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(server + path))
+                .header("Authorization", "Bearer " + bearer)
+                .method(method, json == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(json));
+        return send(json == null ? b : b.header("Content-Type", "application/json"));
+    }
+
     public Response get(String path, String bearer) {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(server + path)).GET();
         if (bearer != null) {

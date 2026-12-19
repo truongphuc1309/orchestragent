@@ -9,6 +9,7 @@ import com.orchestragent.domain.shared.interfaces.gateway.IRateLimiter;
 import com.orchestragent.domain.shared.interfaces.repository.IFileStorage;
 import com.orchestragent.domain.shared.util.IdUtil;
 import com.orchestragent.domain.workspace.interfaces.gateway.IInvitationMailer;
+import com.orchestragent.domain.workspace.interfaces.gateway.IProjectCounter;
 import com.orchestragent.domain.workspace.interfaces.repository.IInvitationRepository;
 import com.orchestragent.domain.workspace.interfaces.repository.IMemberRepository;
 import com.orchestragent.domain.workspace.interfaces.repository.IWorkspaceRepository;
@@ -33,9 +34,9 @@ public class WorkspaceContext {
 
     @Bean
     IWorkspaceService workspaceService(IWorkspaceRepository workspaces, IMemberRepository members,
-                                       IInvitationRepository invitations, IWorkspaceAccess access, IFileStorage files,
-                                       Clock clock) {
-        return new WorkspaceService(workspaces, members, invitations, access, files, clock, IdUtil::newV7);
+                                       IInvitationRepository invitations, IProjectCounter projects,
+                                       IWorkspaceAccess access, IFileStorage files, Clock clock) {
+        return new WorkspaceService(workspaces, members, invitations, projects, access, files, clock, IdUtil::newV7);
     }
 
     @Bean

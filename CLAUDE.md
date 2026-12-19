@@ -65,7 +65,7 @@ that the code alone does not explain.
   `whoami`; Postgres keeps `users` and `machines` only. "Sign out everywhere" dropped for now. The full design and the
   task list are in `openspec/changes/google-sign-in/`; PRD 5/14/20, TECHNICAL-DESIGN 2/6/7/8.1/9/10/11, UI-SPEC 6.1/
   6.11/6.16 and PLAN.md were updated on 2026-12-13. The Claude Design canvas still shows the old email-code sign-in.
-- **Built on 2026-12-13 (not committed; authentication and the daemon API need the human's review):** PLAN Step 0
+- **Built on 2026-12-13 (authentication and the daemon API need the human's review):** PLAN Step 0
   (Maven, Cargo, npm, E2E skeletons, docker-compose, CI) and the change's groups 2–6 plus the web part of 8.1 and 8.2.
   `tasks.md` shows what is ticked. The user installed `build-essential pkg-config libdbus-1-dev` on 2026-12-13, and group 7 was built
   the same day (`login`, `logout`, `whoami`, credential store, auto-renewal). Open: 3.3 (SSE closed at access expiry:
@@ -100,7 +100,7 @@ that the code alone does not explain.
   Binary tests run `CARGO_BIN_EXE_orchestragent` against wiremock (one test uses a hand-written TCP server that drops
   a connection). E2E runs the real binary (`e2e/support/cli.ts`).
 
-## v2 profile (2026-12-15, OpenSpec change `user-profile`, **not committed yet**)
+## v2 profile (2026-12-15, OpenSpec change `user-profile`)
 
 - Decided by the user: page `/profile` after canvas page "9 Profile"; the "Edit avatar" crop dialog is built (the PRD was
   changed for it; v1 had no cropping); the default picture is drawn by the frontend (two letters on a colour), never taken
@@ -144,7 +144,7 @@ that the code alone does not explain.
 - Decided since: `GET /api/daemon/me` does not return workspaces (the CLI has its own endpoint, see "v2 CLI: viewing
   workspaces"); the landing workspace comes from `members.last_opened_at`.
 
-## v2 workspaces, members, shell: built (2026-12-17, OpenSpec change `workspaces-and-shell`, **not committed yet**)
+## v2 workspaces, members, shell: built (2026-12-17, OpenSpec change `workspaces-and-shell`)
 
 - Built: groups 1-10 of `tasks.md` (backend workspace area, invitation email over SMTP, frontend `features/workspace`,
   app shell, settings pages, E2E `workspaces.spec.ts`). Access control (groups 3, 4, 6) needs the human's review.
@@ -171,7 +171,7 @@ that the code alone does not explain.
   "Hand Check" (`HANDMXQQ`) with two users `ana-mxqqwd7l@example.com` (owner) and `lena-...` (admin), one pending
   invitation.
 
-## v2 CLI: viewing workspaces (2026-12-19, OpenSpec change `cli-workspace-view`, archived the same day, **not committed yet**)
+## v2 CLI: viewing workspaces (2026-12-19, OpenSpec change `cli-workspace-view`, archived the same day)
 
 - Decided by the user: actions of the web app get CLI commands so that agents can work with the app more easily, but for
   workspaces the CLI **only views**. Each later area (projects, issues, comments) asks the user which commands it gets.
@@ -191,7 +191,33 @@ that the code alone does not explain.
 - `build/generated-spring-modulith/javadoc.json` is tracked by git although every Maven run rewrites it (found here, not
   changed: restored after the runs).
 
-## v2 frontend foundation and shared components (2026-12-09, **not committed yet**)
+## v2 projects and statuses (2026-12-19, OpenSpec change `projects-and-statuses`, archived the same day, **not committed yet**)
+
+- Decided by the user: only owners and admins change projects and statuses; agents get **commands that write** here (not only view);
+  a command takes its workspace from `--workspace` or `ORCHESTRAGENT_WORKSPACE` (the option wins; neither → exit 2; no stored
+  default). They said "oke" to: `orchestragent status` means issue statuses, so the daemon's becomes `daemon status`; no "Lead"
+  column (the canvas still shows one); up/down only inside a category; an archived project is read only and keeps its key; name at
+  most 80, description 2,000; the CLI deletes without asking.
+- **Daemon API changed: needs the human's review** (design D4, D5). A machine's sign-in can now change projects and statuses with the
+  role its person has at that moment; members, roles, invitations, the workspace and machines stay out of its reach.
+- Pitfalls and reasons: every status change takes a Postgres advisory lock per workspace, then reads (without it three race tests fail);
+  the three starting statuses are created on first use, not with the workspace; `workspace` must not import `issue`, so it declares
+  `IProjectCounter`; the CLI sends a change once and says "may have been applied" when the answer is lost. `issueCount` is 0 and
+  deleting a status never asks where issues go until Step 5; events and live updates come with Step 6.
+- Frontend: `ConfirmDialog` and `failureMessage` moved to `shared/` (the workspace feature keeps its own wrapper for the invitation
+  limit). `DialogContent` now gives the focus back to what opened it: Radix does that only for a `DialogTrigger`, so every dialog
+  opened by state lost the keyboard focus. A dialog opened from a menu still needs `returnFocusTo` (`ProjectFormDialog`).
+- **CSRF bug fixed on 2026-12-19 at the user's request (sign-in code: needs the human's review):** `AccessTokenFilter` did not save the
+  context, so `SessionManagementFilter` took every request for a new sign-in and replaced the CSRF token; a write sent while reads were
+  being answered got 403 now and then. It now saves it in a `RequestAttributeSecurityContextRepository` (this request only, still no
+  session); a real Google sign-in still replaces the token. `SessionIT` covers both and a wrong token. Measured in Chromium, 300 writes
+  each with three reads beside it: 22 refused before, 0 after.
+- Run: backend `verify` 377 tests, CLI 89 tests, frontend 1008 tests (156 files), E2E 7 tests, all passing; 22 break-the-rule edits each failed
+  the right test. In Chromium against the dev database (`pg_dump` first, test rows removed after): owner, admin and member, both
+  themes, 390 px, creating, archiving and moving with the keyboard. **Not checked:** a person with a mouse, Firefox, Safari, a screen reader,
+  the keyring on a real machine.
+
+## v2 frontend foundation and shared components (2026-12-09)
 
 - **UI design source (read before any UI work):** Claude Design canvas "Orchestragent v2 - UI Design",
   https://claude.ai/artifact/19Jc2mzgZyW1gwK7ZynMMM (private; read with the `claude-artifacts` MCP tools, slug `0128cc8a-fc91-4623-8806-fa15ac844a74`).

@@ -10,6 +10,7 @@ import com.orchestragent.domain.workspace.entity.Member;
 import com.orchestragent.domain.workspace.entity.Workspace;
 import com.orchestragent.domain.workspace.enums.Role;
 import com.orchestragent.domain.workspace.exception.WorkspaceFailures;
+import com.orchestragent.domain.workspace.interfaces.gateway.IProjectCounter;
 import com.orchestragent.domain.workspace.interfaces.repository.IInvitationRepository;
 import com.orchestragent.domain.workspace.interfaces.repository.IMemberRepository;
 import com.orchestragent.domain.workspace.interfaces.repository.IWorkspaceRepository;
@@ -17,6 +18,7 @@ import com.orchestragent.domain.workspace.interfaces.service.IWorkspaceAccess;
 import com.orchestragent.domain.workspace.interfaces.service.IWorkspaceService;
 import com.orchestragent.domain.workspace.policy.MemberPolicy;
 import com.orchestragent.domain.workspace.valueobject.Membership;
+import com.orchestragent.domain.workspace.valueobject.ProjectCounts;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceId;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceKey;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceName;
@@ -52,17 +54,19 @@ public class WorkspaceService implements IWorkspaceService {
     private final IWorkspaceRepository workspaces;
     private final IMemberRepository members;
     private final IInvitationRepository invitations;
+    private final IProjectCounter projects;
     private final IWorkspaceAccess access;
     private final IFileStorage files;
     private final Clock clock;
     private final Supplier<UUID> ids;
 
     public WorkspaceService(IWorkspaceRepository workspaces, IMemberRepository members,
-                            IInvitationRepository invitations, IWorkspaceAccess access, IFileStorage files, Clock clock,
-                            Supplier<UUID> ids) {
+                            IInvitationRepository invitations, IProjectCounter projects, IWorkspaceAccess access,
+                            IFileStorage files, Clock clock, Supplier<UUID> ids) {
         this.workspaces = workspaces;
         this.members = members;
         this.invitations = invitations;
+        this.projects = projects;
         this.access = access;
         this.files = files;
         this.clock = clock;
@@ -147,8 +151,10 @@ public class WorkspaceService implements IWorkspaceService {
         int pending = (int) invitations.pendingByWorkspace(id).stream().filter(i -> i.isUsable(now)).count();
         List<UserId> owners = all.stream().filter(m -> m.role() == Role.OWNER)
                 .sorted(Comparator.comparing(Member::joinedAt)).map(Member::userId).toList();
-        // Projects, issues, agents and machine runtimes are built in later steps; until then there are none.
-        return new WorkspaceOverview(all.size(), pending, 0, 0, 0, 0, owners);
+        ProjectCounts projectCounts = projects.count(id);
+        // Issues, agents and machine runtimes are built in later steps; until then there are none.
+        return new WorkspaceOverview(all.size(), pending, projectCounts.active(), projectCounts.archived(), 0, 0, 0,
+                owners);
     }
 
     /** The caller, when their role may edit the workspace. */

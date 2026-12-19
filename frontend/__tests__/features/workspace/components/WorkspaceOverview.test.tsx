@@ -44,14 +44,20 @@ describe('WorkspaceOverview', () => {
   })
 
   it('counts several invitations and filled areas', () => {
-    state.query.data = { ...SAMPLE_OVERVIEW, pendingInvitations: 2, projects: 4, openIssues: 7, agents: 1 }
+    state.query.data = { ...SAMPLE_OVERVIEW, pendingInvitations: 2, projects: 4, archivedProjects: 1, openIssues: 7, agents: 1 }
     render(<WorkspaceOverview workspace={ACME} />)
     expect(tiles().slice(0, 4)).toEqual([
       'Members32 invitations pending',
-      'Projects4In this workspace',
+      'Projects41 archived',
       'Open issues7Not done yet',
       'Agents1Ready to work',
     ])
+  })
+
+  it('says when no project is archived', () => {
+    state.query.data = { ...SAMPLE_OVERVIEW, projects: 4 }
+    render(<WorkspaceOverview workspace={ACME} />)
+    expect(tiles()[1]).toBe('Projects4None archived')
   })
 
   it('lists the details: owner, created, key and address', () => {

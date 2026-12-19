@@ -1,4 +1,5 @@
 import { ApiError } from '@/shared/api/errors'
+import { failureMessage as generalMessage } from '@/shared/api/failureMessage'
 
 export const NAME_MAX_LENGTH = 100
 
@@ -14,14 +15,10 @@ export function emailError(email: string): string | null {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) ? null : 'Enter a valid email address.'
 }
 
-/** Temporary trouble, or the server's own words when it gave a reason, or a generic message. */
+/** The general message, with the one limit of this area: invitations per day. */
 export function failureMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    if (error.retryable) return 'Orchestragent is temporarily unavailable. Try again in a moment.'
-    if (error.status === 429) return 'Too many invitations today. Try again tomorrow.'
-    if (error.detail !== null && error.code !== null && error.status < 500) return error.detail
-  }
-  return fallback
+  if (error instanceof ApiError && error.status === 429) return 'Too many invitations today. Try again tomorrow.'
+  return generalMessage(error, fallback)
 }
 
 /**

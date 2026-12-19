@@ -164,11 +164,15 @@ Rules:
 ## 7. Projects
 
 - **P0** Issues always belong to a project. A new workspace has no project until someone creates one.
-- **P0** A project has a name, a description and a **key** of 2 to 10 capital letters (suggested from the name).
+- **P0** A project has a name (up to 80 characters), a description (up to 2,000) and a **key** of 2 to 10 capital letters
+  (suggested from the name), unique in its workspace, archived projects included.
 - **P0** The key **never changes**, and neither do issue keys (`WEB-1`, `WEB-2`...; numbers count per project). Keys
   are safe to quote anywhere: in comments, notifications, agent work folders.
 - **P0** Issues cannot move from one project to another.
-- **P0** Projects can be archived (hidden from lists, issues still readable) and restored.
+- **P0** Projects can be archived and restored. An archived project is **read only**: nothing about it changes until it is
+  restored, its issues stay readable and its key stays taken. It leaves the navigation and comes last on the Projects page.
+- **P0** Only owners and admins create, edit, archive and restore projects; every member sees them.
+- **P0** The same actions exist as commands on a connected machine (section 14).
 - **P2** Per-project roles and per-project statuses.
 
 ## 8. Issues and the board
@@ -208,7 +212,9 @@ Rules:
 - **P0** At most 20 statuses. Each category always keeps at least one status: the last one of a category cannot be
   deleted or moved to another category.
 - **P0** Deleting a status that still has issues asks where they go; they move to the bottom of the chosen status.
-- **P0** Statuses can be reordered. Only admins and owners manage statuses; members see them.
+- **P0** Statuses are shown by category (To do, In progress, Done) and can be reordered inside their category. Only admins
+  and owners manage statuses; members see them.
+- **P0** The same actions exist as commands on a connected machine (section 14).
 
 ### 8.4 Attention flags
 
@@ -382,7 +388,9 @@ Rules:
   the same from the machine itself (and still forgets the sign-in locally when the server cannot be reached).
   `orchestragent whoami` shows which account, server and machine it is signed in as, and until when.
 - **P0** Actions of the web app also get commands in the Orchestragent program, so that agents can work with the app more
-  easily. Each area decides which of its actions get one when it is built; workspaces can only be viewed (section 6).
+  easily. Each area decides which of its actions get one when it is built: workspaces can only be viewed (section 6);
+  projects and statuses can also be changed, by the people who may change them in the web app (sections 7 and 8.3). Commands
+  ask no questions, so that a program can use them.
   Such a command acts as the person who connected the machine, with that person's rights. Approving a new machine is
   always done in the browser.
 - **P0** A machine offers each installed agent program to every workspace of its owner. The **Machines** page
@@ -462,7 +470,8 @@ therefore assumes an agent may try anything its permission level allows, and con
 | Workspace key | 2 to 10 letters, unique, never changes |
 | Invitation | valid 7 days; 50 per workspace per day (proposal) |
 | Display name, about text | 100 characters, 500 characters |
-| Project key | 2 to 10 capital letters, never changes |
+| Project key | 2 to 10 capital letters, unique in the workspace, never changes |
+| Project name, project description | 80 characters, 2,000 characters |
 | Status name | 1 to 30 characters, unique ignoring case |
 | Statuses per workspace | 20; at least one per category |
 | Description, comment | 20,000 characters |

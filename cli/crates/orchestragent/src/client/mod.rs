@@ -5,8 +5,10 @@ pub mod session;
 use std::time::Duration;
 
 use oa_protocol::{
-    DaemonMe, DeviceAuthorizationRequest, DeviceAuthorizationResponse, DeviceTokenRequest, Problem,
-    RefreshRequest, RevokeRequest, TokenPair, Workspace, WorkspaceMember, WorkspaceOverview,
+    CreateProjectRequest, CreateStatusRequest, DaemonMe, DeviceAuthorizationRequest,
+    DeviceAuthorizationResponse, DeviceTokenRequest, EditProjectRequest, EditStatusRequest,
+    MoveStatusRequest, Problem, Project, RefreshRequest, RevokeRequest, Status, TokenPair,
+    Workspace, WorkspaceMember, WorkspaceOverview,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -43,6 +45,14 @@ impl ApiError {
         match self {
             Self::Problem(p) => Some(p.status),
             _ => None,
+        }
+    }
+
+    /// True when a change may have been made although no usable answer came back.
+    pub fn leaves_doubt(&self) -> bool {
+        match self {
+            Self::Network(_) | Self::Unexpected(_) => true,
+            Self::Problem(p) => p.status >= 500,
         }
     }
 
@@ -141,6 +151,100 @@ impl Api {
         .await
     }
 
+    pub async fn projects(&self, token: &str, ws: &str) -> Result<Vec<Project>, ApiError> {
+        self.get(&format!("/api/daemon/workspaces/{ws}/projects"), token)
+            .await
+    }
+
+    pub async fn create_project(
+        &self,
+        token: &str,
+        ws: &str,
+        body: &CreateProjectRequest,
+    ) -> Result<Project, ApiError> {
+        let path = format!("/api/daemon/workspaces/{ws}/projects");
+        self.post(&path, body, Some(token)).await
+    }
+
+    /// `key` must be a project key (letters only): it becomes a part of the address.
+    pub async fn edit_project(
+        &self,
+        token: &str,
+        ws: &str,
+        key: &str,
+        body: &EditProjectRequest,
+    ) -> Result<Project, ApiError> {
+        let path = format!("/api/daemon/workspaces/{ws}/projects/{key}");
+        self.patch(&path, body, token).await
+    }
+
+    /// `key` as in `edit_project`.
+    pub async fn archive_project(
+        &self,
+        token: &str,
+        ws: &str,
+        key: &str,
+    ) -> Result<Project, ApiError> {
+        let path = format!("/api/daemon/workspaces/{ws}/projects/{key}/archive");
+        self.post_empty(&path, token).await
+    }
+
+    /// `key` as in `edit_project`.
+    pub async fn restore_project(
+        &self,
+        token: &str,
+        ws: &str,
+        key: &str,
+    ) -> Result<Project, ApiError> {
+        let path = format!("/api/daemon/workspaces/{ws}/projects/{key}/restore");
+        self.post_empty(&path, token).await
+    }
+
+    pub async fn statuses(&self, token: &str, ws: &str) -> Result<Vec<Status>, ApiError> {
+        self.get(&format!("/api/daemon/workspaces/{ws}/statuses"), token)
+            .await
+    }
+
+    pub async fn create_status(
+        &self,
+        token: &str,
+        ws: &str,
+        body: &CreateStatusRequest,
+    ) -> Result<Status, ApiError> {
+        let path = format!("/api/daemon/workspaces/{ws}/statuses");
+        self.post(&path, body, Some(token)).await
+    }
+
+    pub async fn edit_status(
+        &self,
+        token: &str,
+        ws: &str,
+        id: &str,
+        body: &EditStatusRequest,
+    ) -> Result<Status, ApiError> {
+        let path = format!("/api/daemon/workspaces/{ws}/statuses/{id}");
+        self.patch(&path, body, token).await
+    }
+
+    /// Returns every status of the workspace in its new order.
+    pub async fn move_status(
+        &self,
+        token: &str,
+        ws: &str,
+        id: &str,
+        body: &MoveStatusRequest,
+    ) -> Result<Vec<Status>, ApiError> {
+        let path = format!("/api/daemon/workspaces/{ws}/statuses/{id}/move");
+        self.post(&path, body, Some(token)).await
+    }
+
+    pub async fn delete_status(&self, token: &str, ws: &str, id: &str) -> Result<(), ApiError> {
+        let path = format!("/api/daemon/workspaces/{ws}/statuses/{id}");
+        let request = self.http.delete(self.url(&path)).bearer_auth(token);
+        self.send(request).await?;
+        Ok(())
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base)
     }
@@ -164,6 +268,29 @@ impl Api {
         if let Some(token) = bearer {
             request = request.bearer_auth(token);
         }
+        read_json(self.send(request).await?).await
+    }
+
+    async fn post_empty<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        access_token: &str,
+    ) -> Result<T, ApiError> {
+        let request = self.http.post(self.url(path)).bearer_auth(access_token);
+        read_json(self.send(request).await?).await
+    }
+
+    async fn patch<B: Serialize, T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &B,
+        access_token: &str,
+    ) -> Result<T, ApiError> {
+        let request = self
+            .http
+            .patch(self.url(path))
+            .bearer_auth(access_token)
+            .json(body);
         read_json(self.send(request).await?).await
     }
 

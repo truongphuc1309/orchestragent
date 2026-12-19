@@ -3,7 +3,9 @@
 pub mod auth;
 pub mod me;
 pub mod output;
+pub mod project;
 pub mod signed_in;
+pub mod status;
 pub mod workspace;
 
 use crate::client::session::SessionError;

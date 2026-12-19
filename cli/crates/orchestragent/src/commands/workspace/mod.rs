@@ -8,12 +8,13 @@ use std::process::ExitCode;
 
 use anyhow::anyhow;
 use chrono::{DateTime, Utc};
-use clap::Subcommand;
+use clap::builder::NonEmptyStringValueParser;
+use clap::{Args, Subcommand};
 use oa_protocol::{Workspace, codes};
 use serde::Serialize;
 
 use crate::client::Api;
-use crate::client::session::{Session, SessionError};
+use crate::client::session::Session;
 use crate::commands::output::plain;
 use crate::commands::signed_in;
 use crate::config::DataDir;
@@ -58,8 +59,22 @@ pub async fn run(
     }
 }
 
+/// Names the workspace of a command about something inside it. Never guessed and never remembered: agents in several
+/// terminals would share the memory and write into the wrong workspace.
+#[derive(Debug, Args)]
+pub struct WorkspaceArg {
+    /// Key of the workspace, for example ACME (any case).
+    #[arg(
+        long,
+        value_name = "KEY",
+        env = "ORCHESTRAGENT_WORKSPACE",
+        value_parser = NonEmptyStringValueParser::new()
+    )]
+    pub workspace: String,
+}
+
 /// The person's workspace with this key, in any case.
-async fn find(session: &Session<'_>, api: &Api, key: &str) -> anyhow::Result<Workspace> {
+pub async fn find(session: &Session<'_>, api: &Api, key: &str) -> anyhow::Result<Workspace> {
     signed_in::get(session, |token| async move { api.workspaces(&token).await })
         .await?
         .into_iter()
@@ -73,11 +88,12 @@ fn not_found(key: &str) -> anyhow::Error {
 }
 
 /// The error of a call about the workspace that `find` returned for `key`.
-fn failed(error: SessionError, key: &str) -> anyhow::Error {
-    match error {
-        SessionError::Api(e) if e.is(codes::WORKSPACE_NOT_FOUND) => not_found(key),
-        other => other.into(),
+pub fn failed(error: impl Into<anyhow::Error>, key: &str) -> anyhow::Error {
+    let error = error.into();
+    if signed_in::refused_with(&error, codes::WORKSPACE_NOT_FOUND) {
+        return not_found(key);
     }
+    error
 }
 
 /// A workspace in the `--json` output. Programs rely on these names: add fields, never rename or remove one.

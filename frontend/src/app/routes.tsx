@@ -6,9 +6,12 @@ import { InvitationPage } from '@/pages/invitations/InvitationPage'
 import { MyIssuesPage } from '@/pages/issues/MyIssuesPage'
 import { MachinesPage } from '@/pages/machines/MachinesPage'
 import { OnboardingPage } from '@/pages/onboarding/OnboardingPage'
+import { ProjectPage } from '@/pages/projects/ProjectPage'
+import { ProjectsPage } from '@/pages/projects/ProjectsPage'
 import { InformationPage } from '@/pages/settings/InformationPage'
 import { MembersPage } from '@/pages/settings/MembersPage'
 import { ProfilePage } from '@/pages/settings/ProfilePage'
+import { StatusesPage } from '@/pages/settings/StatusesPage'
 import { SettingsLayout } from '@/shared/layouts/SettingsLayout'
 import { LastWorkspaceRedirect } from './layouts/LastWorkspaceRedirect'
 import { RequireAuth } from './layouts/RequireAuth'
@@ -36,6 +39,8 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <Navigate replace to="issues" /> },
           { path: 'issues', element: <MyIssuesPage /> },
+          { path: 'projects', element: <ProjectsPage /> },
+          { path: 'projects/:projectKey', element: <ProjectPage /> },
           { path: 'machines', element: <MachinesPage /> },
           {
             path: 'settings',
@@ -44,6 +49,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <Navigate replace to="information" /> },
               { path: 'information', element: <InformationPage /> },
               { path: 'members', element: <MembersPage /> },
+              { path: 'statuses', element: <StatusesPage /> },
               { path: 'profile', element: <ProfilePage /> },
             ],
           },

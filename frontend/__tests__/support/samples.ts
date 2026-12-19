@@ -101,8 +101,36 @@ export const SAMPLE_OVERVIEW = {
   members: 3,
   pendingInvitations: 1,
   projects: 0,
+  archivedProjects: 0,
   openIssues: 0,
   agents: 0,
   machinesOnline: 0,
   owners: [{ id: SAMPLE_ME.id, displayName: 'Ana Silva', avatarUrl: null }],
 }
+
+export const SAMPLE_PROJECT = {
+  id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b7a01',
+  key: 'WEB',
+  name: 'Website',
+  description: 'The public site.',
+  archived: false,
+  issueCount: 0,
+  createdAt: '2026-12-01T09:00:00Z',
+}
+
+export const ARCHIVED_PROJECT = {
+  id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b7a02',
+  key: 'LEG',
+  name: 'Legacy Portal',
+  description: '',
+  archived: true,
+  issueCount: 3,
+  createdAt: '2026-11-05T09:00:00Z',
+}
+
+/** The three statuses every workspace starts with. */
+export const SAMPLE_STATUSES = [
+  { id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b8a01', name: 'To do', color: 'grey', category: 'todo', issueCount: 0 },
+  { id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b8a02', name: 'In Progress', color: 'blue', category: 'in_progress', issueCount: 0 },
+  { id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b8a03', name: 'Done', color: 'green', category: 'done', issueCount: 0 },
+] as const

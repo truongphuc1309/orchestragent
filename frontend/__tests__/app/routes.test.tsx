@@ -13,9 +13,12 @@ import { InvitationPage } from '@/pages/invitations/InvitationPage'
 import { MyIssuesPage } from '@/pages/issues/MyIssuesPage'
 import { MachinesPage } from '@/pages/machines/MachinesPage'
 import { OnboardingPage } from '@/pages/onboarding/OnboardingPage'
+import { ProjectPage } from '@/pages/projects/ProjectPage'
+import { ProjectsPage } from '@/pages/projects/ProjectsPage'
 import { InformationPage } from '@/pages/settings/InformationPage'
 import { MembersPage } from '@/pages/settings/MembersPage'
 import { ProfilePage } from '@/pages/settings/ProfilePage'
+import { StatusesPage } from '@/pages/settings/StatusesPage'
 import { SettingsLayout } from '@/shared/layouts/SettingsLayout'
 
 vi.mock('@/app/layouts/RequireAuth', () => ({ RequireAuth: () => null }))
@@ -29,6 +32,9 @@ vi.mock('@/pages/invitations/InvitationPage', () => ({ InvitationPage: () => nul
 vi.mock('@/pages/issues/MyIssuesPage', () => ({ MyIssuesPage: () => null }))
 vi.mock('@/pages/machines/MachinesPage', () => ({ MachinesPage: () => null }))
 vi.mock('@/pages/onboarding/OnboardingPage', () => ({ OnboardingPage: () => null }))
+vi.mock('@/pages/projects/ProjectPage', () => ({ ProjectPage: () => null }))
+vi.mock('@/pages/projects/ProjectsPage', () => ({ ProjectsPage: () => null }))
+vi.mock('@/pages/settings/StatusesPage', () => ({ StatusesPage: () => null }))
 vi.mock('@/pages/settings/InformationPage', () => ({ InformationPage: () => null }))
 vi.mock('@/pages/settings/MembersPage', () => ({ MembersPage: () => null }))
 vi.mock('@/pages/settings/ProfilePage', () => ({ ProfilePage: () => null }))
@@ -79,6 +85,8 @@ describe('routes', () => {
   it.each([
     ['issues', MyIssuesPage],
     ['machines', MachinesPage],
+    ['projects', ProjectsPage],
+    ['projects/:projectKey', ProjectPage],
   ])('shows %s inside the workspace', (path, page) => {
     expect(elementOf(child(workspace, path))?.type).toBe(page)
   })
@@ -88,6 +96,7 @@ describe('routes', () => {
     expect(elementOf(child(settings, undefined))?.props).toMatchObject({ to: 'information', replace: true })
     expect(elementOf(child(settings, 'information'))?.type).toBe(InformationPage)
     expect(elementOf(child(settings, 'members'))?.type).toBe(MembersPage)
+    expect(elementOf(child(settings, 'statuses'))?.type).toBe(StatusesPage)
     expect(elementOf(child(settings, 'profile'))?.type).toBe(ProfilePage)
   })
 

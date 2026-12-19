@@ -103,12 +103,28 @@ orchestragent whoami                                  # account, server, compute
 orchestragent workspace list                          # the workspaces you belong to: key, name, your role
 orchestragent workspace view ACME                     # one of them: owners, members, projects, issues, agents, machines
 orchestragent workspace members ACME                  # its members: name, email address, role, when they joined
+
+export ORCHESTRAGENT_WORKSPACE=ACME                   # for the commands below, or add --workspace ACME to each
+orchestragent project list                            # active projects first, then the archived ones
+orchestragent project create --name Website --key WEB --description "The public site"
+orchestragent project view WEB
+orchestragent project edit WEB --name "Public website"
+orchestragent project archive WEB                     # read only until: orchestragent project restore WEB
+orchestragent project restore WEB
+orchestragent status list                             # the issue statuses, by category
+orchestragent status create --name "Code review" --color purple --category in_progress
+orchestragent status edit "code review" --color teal
+orchestragent status move "code review" up            # one place up inside its category
+orchestragent status delete "code review"             # does not ask
+
 orchestragent logout                                  # disconnects this computer and removes its credentials
 ```
 
-The `workspace` commands only show: workspaces, members and invitations are changed in the web app. Add `--json` to read
-them from a program or an AI agent: standard output is then one JSON document, messages go to standard error, and a
-failure exits with a code other than 0. The commands act as the person who connected the computer.
+The `workspace` commands only show: workspaces, members and invitations are changed in the web app. Projects and statuses
+can be changed by owners and admins of the workspace. Add `--json` to any of these commands to use it from a program or an AI
+agent: standard output is then one JSON document, messages go to standard error, and the exit code is 0, 1 (refused or
+failed) or 2 (wrong usage, such as no workspace given). The commands act as the person who connected the computer. A change is
+sent only once: when the answer gets lost, the command fails and says that the change may have been applied.
 
 `login` asks the server for a connection request, opens `<APP_BASE_URL>/device?code=XXXX-XXXX` in the browser (on a
 computer without a display or over SSH it only prints the link: open it on any device), and waits until you press

@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import type * as React from 'react'
+import * as React from 'react'
 import { cn } from '@/shared/lib/utils'
 
 function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -44,20 +44,39 @@ const dialogContentVariants = cva(
   },
 )
 
+/**
+ * Closed, it gives the keyboard focus back to what had it when it opened. Radix alone does so only for a `DialogTrigger`;
+ * most dialogs of the app are opened by state, without one.
+ */
 function DialogContent({
   className,
   children,
   size,
   showCloseButton = true,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> &
   VariantProps<typeof dialogContentVariants> & { showCloseButton?: boolean }) {
+  const opener = React.useRef<Element | null>(null)
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(dialogContentVariants({ size }), className)}
+        onOpenAutoFocus={(event) => {
+          opener.current = document.activeElement
+          onOpenAutoFocus?.(event)
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event)
+          const target = opener.current
+          if (event.defaultPrevented || !(target instanceof HTMLElement) || !target.isConnected) return
+          if (target === document.body) return
+          event.preventDefault()
+          target.focus()
+        }}
         {...props}
       >
         {children}

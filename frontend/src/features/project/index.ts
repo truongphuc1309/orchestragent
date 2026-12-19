@@ -1,0 +1,6 @@
+export { ProjectFormDialog } from './components/ProjectFormDialog'
+export { ProjectsNav } from './components/ProjectsNav'
+export { ProjectsTable } from './components/ProjectsTable'
+export { useProjects } from './hooks'
+export { canManageProjects } from './permissions'
+export type { Project } from './schemas'

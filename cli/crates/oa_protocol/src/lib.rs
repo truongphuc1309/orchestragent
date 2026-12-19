@@ -4,9 +4,11 @@
 //! `contracts/fixtures/` (the Java server reads the same files).
 
 pub mod auth;
+pub mod issue;
 pub mod problem;
 pub mod workspace;
 
 pub use auth::*;
+pub use issue::*;
 pub use problem::{Problem, codes};
 pub use workspace::*;

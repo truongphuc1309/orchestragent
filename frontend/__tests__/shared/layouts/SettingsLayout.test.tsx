@@ -24,7 +24,7 @@ describe('SettingsLayout', () => {
     expect(vi.mocked(NavItem).mock.calls.map(([props]) => [props.to, props.label, props.disabled === true])).toEqual([
       ['information', 'Information', false],
       ['members', 'Members', false],
-      ['statuses', 'Statuses', true],
+      ['statuses', 'Statuses', false],
       ['profile', 'Profile', false],
     ])
   })

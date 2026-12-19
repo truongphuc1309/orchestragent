@@ -5,8 +5,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use oa_protocol::{
-    DaemonMe, DeviceAuthorizationRequest, DeviceAuthorizationResponse, DeviceTokenRequest, Problem,
-    RefreshRequest, RevokeRequest, TokenPair, Workspace, WorkspaceMember, WorkspaceOverview, codes,
+    CreateProjectRequest, CreateStatusRequest, DaemonMe, DeviceAuthorizationRequest,
+    DeviceAuthorizationResponse, DeviceTokenRequest, EditProjectRequest, EditStatusRequest,
+    MoveStatusRequest, Problem, Project, RefreshRequest, RevokeRequest, Status, TokenPair,
+    Workspace, WorkspaceMember, WorkspaceOverview, codes,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -53,6 +55,36 @@ fn every_message_of_the_contract_reads_and_writes_back_the_same() {
     assert_eq!(overview.owners[0].display_name, "Ada Lovelace");
     let members: Vec<WorkspaceMember> = round_trip("workspace/workspace-members.json");
     assert_eq!(members[1].email, "lena@example.com");
+    round_trip::<Project>("issue/project.json");
+    let projects: Vec<Project> = round_trip("issue/projects.json");
+    assert_eq!((projects[0].archived, projects[1].archived), (false, true));
+    round_trip::<CreateProjectRequest>("issue/create-project-request.json");
+    let edit: EditProjectRequest = round_trip("issue/edit-project-request.json");
+    assert_eq!(edit.description.as_deref(), Some(""));
+    round_trip::<Status>("issue/status.json");
+    let statuses: Vec<Status> = round_trip("issue/statuses.json");
+    assert_eq!(statuses[1].category, "in_progress");
+    round_trip::<CreateStatusRequest>("issue/create-status-request.json");
+    round_trip::<EditStatusRequest>("issue/edit-status-request.json");
+    let step: MoveStatusRequest = round_trip("issue/move-status-request.json");
+    assert_eq!(step.direction, "up");
+}
+
+#[test]
+fn a_field_that_is_not_given_is_not_sent() {
+    let edit = EditProjectRequest::default();
+    assert_eq!(serde_json::to_value(edit).unwrap(), serde_json::json!({}));
+    let edit = EditStatusRequest::default();
+    assert_eq!(serde_json::to_value(edit).unwrap(), serde_json::json!({}));
+}
+
+#[test]
+fn a_colour_added_by_a_newer_server_can_still_be_read() {
+    let mut status = fixture("issue/status.json");
+    status["color"] = "magenta".into();
+    status["icon"] = "new field".into();
+    let status: Status = serde_json::from_value(status).unwrap();
+    assert_eq!(status.color, "magenta");
 }
 
 #[test]
@@ -83,6 +115,21 @@ fn every_problem_of_the_contract_has_a_known_code() {
             "workspace/problem-workspace-not-found.json",
             404,
             codes::WORKSPACE_NOT_FOUND,
+        ),
+        (
+            "issue/problem-project-forbidden.json",
+            403,
+            codes::PROJECT_FORBIDDEN,
+        ),
+        (
+            "issue/problem-project-archived.json",
+            409,
+            codes::PROJECT_ARCHIVED,
+        ),
+        (
+            "issue/problem-status-last-in-category.json",
+            409,
+            codes::STATUS_LAST_IN_CATEGORY,
         ),
     ];
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../contracts/fixtures");

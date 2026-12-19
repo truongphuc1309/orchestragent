@@ -11,7 +11,7 @@ import {
 } from '@/shared/ui/dialog'
 
 /**
- * A question before something that cannot be undone (remove a member, revoke an invitation, leave). Open while
+ * A question before something that cannot be undone (remove a member, leave, delete a status). Open while
  * `open`; Cancel and Escape close it, unless the action is running.
  */
 export function ConfirmDialog({

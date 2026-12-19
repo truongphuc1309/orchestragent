@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import {
   Dialog,
@@ -83,5 +84,27 @@ describe('Dialog', () => {
     expect(dialog.querySelector('[data-slot="dialog-header"]')).toHaveClass('px-6')
     expect(within(dialog).getByText('Body')).toHaveClass('relative', 'overflow-y-auto', 'min-h-0', 'flex-1')
     expect(dialog.querySelector('[data-slot="dialog-footer"]')).toHaveClass('justify-end')
+  })
+
+  it('without a trigger, gives the focus back to the button that opened it, also when removed at once', async () => {
+    function ByState() {
+      const [shown, setShown] = useState(false)
+      return (
+        <>
+          <button onClick={() => setShown(true)}>Edit</button>
+          {shown && (
+            <Dialog open onOpenChange={setShown}>
+              <DialogContent aria-describedby={undefined}>
+                <DialogTitle>Edit</DialogTitle>
+              </DialogContent>
+            </Dialog>
+          )}
+        </>
+      )
+    }
+    render(<ByState />)
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus())
   })
 })

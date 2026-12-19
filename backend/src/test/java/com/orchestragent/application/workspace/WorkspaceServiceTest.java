@@ -12,6 +12,7 @@ import com.orchestragent.domain.workspace.entity.Member;
 import com.orchestragent.domain.workspace.enums.Role;
 import com.orchestragent.domain.workspace.valueobject.InvitedEmail;
 import com.orchestragent.domain.workspace.valueobject.Membership;
+import com.orchestragent.domain.workspace.valueobject.ProjectCounts;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceId;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceKey;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceName;
@@ -39,7 +40,8 @@ class WorkspaceServiceTest {
     private final InMemoryInvitations invitations = new InMemoryInvitations();
     private final InMemoryFileStorage files = new InMemoryFileStorage();
     private final MutableClock clock = new MutableClock();
-    private final WorkspaceService service = new WorkspaceService(workspaces, members, invitations,
+    private ProjectCounts projects = new ProjectCounts(0, 0);
+    private final WorkspaceService service = new WorkspaceService(workspaces, members, invitations, id -> projects,
             new WorkspaceAccess(members), files, clock, UUID::randomUUID);
 
     private final UserId ana = new UserId(UUID.randomUUID());
@@ -148,15 +150,18 @@ class WorkspaceServiceTest {
     }
 
     @Test
-    void theOverviewCountsMembersAndUsableInvitations() {
+    void theOverviewCountsMembersUsableInvitationsAndProjects() {
         invitations.insert(Invitation.create(UUID.randomUUID(), acme, new InvitedEmail("sam@acme.dev"), Role.MEMBER, ana,
                 T0));
         invitations.insert(Invitation.create(UUID.randomUUID(), acme, new InvitedEmail("old@acme.dev"), Role.MEMBER, ana,
                 T0.minus(Duration.ofDays(8))));
+        projects = new ProjectCounts(3, 1);
         WorkspaceOverview overview = service.overview(lena, acme);
         assertThat(overview.members()).isEqualTo(2);
         assertThat(overview.pendingInvitations()).isEqualTo(1);
         assertThat(overview.owners()).containsExactly(ana);
-        assertThat(overview.projects() + overview.openIssues() + overview.agents() + overview.machinesOnline()).isZero();
+        assertThat(overview.projects()).isEqualTo(3);
+        assertThat(overview.archivedProjects()).isEqualTo(1);
+        assertThat(overview.openIssues() + overview.agents() + overview.machinesOnline()).isZero();
     }
 }

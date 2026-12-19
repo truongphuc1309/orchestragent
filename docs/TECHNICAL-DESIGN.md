@@ -289,8 +289,9 @@ Linux and macOS.
 
 ## 6. Daemon CLI
 
-Commands: `login`, `logout`, `whoami`, `workspace list`, `workspace view <KEY>`, `workspace members <KEY>`, `doctor`,
-`start` (foreground), `status`, `providers list`, `sandbox check`.
+Commands: `login`, `logout`, `whoami`, `workspace list|view|members`, `project list|view|create|edit|archive|restore`,
+`status list|create|edit|move|delete` (issue statuses), `doctor`, `start` (foreground), `daemon status`, `providers list`,
+`sandbox check`.
 P1: `service install` (`systemd --user` unit or `launchd` agent).
 
 - **Credentials:** `{accessToken, refreshToken, accessExpiresAt, refreshExpiresAt, email}` per server URL, in the OS
@@ -311,6 +312,10 @@ P1: `service install` (`systemd --user` unit or `launchd` agent).
   over the same use case. `--json` prints one JSON document on standard output; messages and errors go to standard error;
   exit codes 0, 1 (failure), 2 (wrong usage); nothing is asked. Text output drops control and invisible format characters
   from names. An agent inside the sandbox has no machine credentials, so these commands do not work there.
+- **Commands inside a workspace** (`project`, `status`) take it from `--workspace <KEY>` or `ORCHESTRAGENT_WORKSPACE` (the option
+  wins); without either they exit with 2. There is no stored default, so a command never changes a workspace by surprise.
+- **Changes are sent once**, never retried: a repeat could apply twice. When the answer does not come (connection lost, 5xx), the
+  command fails, says that the change may have been applied and names the command that shows it.
 
 `start` registers one runtime per available provider in each of the user's workspaces, sends the descriptors, then
 polls for tasks. SIGINT/SIGTERM: stop claiming, give the running task a grace period, then cancel it and report
@@ -344,6 +349,12 @@ Daemon API:
 | GET | `/api/daemon/workspaces` | The person's workspaces `{id, key, name, role, createdAt}`, last opened first (used by `workspace list`, later by `start`) |
 | GET | `/api/daemon/workspaces/{id}/overview` | Counts and owners of one workspace (used by `workspace view`); 404 `workspace.not_found` for outsiders |
 | GET | `/api/daemon/workspaces/{id}/members` | Members `{userId, displayName, email, role, joinedAt}`, owners first (used by `workspace members`); 404 `workspace.not_found` for outsiders |
+| GET, POST | `/api/daemon/workspaces/{id}/projects` | Every project, active first, then by name `{id, key, name, description, archived, issueCount, createdAt}`; create `{name, key, description?}` |
+| PATCH | `/api/daemon/workspaces/{id}/projects/{key}` | `{name?, description?}`; a missing field stays; 409 `project.archived` |
+| POST | `/api/daemon/workspaces/{id}/projects/{key}/archive`, `.../restore` | Repeating changes nothing |
+| GET, POST | `/api/daemon/workspaces/{id}/statuses` | Every status in order `{id, name, color, category, issueCount}`; create `{name, color, category}` |
+| PATCH, DELETE | `/api/daemon/workspaces/{id}/statuses/{statusId}` | Edit `{name?, color?, category?}`; delete; 409 `status.last_in_category` |
+| POST | `/api/daemon/workspaces/{id}/statuses/{statusId}/move` | `{direction: up or down}`, one place inside the category; answers every status |
 | PUT | `/api/daemon/runtimes` | Register or update a runtime (machine, provider, descriptor); idempotent on `machineId + provider + workspace` |
 | POST | `/api/daemon/runtimes/heartbeat` | Heartbeat for all runtimes of the machine; renews leases; returns cancel requests |
 | POST | `/api/daemon/tasks/claim` | Long-poll up to 25 s; returns the task with issue, comments, attachments, agent settings, skills, teammate names |
@@ -396,7 +407,7 @@ Business rules are in PRD section 5 and 14; the full design and its alternatives
   from the sign-in or login), `mid` (`machines.id`, machine tokens only), `iat`, `exp`; leeway 30 s. Access 15 minutes;
   refresh 7 days from issue, a new one at every refresh, no maximum. Web: cookies `oa_access` (`Path=/api`) and
   `oa_refresh` (`Path=/api/auth`), HttpOnly, `SameSite=Lax`, `Secure` outside dev; CSRF double-submit cookie on
-  writes. CLI: `Authorization: Bearer` on the daemon API, tokens in the body of `/api/auth/token/*`.
+  writes (the token changes at a Google sign-in only, not at every request). CLI: `Authorization: Bearer` on the daemon API, tokens in the body of `/api/auth/token/*`.
 - **Checking a request:** signature, `iss`, `exp`, `aud` and `typ` of the chain (`web` on `/api/**`, `machine`
   on `/api/daemon/**`), then one Redis round trip: `blacklist:<jti>` and `family:<fid>` must be absent. Expired →
   401 `auth.token_expired`; anything else → 401 `auth.unauthenticated`; Redis down → 503 `auth.unavailable`. SSE

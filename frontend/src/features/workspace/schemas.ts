@@ -65,7 +65,9 @@ export const personSchema = z.object({ id: z.uuid(), displayName: z.string(), av
 export const overviewSchema = z.object({
   members: z.number().int().nonnegative(),
   pendingInvitations: z.number().int().nonnegative(),
+  /** The active ones. */
   projects: z.number().int().nonnegative(),
+  archivedProjects: z.number().int().nonnegative(),
   openIssues: z.number().int().nonnegative(),
   agents: z.number().int().nonnegative(),
   machinesOnline: z.number().int().nonnegative(),

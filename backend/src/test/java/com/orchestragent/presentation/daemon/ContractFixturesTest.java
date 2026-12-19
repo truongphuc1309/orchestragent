@@ -2,12 +2,19 @@ package com.orchestragent.presentation.daemon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.orchestragent.presentation.daemon.request.CreateProjectRequest;
+import com.orchestragent.presentation.daemon.request.CreateStatusRequest;
 import com.orchestragent.presentation.daemon.request.DeviceAuthorizationRequest;
 import com.orchestragent.presentation.daemon.request.DeviceTokenRequest;
+import com.orchestragent.presentation.daemon.request.EditProjectRequest;
+import com.orchestragent.presentation.daemon.request.EditStatusRequest;
+import com.orchestragent.presentation.daemon.request.MoveStatusRequest;
 import com.orchestragent.presentation.daemon.request.RefreshRequest;
 import com.orchestragent.presentation.daemon.request.RevokeRequest;
 import com.orchestragent.presentation.daemon.response.DaemonMeResponse;
 import com.orchestragent.presentation.daemon.response.DeviceAuthorizationResponse;
+import com.orchestragent.presentation.daemon.response.ProjectResponse;
+import com.orchestragent.presentation.daemon.response.StatusResponse;
 import com.orchestragent.presentation.daemon.response.TokenPairResponse;
 import com.orchestragent.presentation.daemon.response.WorkspaceMemberResponse;
 import com.orchestragent.presentation.daemon.response.WorkspaceOverviewResponse;
@@ -43,7 +50,16 @@ class ContractFixturesTest {
                 Arguments.of("auth/daemon-me.json", DaemonMeResponse.class),
                 Arguments.of("workspace/workspaces.json", WorkspaceResponse[].class),
                 Arguments.of("workspace/workspace-overview.json", WorkspaceOverviewResponse.class),
-                Arguments.of("workspace/workspace-members.json", WorkspaceMemberResponse[].class));
+                Arguments.of("workspace/workspace-members.json", WorkspaceMemberResponse[].class),
+                Arguments.of("issue/project.json", ProjectResponse.class),
+                Arguments.of("issue/projects.json", ProjectResponse[].class),
+                Arguments.of("issue/create-project-request.json", CreateProjectRequest.class),
+                Arguments.of("issue/edit-project-request.json", EditProjectRequest.class),
+                Arguments.of("issue/status.json", StatusResponse.class),
+                Arguments.of("issue/statuses.json", StatusResponse[].class),
+                Arguments.of("issue/create-status-request.json", CreateStatusRequest.class),
+                Arguments.of("issue/edit-status-request.json", EditStatusRequest.class),
+                Arguments.of("issue/move-status-request.json", MoveStatusRequest.class));
     }
 
     @ParameterizedTest
@@ -59,7 +75,7 @@ class ContractFixturesTest {
     void everyProblemFixtureHasAStatusAndACode() throws IOException {
         try (Stream<Path> files = Files.walk(FIXTURES)) {
             var problems = files.filter(p -> p.getFileName().toString().startsWith("problem-")).toList();
-            assertThat(problems).hasSize(10);
+            assertThat(problems).hasSize(13);
             for (Path p : problems) {
                 JsonNode node = JSON.readTree(Files.readString(p));
                 assertThat(node.get("status").asInt()).as(p.toString()).isBetween(400, 599);

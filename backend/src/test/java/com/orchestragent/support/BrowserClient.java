@@ -75,6 +75,11 @@ public final class BrowserClient {
         return send(request(path).POST(HttpRequest.BodyPublishers.noBody()));
     }
 
+    /** A write whose CSRF header was read earlier (or made up); the cookie goes as it is now. */
+    public HttpResponse<String> postWithCsrf(String path, String csrfHeader) {
+        return send(request(path).header("X-XSRF-TOKEN", csrfHeader).POST(HttpRequest.BodyPublishers.noBody()));
+    }
+
     public HttpResponse<String> delete(String path) {
         return send(withCsrf(request(path)).DELETE());
     }

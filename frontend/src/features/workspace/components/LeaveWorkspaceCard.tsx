@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui/button'
 import { useLeaveWorkspace } from '../hooks'
 import { failureMessage } from '../messages'
 import type { Workspace } from '../schemas'
-import { ConfirmDialog } from './ConfirmDialog'
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 
 /**
  * "Leave workspace" at the bottom of the members page. The last owner sees why they cannot, and the button stays

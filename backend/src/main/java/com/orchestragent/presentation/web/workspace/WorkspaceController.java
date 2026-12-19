@@ -112,7 +112,7 @@ class WorkspaceController {
                 .collect(Collectors.toMap(User::id, Function.identity()));
         List<PersonResponse> owners = o.owners().stream().filter(byId::containsKey)
                 .map(ownerId -> PersonResponse.of(byId.get(ownerId))).toList();
-        return new OverviewResponse(o.members(), o.pendingInvitations(), o.projects(), o.openIssues(), o.agents(),
-                o.machinesOnline(), owners);
+        return new OverviewResponse(o.members(), o.pendingInvitations(), o.projects(), o.archivedProjects(),
+                o.openIssues(), o.agents(), o.machinesOnline(), owners);
     }
 }

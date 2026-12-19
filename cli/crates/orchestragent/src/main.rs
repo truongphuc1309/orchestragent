@@ -8,6 +8,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
+use crate::commands::project::ProjectCommand;
+use crate::commands::status::StatusCommand;
 use crate::commands::workspace::WorkspaceCommand;
 use crate::config::DataDir;
 
@@ -34,6 +36,12 @@ enum Command {
     /// Look at the workspaces you belong to. They are created and changed in the web app.
     #[command(subcommand, disable_help_subcommand = true)]
     Workspace(WorkspaceCommand),
+    /// List, create, edit, archive and restore the projects of a workspace.
+    #[command(subcommand, disable_help_subcommand = true)]
+    Project(ProjectCommand),
+    /// List, create, edit, order and delete the statuses that the issues of a workspace can have.
+    #[command(subcommand, disable_help_subcommand = true)]
+    Status(StatusCommand),
 }
 
 #[tokio::main]
@@ -56,6 +64,12 @@ async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Whoami => commands::me::whoami::run(&data, cli.server.as_deref()).await,
         Command::Workspace(command) => {
             commands::workspace::run(&data, cli.server.as_deref(), &command).await
+        }
+        Command::Project(command) => {
+            commands::project::run(&data, cli.server.as_deref(), &command).await
+        }
+        Command::Status(command) => {
+            commands::status::run(&data, cli.server.as_deref(), &command).await
         }
     }
 }

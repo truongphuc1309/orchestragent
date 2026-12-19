@@ -11,8 +11,14 @@ import { WorkspaceInformation } from '@/features/workspace/components/WorkspaceI
 import { WorkspaceOverview } from '@/features/workspace/components/WorkspaceOverview'
 import { WorkspaceSwitcher } from '@/features/workspace/components/WorkspaceSwitcher'
 import { CurrentWorkspaceContext, useCurrentWorkspace } from '@/features/workspace/currentWorkspace'
-import { useMarkWorkspaceOpened, useMembers, useWorkspaces, workspacesQueryKey } from '@/features/workspace/hooks'
-import { workspacePath } from '@/features/workspace/key'
+import {
+  overviewQueryKey,
+  useMarkWorkspaceOpened,
+  useMembers,
+  useWorkspaces,
+  workspacesQueryKey,
+} from '@/features/workspace/hooks'
+import { cleanKeyInput, isValidKey, letters, workspacePath } from '@/features/workspace/key'
 import { canManageInvitations, roleLabel } from '@/features/workspace/permissions'
 
 vi.mock('@/features/workspace/components/CreateWorkspaceDialog', () => ({
@@ -46,6 +52,7 @@ vi.mock('@/features/workspace/components/WorkspaceSwitcher', () => ({
   WorkspaceSwitcher: () => null,
 }))
 vi.mock('@/features/workspace/hooks', () => ({
+  overviewQueryKey: () => [],
   useMarkWorkspaceOpened: () => null,
   useMembers: () => null,
   useWorkspaces: () => null,
@@ -67,6 +74,10 @@ describe('features/workspace', () => {
       WorkspaceOverview,
       WorkspaceSwitcher,
       canManageInvitations,
+      cleanKeyInput,
+      isValidKey,
+      letters,
+      overviewQueryKey,
       roleLabel,
       useCurrentWorkspace,
       useMarkWorkspaceOpened,

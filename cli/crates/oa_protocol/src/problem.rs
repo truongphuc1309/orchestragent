@@ -42,4 +42,14 @@ pub mod codes {
     pub const EXPIRED: &str = "device.expired";
     /// No such workspace, or the person is not a member of it: the server does not say which.
     pub const WORKSPACE_NOT_FOUND: &str = "workspace.not_found";
+    /// No project with this key in the workspace.
+    pub const PROJECT_NOT_FOUND: &str = "project.not_found";
+    /// The person is neither owner nor admin of the workspace.
+    pub const PROJECT_FORBIDDEN: &str = "project.forbidden";
+    /// The project must be restored before it can be edited.
+    pub const PROJECT_ARCHIVED: &str = "project.archived";
+    /// The status was deleted a moment ago.
+    pub const STATUS_NOT_FOUND: &str = "status.not_found";
+    /// The last status of a category can be neither deleted nor moved to another category.
+    pub const STATUS_LAST_IN_CATEGORY: &str = "status.last_in_category";
 }

@@ -46,6 +46,43 @@ class SessionIT extends IntegrationTest {
         assertThat(b.get("/api/me").statusCode()).isEqualTo(200);
     }
 
+    /** A page reads the token, then the answer of a read arrives, then its write leaves: the token must still match. */
+    @Test
+    void aWriteSentWhileReadsAreAnsweredIsNotRefused() {
+        BrowserClient b = signedIn("ada");
+        b.ensureCsrf();
+        String readByThePage = b.cookies().get("XSRF-TOKEN");
+        assertThat(readByThePage).isNotBlank();
+        int before = b.setCookieHeaders().size();
+
+        assertThat(b.get("/api/me").statusCode()).isEqualTo(200);
+        assertThat(b.get("/api/workspaces").statusCode()).isEqualTo(200);
+
+        assertThat(b.setCookieHeaders().subList(before, b.setCookieHeaders().size()))
+                .noneMatch(header -> header.startsWith("XSRF-TOKEN="));
+        assertThat(b.postWithCsrf("/api/auth/refresh", readByThePage).statusCode()).isEqualTo(204);
+    }
+
+    @Test
+    void aWriteWithAnotherCsrfTokenIsRefused() {
+        BrowserClient b = signedIn("ada");
+        b.ensureCsrf();
+        assertThat(b.postWithCsrf("/api/auth/refresh", UUID.randomUUID().toString()).statusCode()).isEqualTo(403);
+    }
+
+    /** A token planted in the browser before the sign-in must be worthless after it. */
+    @Test
+    void signingInReplacesTheCsrfToken() {
+        BrowserClient b = browser();
+        b.ensureCsrf();
+        String planted = b.cookies().get("XSRF-TOKEN");
+        assertThat(planted).isNotBlank();
+        b.signInWithGoogle("ada", "ada@example.com");
+        b.ensureCsrf();
+        assertThat(b.cookies().get("XSRF-TOKEN")).isNotBlank().isNotEqualTo(planted);
+        assertThat(b.postWithCsrf("/api/auth/refresh", planted).statusCode()).isEqualTo(403);
+    }
+
     @Test
     void twoRefreshesAtOnceGiveOneNewPairAndOneSupersededAnswer() {
         BrowserClient b = signedIn("ada");

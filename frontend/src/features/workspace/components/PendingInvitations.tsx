@@ -10,7 +10,7 @@ import { usePendingInvitations, useResendInvitation, useRevokeInvitation } from 
 import { failureMessage } from '../messages'
 import { canInvite, roleLabel } from '../permissions'
 import type { Invitation, Workspace } from '../schemas'
-import { ConfirmDialog } from './ConfirmDialog'
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { roleTone } from '../roleTone'
 
 /** Invitations not used yet, newest first; an expired one stays, marked, until it is resent or revoked. */

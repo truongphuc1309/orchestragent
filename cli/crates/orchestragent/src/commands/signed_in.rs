@@ -1,7 +1,10 @@
-//! What every command that needs a connected machine shares: the stored sign-in and a patient GET.
+//! What every command that needs a connected machine shares: the stored sign-in, a patient GET and a change that is
+//! sent once.
 
 use std::future::Future;
 use std::time::Duration;
+
+use anyhow::anyhow;
 
 use crate::client::session::{Session, SessionError};
 use crate::client::{Api, ApiError};
@@ -60,4 +63,26 @@ where
             other => return other,
         }
     }
+}
+
+/// Sends a change. Never sent again by itself, since the server may have made it before the answer was lost: then the
+/// error says so and names the command to `check` with. (A renewed access token is no repeat: the server refused
+/// the first request before it did anything.)
+pub async fn send<T, F, Fut>(session: &Session<'_>, check: &str, request: F) -> anyhow::Result<T>
+where
+    F: Fn(String) -> Fut,
+    Fut: Future<Output = Result<T, ApiError>>,
+{
+    session.call(request).await.map_err(|error| match &error {
+        SessionError::Unavailable(e) | SessionError::Api(e) if e.leaves_doubt() => anyhow!(
+            "{}. The change may have been applied; it was not sent again. Check with: {check}",
+            e.to_string().trim_end_matches('.')
+        ),
+        _ => error.into(),
+    })
+}
+
+/// True when the server refused with this `code`.
+pub fn refused_with(error: &anyhow::Error, code: &str) -> bool {
+    matches!(error.downcast_ref(), Some(SessionError::Api(e)) if e.is(code))
 }

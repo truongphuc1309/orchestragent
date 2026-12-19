@@ -248,8 +248,16 @@ Canvas page "10 Onboarding".
 
 ### 6.5 Projects
 
-- Table: name, key, issue count, lead, created. "New project" dialog: name, key (suggested from the name, 2–10
-  capital letters, "Key cannot be changed later"), description. Archive / restore in a row menu.
+- Table: name (opens the project), key, issue count, created; archived projects come last, muted, with an "Archived" lozenge. On a
+  phone only name, key and menu.
+- "New project" dialog: name, key (suggested from the first three letters of the name until it is edited, 2–10 capital letters, "Key
+  cannot be changed later"), description. "This key is already taken." shows at the key. Edit: the key is shown but fixed.
+- Row menu: Edit project, Archive; an archived project only has Restore. A plain member sees neither "New project" nor the menus.
+- States: loading skeleton; error with "Try again"; "No projects yet" (owners and admins are pointed to "New project", a member
+  reads who can create one).
+- The project page (6.4) shows name, key, description and the "Archived" banner until issues exist. An unknown key shows
+  "Project not found" inside the shell with a way back to all projects.
+- Sidebar: the active projects under **Projects**, which folds (remembered by the browser); left out when the sidebar is collapsed.
 
 ### 6.6 Create issue (dialog)
 
@@ -383,9 +391,11 @@ Errors: invalid name, duplicate name, missing frontmatter.
     comments and agents stay; assigned issues stay assigned), "Revoke the invitation for sam@acme.dev?", "Leave
     Acme?"; for the last owner the leave dialog explains "You are the only owner of Acme. Make another member an owner
     first, then leave." and its button is disabled.
-- **Statuses:** list grouped by category (To do / In progress / Done) with colour dot, name, issue count, move up/down,
-  edit, delete. Dialogs: create/edit (name, colour picker of 9 swatches, category); delete with "Move its issues to"
-  select. Explanation of categories at the top.
+- **Statuses:** one card per category (To do / In progress / Done) with "Add status" and rows with colour dot, name, issue count,
+  move up/down inside the category (off at its edges), edit, delete (off on the last status of a category). Dialogs: create/edit
+  (name, colour picker of 9 named swatches, category); delete asks for confirmation, and with issues in the status (once they
+  exist) also "Move its issues to". Explanation of categories at the top. A plain member sees the list without buttons and the
+  note "Only owners and admins can add, edit, move and delete statuses." Loading skeleton; error with "Try again".
 - **Profile** (canvas page 9; until workspaces exist it lives at `/profile`, opened from the account menu), at most
   720 px wide:
   - Card: avatar (80 px) with **Change** and, only when there is an uploaded picture, **Remove**; "PNG, JPG or WebP, up

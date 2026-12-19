@@ -6,6 +6,7 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyP
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -117,6 +118,15 @@ class LayerRulesTest {
             .should().resideInAPackage("..exception")
             .andShould().haveSimpleNameEndingWith("Exception")
             .andShould().beTopLevelClasses();
+
+    /** Two areas that need each other: one declares an interface that the other implements (IProjectCounter). */
+    @ArchTest
+    static final ArchRule areasOfTheDomainDoNotDependOnEachOtherInACircle = slices()
+            .matching("com.orchestragent.domain.(*)..").should().beFreeOfCycles();
+
+    @ArchTest
+    static final ArchRule areasOfTheApplicationDoNotDependOnEachOtherInACircle = slices()
+            .matching("com.orchestragent.(application|domain).(*)..").namingSlices("$2").should().beFreeOfCycles();
 
     /** What several areas use lives in shared, so shared never needs an area. */
     @ArchTest

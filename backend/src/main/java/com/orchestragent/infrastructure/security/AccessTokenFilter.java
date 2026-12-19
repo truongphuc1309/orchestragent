@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.function.Function;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -20,11 +22,17 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * signs the request in when the token is valid, of the right audience and not revoked (design D4). An expired token
  * leaves a reason for the entry point (auth.token_expired). When revocations cannot be checked the request is
  * refused with 503, never let through.
+ *
+ * <p>The signed-in context is also saved on the request. Without that, Spring Security's SessionManagementFilter takes
+ * every request for a new sign-in and replaces the CSRF token each time, so a write sent while a read is being answered
+ * carries an old token and gets 403.
  */
 public class AccessTokenFilter extends OncePerRequestFilter {
 
     public static final String FAILURE_CODE = AccessTokenFilter.class.getName() + ".code";
 
+    /** Keeps the context for this request only; it must be the kind the filter chains use (SecurityConfig). */
+    private final SecurityContextRepository contexts = new RequestAttributeSecurityContextRepository();
     private final Function<HttpServletRequest, Optional<String>> source;
     private final Audience audience;
     private final ITokenService tokens;
@@ -72,6 +80,7 @@ public class AccessTokenFilter extends OncePerRequestFilter {
                     var context = SecurityContextHolder.createEmptyContext();
                     context.setAuthentication(new AccessAuthentication(granted.claims()));
                     SecurityContextHolder.setContext(context);
+                    contexts.saveContext(context, request, response);
                 }
                 case IAccessCheck.Expired expired -> request.setAttribute(FAILURE_CODE, "auth.token_expired");
                 case IAccessCheck.Refused refused -> request.setAttribute(FAILURE_CODE, "auth.unauthenticated");

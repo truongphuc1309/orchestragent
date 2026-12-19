@@ -1,8 +1,9 @@
-import { Bot, ChartColumn, CircleUserRound, Folder, Inbox, Monitor, Settings } from 'lucide-react'
+import { Bot, ChartColumn, CircleUserRound, Inbox, Monitor, Settings } from 'lucide-react'
 import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation, useParams } from 'react-router'
 import { AccountMenu } from '@/features/auth'
 import { ConnectMachineCard } from '@/features/computer'
+import { ProjectsNav } from '@/features/project'
 import {
   CurrentWorkspaceContext,
   roleLabel,
@@ -24,10 +25,18 @@ import { Skeleton } from '@/shared/ui/skeleton'
 
 const PAGES: Record<string, string[]> = {
   issues: ['My Issues'],
+  projects: ['Projects'],
   machines: ['Machines'],
   'settings/information': ['Settings', 'Information'],
   'settings/members': ['Settings', 'Members'],
+  'settings/statuses': ['Settings', 'Statuses'],
   'settings/profile': ['Settings', 'Profile'],
+}
+
+/** The page's place, from the part of the address after the workspace; null for an address without a page. */
+function breadcrumbOf(page: string): string[] | null {
+  const project = /^projects\/([^/]+)$/.exec(page)?.[1]
+  return project === undefined ? (PAGES[page] ?? null) : ['Projects', project.toUpperCase()]
 }
 
 function ShellLoading() {
@@ -102,7 +111,7 @@ export function WorkspaceLayout() {
   }
 
   const base = workspacePath(current.key)
-  const breadcrumb = PAGES[pathname.slice(base.length + 1).replace(/\/$/, '')] ?? [current.name]
+  const breadcrumb = breadcrumbOf(pathname.slice(base.length + 1).replace(/\/$/, '')) ?? [current.name]
 
   return (
     <CurrentWorkspaceContext.Provider value={current}>
@@ -122,7 +131,7 @@ export function WorkspaceLayout() {
                     <>
                       <NavItem to={`${base}/issues`} icon={CircleUserRound} label="My Issues" collapsed={small} />
                       <NavItem to={`${base}/inbox`} icon={Inbox} label="Inbox" collapsed={small} disabled />
-                      <NavItem to={`${base}/projects`} icon={Folder} label="Projects" collapsed={small} disabled />
+                      <ProjectsNav workspaceId={current.id} base={base} collapsed={small} />
                       <NavItem to={`${base}/agents`} icon={Bot} label="Agents" collapsed={small} disabled />
                     </>
                   ),

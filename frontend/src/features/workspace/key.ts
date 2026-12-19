@@ -5,7 +5,7 @@
 export const KEY_MAX_LENGTH = 10
 
 /** Letters A to Z of a text, accents dropped ("École" gives "Ecole", "Đà" gives "Da"). */
-function letters(text: string): string {
+export function letters(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[đĐ]/g, (c) => (c === 'đ' ? 'd' : 'D'))

@@ -9,7 +9,7 @@ export function MyIssuesPage() {
       <EmptyState
         icon={CircleUserRound}
         title="No issues yet"
-        description="Issues assigned to you will show here. Projects and issues are coming soon."
+        description="Issues assigned to you will show here. They are coming soon."
       />
     </div>
   )
