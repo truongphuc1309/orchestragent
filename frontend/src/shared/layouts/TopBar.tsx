@@ -1,9 +1,13 @@
 import { ChevronRight, Menu, Moon, Plus, Search, Sun } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { Kbd } from '@/shared/components/Kbd'
 import { useTheme } from '@/shared/theme/useTheme'
 import { Button } from '@/shared/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
+
+/** One step of the breadcrumb; with `to` it leads there. */
+export type Crumb = string | { label: string; to: string }
 
 /** Shown but not usable yet: focusable, nothing happens, the tooltip says why. */
 function Unavailable({ tip, children }: { tip: string; children: ReactNode }) {
@@ -16,17 +20,19 @@ function Unavailable({ tip, children }: { tip: string; children: ReactNode }) {
 }
 
 /**
- * The bar above every workspace page: the menu button (phones only), where the person is, search and "Create issue"
- * (shown, not usable until those features exist), the theme switch and the account menu given by the caller.
+ * The bar above every workspace page: the menu button (phones only), where the person is, search (shown, not usable until it
+ * exists), "Create issue", the theme switch and the account menu given by the caller.
  */
 export function TopBar({
   breadcrumb,
   onOpenMenu,
+  onCreateIssue,
   account,
 }: {
   /** From the area to the page: ["Settings", "Members"]. */
-  breadcrumb: string[]
+  breadcrumb: Crumb[]
   onOpenMenu: () => void
+  onCreateIssue: () => void
   account: ReactNode
 }) {
   const { resolved, setTheme } = useTheme()
@@ -40,14 +46,21 @@ export function TopBar({
         <ol className="flex min-w-0 items-center gap-2">
           {breadcrumb.map((part, index) => {
             const last = index === breadcrumb.length - 1
+            const label = typeof part === 'string' ? part : part.label
             return (
-              <Fragment key={part}>
+              <Fragment key={label}>
                 {index > 0 && <ChevronRight aria-hidden="true" className="hidden size-3.5 shrink-0 text-muted-foreground md:block" />}
                 <li
                   aria-current={last ? 'page' : undefined}
                   className={last ? 'truncate font-semibold' : 'hidden truncate text-muted-foreground md:block'}
                 >
-                  {part}
+                  {typeof part === 'string' ? (
+                    part
+                  ) : (
+                    <Link to={part.to} className="rounded-sm outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                      {part.label}
+                    </Link>
+                  )}
                 </li>
               </Fragment>
             )
@@ -66,17 +79,11 @@ export function TopBar({
           <Kbd>/</Kbd>
         </button>
       </Unavailable>
-      <Unavailable tip="Issues are coming soon">
-        <Button
-          variant="primary"
-          aria-disabled="true"
-          onClick={ignore}
-          className="hidden cursor-not-allowed opacity-55 md:inline-flex"
-        >
-          <Plus aria-hidden="true" />
-          Create issue
-        </Button>
-      </Unavailable>
+      {/* On phones only the plus sign shows. */}
+      <Button variant="primary" aria-label="Create issue" title="Create issue (C)" className="px-2 md:px-3" onClick={onCreateIssue}>
+        <Plus aria-hidden="true" />
+        <span className="hidden md:inline">Create issue</span>
+      </Button>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

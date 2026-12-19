@@ -19,6 +19,7 @@ const state = vi.hoisted(() => {
 })
 
 vi.mock('@/features/workspace', () => ({
+  HOME_PAGE: 'my-issues',
   useWorkspaces: () => ({ ...state.query, refetch: state.refetch }),
   workspacePath: (key: string) => `/w/${key.toLowerCase()}`,
 }))
@@ -27,7 +28,7 @@ beforeEach(() => {
   state.refetch = vi.fn()
 })
 
-function renderRedirect(page: 'issues' | 'machines' | 'settings/profile', query: Query) {
+function renderRedirect(page: 'my-issues' | 'machines' | undefined | 'settings/profile', query: Query) {
   state.query = query
   render(
     <MemoryRouter initialEntries={['/start']}>
@@ -39,13 +40,14 @@ function renderRedirect(page: 'issues' | 'machines' | 'settings/profile', query:
 
 describe('LastWorkspaceRedirect', () => {
   it('waits for the workspaces', () => {
-    renderRedirect('issues', { data: undefined, isPending: true, isError: false, error: null })
+    renderRedirect(undefined, { data: undefined, isPending: true, isError: false, error: null })
     expect(screen.getByText('Loading')).toBeInTheDocument()
     expect(screen.getByTestId('where')).toHaveTextContent('/start')
   })
 
   it.each([
-    ['issues', '/w/sn/issues'],
+    [undefined, '/w/sn/my-issues'],
+    ['my-issues', '/w/sn/my-issues'],
     ['machines', '/w/sn/machines'],
     ['settings/profile', '/w/sn/settings/profile'],
   ] as const)('opens %s of the workspace opened last (listed first)', (page, address) => {
@@ -62,7 +64,7 @@ describe('LastWorkspaceRedirect', () => {
     [new ApiError({ status: 0 }), 'Orchestragent is temporarily unavailable. Try again in a moment.'],
     [new ApiError({ status: 500 }), 'Could not load your workspaces.'],
   ])('offers to try again when the workspaces cannot load', async (error, message) => {
-    renderRedirect('issues', { data: undefined, isPending: false, isError: true, error })
+    renderRedirect(undefined, { data: undefined, isPending: false, isError: true, error })
     expect(screen.getByRole('alert')).toHaveTextContent(message)
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(state.refetch).toHaveBeenCalledOnce()

@@ -13,6 +13,7 @@ import com.orchestragent.domain.shared.valueobject.UserId;
 import com.orchestragent.domain.workspace.entity.Member;
 import com.orchestragent.domain.workspace.enums.Role;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceId;
+import com.orchestragent.support.IssueFakes.InMemoryIssues;
 import com.orchestragent.support.IssueFakes.InMemoryProjects;
 import com.orchestragent.support.MutableClock;
 import com.orchestragent.support.WorkspaceFakes.InMemoryMembers;
@@ -32,8 +33,8 @@ class ProjectServiceTest {
     private final InMemoryMembers members = new InMemoryMembers();
     private final InMemoryProjects projects = new InMemoryProjects();
     private final MutableClock clock = new MutableClock();
-    private final ProjectService service = new ProjectService(projects, new WorkspaceAccess(members), clock,
-            UUID::randomUUID);
+    private final ProjectService service = new ProjectService(projects, new InMemoryIssues(),
+            new WorkspaceAccess(members), clock, UUID::randomUUID);
 
     private final UserId ana = new UserId(UUID.randomUUID());
     private final UserId adam = new UserId(UUID.randomUUID());

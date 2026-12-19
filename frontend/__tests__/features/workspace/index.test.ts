@@ -12,13 +12,14 @@ import { WorkspaceOverview } from '@/features/workspace/components/WorkspaceOver
 import { WorkspaceSwitcher } from '@/features/workspace/components/WorkspaceSwitcher'
 import { CurrentWorkspaceContext, useCurrentWorkspace } from '@/features/workspace/currentWorkspace'
 import {
+  issuesQueryKey,
   overviewQueryKey,
   useMarkWorkspaceOpened,
   useMembers,
   useWorkspaces,
   workspacesQueryKey,
 } from '@/features/workspace/hooks'
-import { cleanKeyInput, isValidKey, letters, workspacePath } from '@/features/workspace/key'
+import { cleanKeyInput, HOME_PAGE, homePath, isValidKey, letters, workspacePath } from '@/features/workspace/key'
 import { canManageInvitations, roleLabel } from '@/features/workspace/permissions'
 
 vi.mock('@/features/workspace/components/CreateWorkspaceDialog', () => ({
@@ -52,6 +53,7 @@ vi.mock('@/features/workspace/components/WorkspaceSwitcher', () => ({
   WorkspaceSwitcher: () => null,
 }))
 vi.mock('@/features/workspace/hooks', () => ({
+  issuesQueryKey: () => [],
   overviewQueryKey: () => [],
   useMarkWorkspaceOpened: () => null,
   useMembers: () => null,
@@ -64,6 +66,7 @@ describe('features/workspace', () => {
     expect({ ...workspace }).toEqual({
       CreateWorkspaceDialog,
       CurrentWorkspaceContext,
+      HOME_PAGE,
       InvitationView,
       InviteForm,
       LeaveWorkspaceCard,
@@ -75,7 +78,9 @@ describe('features/workspace', () => {
       WorkspaceSwitcher,
       canManageInvitations,
       cleanKeyInput,
+      homePath,
       isValidKey,
+      issuesQueryKey,
       letters,
       overviewQueryKey,
       roleLabel,

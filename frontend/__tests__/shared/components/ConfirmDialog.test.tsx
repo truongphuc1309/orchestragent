@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
@@ -52,5 +52,27 @@ describe('ConfirmDialog', () => {
   it('shows nothing while closed', () => {
     renderDialog({ open: false })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('gives the keyboard focus to what it is told when it closes', async () => {
+    const question = (open: boolean) => (
+      <>
+        <button>Menu</button>
+        <ConfirmDialog
+          open={open}
+          title="Delete WEB-12?"
+          description="It is gone for everyone."
+          confirmLabel="Delete issue"
+          returnFocusTo={() => screen.getByText('Menu')}
+          onConfirm={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </>
+    )
+    const { rerender } = render(question(true))
+    expect(screen.getByText('Menu')).not.toHaveFocus()
+    rerender(question(false))
+    // Radix gives the focus back a moment after the dialog is gone.
+    await waitFor(() => expect(screen.getByText('Menu')).toHaveFocus())
   })
 })

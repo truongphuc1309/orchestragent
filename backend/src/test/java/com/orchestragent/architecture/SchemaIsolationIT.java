@@ -36,10 +36,10 @@ class SchemaIsolationIT extends IntegrationTest {
     }
 
     @Test
-    void issueHoldsProjectsAndStatuses() {
+    void issueHoldsProjectsStatusesAndIssues() {
         List<String> tables = jdbc.sql("""
                 select table_name from information_schema.tables where table_schema = 'issue'
                 and table_name <> 'flyway_schema_history' order by table_name""").query(String.class).list();
-        assertThat(tables).containsExactly("projects", "statuses");
+        assertThat(tables).containsExactly("issue_events", "issues", "projects", "statuses");
     }
 }

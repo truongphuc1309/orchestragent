@@ -21,4 +21,14 @@ class IssuePoliciesTest {
         assertThat(StatusPolicy.canManage(Role.ADMIN)).isTrue();
         assertThat(StatusPolicy.canManage(Role.MEMBER)).isFalse();
     }
+
+    @Test
+    void creatorsAdminsAndOwnersDeleteIssues() {
+        for (Role role : Role.values()) {
+            assertThat(IssuePolicy.canDelete(role, true)).isTrue();
+        }
+        assertThat(IssuePolicy.canDelete(Role.OWNER, false)).isTrue();
+        assertThat(IssuePolicy.canDelete(Role.ADMIN, false)).isTrue();
+        assertThat(IssuePolicy.canDelete(Role.MEMBER, false)).isFalse();
+    }
 }

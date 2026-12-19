@@ -21,6 +21,10 @@ vi.mock('@/features/workspace', () => ({
   useCurrentWorkspace: () => SAMPLE_WORKSPACE,
   workspacePath: (key: string) => `/w/${key.toLowerCase()}`,
 }))
+vi.mock('@/features/issue', () => ({
+  CreateIssueButton: () => <button>Create issue</button>,
+  IssuesView: (props: { scope: unknown; readOnly?: boolean }) => <p data-testid="issues">{JSON.stringify(props)}</p>,
+}))
 vi.mock('@/features/project', () => ({ useProjects: () => ({ ...state.query, refetch: state.refetch }) }))
 
 beforeEach(() => {
@@ -44,7 +48,8 @@ describe('ProjectPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Website' })).toBeInTheDocument()
     expect(screen.getByText('WEB')).toBeInTheDocument()
     expect(screen.getByText('The public site.')).toBeInTheDocument()
-    expect(screen.getByText('No issues yet')).toBeInTheDocument()
+    expect(screen.getByTestId('issues')).toHaveTextContent('{"scope":{"page":"project","projectKey":"WEB"},"readOnly":false}')
+    expect(screen.getByRole('button', { name: 'Create issue' })).toBeInTheDocument()
     expect(screen.queryByText(/archived/)).not.toBeInTheDocument()
   })
 
@@ -52,6 +57,8 @@ describe('ProjectPage', () => {
     renderAt('leg')
     expect(screen.getByRole('heading', { level: 1, name: 'Legacy Portal' })).toBeInTheDocument()
     expect(screen.getByText(/This project is archived/)).toBeInTheDocument()
+    expect(screen.getByTestId('issues')).toHaveTextContent('"readOnly":true')
+    expect(screen.queryByRole('button', { name: 'Create issue' })).not.toBeInTheDocument()
   })
 
   it('says when there is no such project, with the way back', () => {

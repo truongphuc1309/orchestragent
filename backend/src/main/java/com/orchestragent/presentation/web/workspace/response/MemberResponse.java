@@ -15,7 +15,7 @@ public record MemberResponse(UUID userId, String displayName, String email, Stri
                 user == null ? "" : user.email(), user == null ? null : avatarUrl(user), m.role().code(), m.joinedAt());
     }
 
-    static String avatarUrl(User u) {
+    public static String avatarUrl(User u) {
         return u.avatar().map(a -> "/api/users/" + u.id() + "/avatar/" + a.id()).orElse(null);
     }
 }

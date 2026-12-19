@@ -9,5 +9,5 @@ export async function createWorkspace(page: Page, name: string, key: string): Pr
   await page.getByRole('button', { name: 'Create workspace' }).click()
   await page.getByRole('button', { name: 'Skip for now' }).click()
   await page.getByRole('link', { name: 'Go to workspace' }).click()
-  await expect(page).toHaveURL(new RegExp(`/w/${key.toLowerCase()}/issues$`))
+  await expect(page).toHaveURL(new RegExp(`/w/${key.toLowerCase()}/my-issues$`))
 }

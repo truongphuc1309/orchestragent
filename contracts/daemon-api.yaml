@@ -445,7 +445,9 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '409':
-          description: status.last_in_category
+          description: >-
+            status.last_in_category, or status.in_use while issues have it: where they go is chosen in the web app, so nothing
+            is moved here
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -605,7 +607,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 80, description: Written by people; show it as plain text }
         description: { type: string, maxLength: 2000, description: Written by people; may span lines, may be empty }
         archived: { type: boolean, description: Read only until it is restored }
-        issueCount: { type: integer, description: 0 until issues exist }
+        issueCount: { type: integer, minimum: 0, description: Every issue of the project }
         createdAt: { type: string, format: date-time }
     CreateProjectRequest:
       type: object
@@ -627,7 +629,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 30, description: Written by people; unique in the workspace ignoring case }
         color: { type: string, enum: [grey, blue, green, yellow, red, purple, orange, teal, pink] }
         category: { type: string, enum: [todo, in_progress, done], description: What the status means to the workflow }
-        issueCount: { type: integer, description: 0 until issues exist }
+        issueCount: { type: integer, minimum: 0, description: 'Issues with this status, those of archived projects too' }
     CreateStatusRequest:
       type: object
       required: [name, color, category]

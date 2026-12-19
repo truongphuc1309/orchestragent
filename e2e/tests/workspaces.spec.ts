@@ -24,7 +24,7 @@ test('Ana creates Acme and invites Lena, who joins from the email, becomes an ad
   await expect(ana.getByRole('heading', { level: 1, name: 'Workspace Acme is ready' })).toBeVisible()
   await expect(ana.getByText(/^1 invitation sent\./)).toBeVisible()
   await ana.getByRole('link', { name: 'Go to workspace' }).click()
-  await expect(ana).toHaveURL(/\/w\/acme\/issues$/)
+  await expect(ana).toHaveURL(/\/w\/acme\/my-issues$/)
   await expect(ana.getByRole('heading', { level: 1, name: 'My Issues' })).toBeVisible()
 
   // Lena opens the link of the email, signs in with that address and joins as a member.
@@ -34,7 +34,7 @@ test('Ana creates Acme and invites Lena, who joins from the email, becomes an ad
   await expect(lena.getByRole('heading', { level: 1, name: 'Join Acme' })).toBeVisible()
   await expect(lena.getByText('Ana Silva invited you to join as Member')).toBeVisible()
   await lena.getByRole('button', { name: 'Join Acme' }).click()
-  await expect(lena).toHaveURL(/\/w\/acme\/issues$/)
+  await expect(lena).toHaveURL(/\/w\/acme\/my-issues$/)
 
   // Ana makes Lena an admin.
   await ana.goto('/w/acme/settings/members')

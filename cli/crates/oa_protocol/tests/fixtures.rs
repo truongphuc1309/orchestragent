@@ -127,6 +127,11 @@ fn every_problem_of_the_contract_has_a_known_code() {
             codes::PROJECT_ARCHIVED,
         ),
         (
+            "issue/problem-status-in-use.json",
+            409,
+            codes::STATUS_IN_USE,
+        ),
+        (
             "issue/problem-status-last-in-category.json",
             409,
             codes::STATUS_LAST_IN_CATEGORY,

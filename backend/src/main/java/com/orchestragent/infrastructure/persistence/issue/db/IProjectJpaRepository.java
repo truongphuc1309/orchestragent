@@ -41,6 +41,15 @@ interface IProjectJpaRepository extends JpaRepository<ProjectEntity, UUID> {
     int editActive(@Param("workspaceId") UUID workspaceId, @Param("key") String key, @Param("name") String name,
                    @Param("description") String description, @Param("now") Instant now, @Param("by") String by);
 
+    /** Changes the row and gives back the number in one statement, so no two issues get the same one. */
+    @Query(value = """
+            UPDATE issue.projects SET next_issue_number = next_issue_number + 1, updated_at = :now, updated_by = :by
+            WHERE workspace_id = :workspaceId AND key = :key AND archived_at IS NULL
+            RETURNING next_issue_number - 1""",
+            nativeQuery = true)
+    Optional<Integer> takeIssueNumber(@Param("workspaceId") UUID workspaceId, @Param("key") String key,
+                                      @Param("now") Instant now, @Param("by") String by);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             update ProjectEntity p set p.archivedAt = :at, p.updatedAt = :now, p.updatedBy = :by

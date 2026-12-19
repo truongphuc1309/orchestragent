@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.orchestragent.domain.issue.entity.Project;
 import com.orchestragent.domain.issue.entity.Status;
+import com.orchestragent.domain.issue.enums.ChangeSource;
 import com.orchestragent.domain.issue.enums.MoveDirection;
 import com.orchestragent.domain.issue.enums.StatusCategory;
 import com.orchestragent.domain.issue.enums.StatusColor;
@@ -31,6 +32,8 @@ import com.orchestragent.domain.workspace.valueobject.WorkspaceId;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceKey;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceName;
 import com.orchestragent.support.IntegrationTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -40,8 +43,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /** The issue schema against Postgres: what is stored, and what several requests at once leave behind. */
 class IssueRepositoriesIT extends IntegrationTest {
@@ -154,13 +155,13 @@ class IssueRepositoriesIT extends IntegrationTest {
     @Test
     void theCounterTellsActiveFromArchivedProjectsOfOneWorkspace() {
         WorkspaceId ws = workspace();
-        assertThat(counter.count(ws)).isEqualTo(new ProjectCounts(0, 0));
+        assertThat(counter.count(ws)).isEqualTo(new ProjectCounts(0, 0, 0));
         for (String key : List.of("WEB", "API", "OPS", "LEG")) {
             projects.insert(project(ws, key));
         }
         projects.insert(project(workspace(), "WEB"));
         projects.archive(ws, new ProjectKey("LEG"), T0);
-        assertThat(counter.count(ws)).isEqualTo(new ProjectCounts(3, 1));
+        assertThat(counter.count(ws)).isEqualTo(new ProjectCounts(3, 1, 0));
     }
 
     @Test
@@ -175,7 +176,8 @@ class IssueRepositoriesIT extends IntegrationTest {
         for (int round = 0; round < 5; round++) {
             WorkspaceId ws = workspace();
             List<StatusId> two = List.of(id(ws, "In Progress"), create(ws, "Code review", StatusCategory.IN_PROGRESS).id());
-            assertThat(atOnce(2, i -> service.delete(ana, ws, two.get(i)))).containsExactly("status.last_in_category");
+            assertThat(atOnce(2, i -> service.delete(ana, ws, two.get(i), Optional.empty(), ChangeSource.WEB)))
+                    .containsExactly("status.last_in_category");
             assertThat(names(ws)).hasSize(3);
         }
     }
@@ -206,7 +208,7 @@ class IssueRepositoriesIT extends IntegrationTest {
         assertThat(edited.name().value()).isEqualTo("Review");
         assertThat(edited.color()).isEqualTo(StatusColor.TEAL);
         assertThat(edited.category()).isEqualTo(StatusCategory.DONE);
-        service.delete(ana, ws, review);
+        service.delete(ana, ws, review, Optional.empty(), ChangeSource.WEB);
         assertThat(names(ws)).containsExactly("To do", "In Progress", "Done");
     }
 

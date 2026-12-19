@@ -29,7 +29,7 @@ const SECTIONS = [
   'Issue cards (default, running agent, hover, attention)',
   'Agent activity bubbles (waiting, running, failed)',
   'Comments (person and agent)',
-  'Markdown editor',
+  'Formatted text: editor and view',
   'Overlays and feedback',
   'Dialog sizes',
 ]

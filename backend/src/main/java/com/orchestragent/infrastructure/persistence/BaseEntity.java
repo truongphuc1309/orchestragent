@@ -26,4 +26,8 @@ public abstract class BaseEntity {
     protected Instant createdAt() {
         return createdAt;
     }
+
+    protected Instant updatedAt() {
+        return updatedAt;
+    }
 }

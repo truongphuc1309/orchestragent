@@ -1,7 +1,9 @@
 package com.orchestragent.presentation.web.issue;
 
+import com.orchestragent.domain.issue.entity.Project;
 import com.orchestragent.domain.issue.interfaces.service.IProjectService;
 import com.orchestragent.domain.issue.valueobject.ProjectDescription;
+import com.orchestragent.domain.issue.valueobject.ProjectId;
 import com.orchestragent.domain.issue.valueobject.ProjectKey;
 import com.orchestragent.domain.issue.valueobject.ProjectName;
 import com.orchestragent.domain.shared.interfaces.gateway.ICurrentUser;
@@ -11,6 +13,7 @@ import com.orchestragent.presentation.web.issue.request.CreateProjectRequest;
 import com.orchestragent.presentation.web.issue.request.EditProjectRequest;
 import com.orchestragent.presentation.web.issue.response.ProjectResponse;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -38,31 +41,39 @@ class ProjectController {
 
     @GetMapping
     List<ProjectResponse> list(@PathVariable UUID id) {
-        return projects.list(me(), new WorkspaceId(id)).stream().map(ProjectResponse::of).toList();
+        WorkspaceId workspace = new WorkspaceId(id);
+        List<Project> all = projects.list(me(), workspace);
+        Map<ProjectId, Integer> counts = projects.issueCounts(me(), workspace);
+        return all.stream().map(p -> ProjectResponse.of(p, counts.getOrDefault(p.id(), 0))).toList();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ProjectResponse create(@PathVariable UUID id, @RequestBody CreateProjectRequest request) {
-        return ProjectResponse.of(projects.create(me(), new WorkspaceId(id), new ProjectName(request.name()),
+        return counted(id, projects.create(me(), new WorkspaceId(id), new ProjectName(request.name()),
                 new ProjectKey(request.key()), new ProjectDescription(request.description())));
     }
 
     @PatchMapping("/{key}")
     ProjectResponse edit(@PathVariable UUID id, @PathVariable String key, @RequestBody EditProjectRequest request) {
-        return ProjectResponse.of(projects.edit(me(), new WorkspaceId(id), ProjectKey.inAddress(key),
+        return counted(id, projects.edit(me(), new WorkspaceId(id), ProjectKey.inAddress(key),
                 Optional.ofNullable(request.name()).map(ProjectName::new),
                 Optional.ofNullable(request.description()).map(ProjectDescription::new)));
     }
 
     @PostMapping("/{key}/archive")
     ProjectResponse archive(@PathVariable UUID id, @PathVariable String key) {
-        return ProjectResponse.of(projects.archive(me(), new WorkspaceId(id), ProjectKey.inAddress(key)));
+        return counted(id, projects.archive(me(), new WorkspaceId(id), ProjectKey.inAddress(key)));
     }
 
     @PostMapping("/{key}/restore")
     ProjectResponse restore(@PathVariable UUID id, @PathVariable String key) {
-        return ProjectResponse.of(projects.restore(me(), new WorkspaceId(id), ProjectKey.inAddress(key)));
+        return counted(id, projects.restore(me(), new WorkspaceId(id), ProjectKey.inAddress(key)));
+    }
+
+    private ProjectResponse counted(UUID id, Project project) {
+        return ProjectResponse.of(project,
+                projects.issueCounts(me(), new WorkspaceId(id)).getOrDefault(project.id(), 0));
     }
 
     private UserId me() {

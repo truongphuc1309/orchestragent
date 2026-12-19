@@ -51,5 +51,6 @@ pub mod codes {
     /// The status was deleted a moment ago.
     pub const STATUS_NOT_FOUND: &str = "status.not_found";
     /// The last status of a category can be neither deleted nor moved to another category.
+    pub const STATUS_IN_USE: &str = "status.in_use";
     pub const STATUS_LAST_IN_CATEGORY: &str = "status.last_in_category";
 }

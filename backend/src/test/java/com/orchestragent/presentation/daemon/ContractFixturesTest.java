@@ -75,7 +75,7 @@ class ContractFixturesTest {
     void everyProblemFixtureHasAStatusAndACode() throws IOException {
         try (Stream<Path> files = Files.walk(FIXTURES)) {
             var problems = files.filter(p -> p.getFileName().toString().startsWith("problem-")).toList();
-            assertThat(problems).hasSize(13);
+            assertThat(problems).hasSize(14);
             for (Path p : problems) {
                 JsonNode node = JSON.readTree(Files.readString(p));
                 assertThat(node.get("status").asInt()).as(p.toString()).isBetween(400, 599);

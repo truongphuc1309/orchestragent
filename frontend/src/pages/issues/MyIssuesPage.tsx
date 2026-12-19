@@ -1,16 +1,14 @@
-import { CircleUserRound } from 'lucide-react'
-import { EmptyState } from '@/shared/components/EmptyState'
+import { CreateIssueButton, IssuesView } from '@/features/issue'
 
-/** `/w/:key/issues`: the landing page of a workspace. Empty until issues exist (PLAN Step 5). */
+/** `/w/:key/my-issues`, the landing page of a workspace: what is assigned to the person or was created by them. */
 export function MyIssuesPage() {
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6">
-      <h1 className="text-2xl leading-7 font-semibold">My Issues</h1>
-      <EmptyState
-        icon={CircleUserRound}
-        title="No issues yet"
-        description="Issues assigned to you will show here. They are coming soon."
-      />
+    <div className="flex flex-col gap-4 p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl leading-7 font-semibold">My Issues</h1>
+        <CreateIssueButton />
+      </div>
+      <IssuesView scope={{ page: 'mine' }} />
     </div>
   )
 }

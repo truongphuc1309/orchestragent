@@ -134,3 +134,41 @@ export const SAMPLE_STATUSES = [
   { id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b8a02', name: 'In Progress', color: 'blue', category: 'in_progress', issueCount: 0 },
   { id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b8a03', name: 'Done', color: 'green', category: 'done', issueCount: 0 },
 ] as const
+
+export const SAMPLE_PERSON = { type: 'person', id: SAMPLE_ME.id, name: 'Ana Silva', avatarUrl: null } as const
+
+export const OTHER_PERSON = { type: 'person', id: OTHER_MEMBER.userId, name: 'Lena Kowalski', avatarUrl: null } as const
+
+export const SAMPLE_ISSUE = {
+  id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b9a01',
+  key: 'WEB-12',
+  title: 'Add dark mode',
+  project: { key: 'WEB', name: 'Website', archived: false },
+  status: { id: SAMPLE_STATUSES[0].id, name: 'To do', color: 'grey', category: 'todo' },
+  priority: 'high',
+  assignee: OTHER_PERSON,
+  creator: SAMPLE_PERSON,
+  createdAt: '2026-12-18T09:00:00Z',
+  updatedAt: '2026-12-19T09:00:00Z',
+} as const
+
+/** A change of status made in the web app; tests spread it for other kinds. */
+export const SAMPLE_ISSUE_EVENT = {
+  id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b9b01',
+  kind: 'status',
+  actor: SAMPLE_PERSON,
+  source: 'web',
+  statusFrom: 'To do',
+  statusTo: 'Done',
+  assigneeFrom: null,
+  assigneeTo: null,
+  createdAt: '2026-12-19T09:00:00Z',
+} as const
+
+/** What the fields of an issue offer in the sample workspace. */
+export const SAMPLE_CHOICES = {
+  projects: [SAMPLE_PROJECT],
+  statuses: [...SAMPLE_STATUSES],
+  members: [SAMPLE_MEMBER, OTHER_MEMBER],
+  meId: SAMPLE_ME.id,
+}

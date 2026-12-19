@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useMyInvitations } from '../hooks'
-import { workspacePath } from '../key'
+import { homePath, workspacePath } from '../key'
 import type { Workspace } from '../schemas'
 import { CreateWorkspaceForm } from './CreateWorkspaceForm'
 import { InvitationPicker } from './InvitationPicker'
@@ -69,7 +69,7 @@ export function Onboarding() {
         <p className="text-muted-foreground">{text}</p>
         {first !== undefined && (
           <Button variant="primary" asChild>
-            <Link to={`${workspacePath(first.key)}/issues`}>Go to workspace</Link>
+            <Link to={homePath(first.key)}>Go to workspace</Link>
           </Button>
         )}
       </section>

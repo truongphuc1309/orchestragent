@@ -22,6 +22,7 @@ export function ConfirmDialog({
   confirmLabel,
   pending = false,
   disabled = false,
+  returnFocusTo,
   onConfirm,
   onClose,
 }: {
@@ -33,6 +34,8 @@ export function ConfirmDialog({
   confirmLabel: string
   pending?: boolean
   disabled?: boolean
+  /** Where the keyboard focus goes when it closes; needed when it was opened from a menu, which is gone by then. */
+  returnFocusTo?: () => HTMLElement | undefined
   onConfirm: () => void
   onClose: () => void
 }) {
@@ -43,7 +46,14 @@ export function ConfirmDialog({
         if (!next && !pending) onClose()
       }}
     >
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          const target = returnFocusTo?.()
+          if (target === undefined) return
+          event.preventDefault()
+          target.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

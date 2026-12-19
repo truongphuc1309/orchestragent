@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
-import { workspacePath } from '../key'
+import { homePath } from '../key'
 import type { Workspace } from '../schemas'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { WorkspaceAvatar } from './WorkspaceAvatar'
@@ -57,7 +57,7 @@ export function WorkspaceSwitcher({
               <DropdownMenuItem
                 key={workspace.id}
                 aria-current={open ? 'true' : undefined}
-                onSelect={() => void navigate(`${workspacePath(workspace.key)}/issues`)}
+                onSelect={() => void navigate(homePath(workspace.key))}
               >
                 <WorkspaceAvatar name={workspace.name} imageUrl={workspace.avatarUrl} size={20} muted={!open} />
                 <span className="min-w-0 flex-1 truncate">{workspace.name}</span>

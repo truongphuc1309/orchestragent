@@ -1,21 +1,12 @@
 import {
-  AtSign,
-  Bold,
-  Code,
   Copy,
   Inbox,
-  Italic,
-  Link2,
-  List,
-  ListChecks,
-  ListOrdered,
   MessageSquare,
   Monitor,
   Moon,
   Paperclip,
   Pencil,
   Plus,
-  Quote,
   RotateCw,
   Sun,
   SquareTerminal,
@@ -35,6 +26,8 @@ import { CountBadge } from '@/shared/components/CountBadge'
 import { EmptyState } from '@/shared/components/EmptyState'
 import { Kbd } from '@/shared/components/Kbd'
 import { Lozenge } from '@/shared/components/Lozenge'
+import { Markdown } from '@/shared/components/Markdown'
+import { MarkdownEditor } from '@/shared/components/MarkdownEditor'
 import { Notice } from '@/shared/components/Notice'
 import { PRIORITIES, type Priority } from '@constants/priority'
 import { PriorityIcon } from '@/shared/components/PriorityIcon'
@@ -71,7 +64,7 @@ import { Label } from '@/shared/ui/label'
 import { RadioCard, RadioGroup } from '@/shared/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Textarea } from '@/shared/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import type { ThemeChoice } from '@/shared/theme/theme'
@@ -700,70 +693,30 @@ function CommentSection() {
   )
 }
 
-const TOOLBAR: { label: string; icon: LucideIcon }[][] = [
-  [
-    { label: 'Bold', icon: Bold },
-    { label: 'Italic', icon: Italic },
-    { label: 'Code', icon: Code },
-    { label: 'Link', icon: Link2 },
-    { label: 'Quote', icon: Quote },
-  ],
-  [
-    { label: 'Bulleted list', icon: List },
-    { label: 'Numbered list', icon: ListOrdered },
-    { label: 'Task list', icon: ListChecks },
-  ],
-  [
-    { label: 'Attach files', icon: Paperclip },
-    { label: 'Mention', icon: AtSign },
-  ],
-]
+const SAMPLE_TEXT = `## What readers see
 
-/** Look only: the real MarkdownEditor (formatting, preview, mentions) is built with the comments step. */
+**Bold**, _italic_, \`code\` and a [link](https://example.com).
+
+- [x] Task lists
+- [ ] Tables and quotes
+
+| Format | Works |
+| --- | --- |
+| Tables | yes |
+
+> Raw HTML stays text: <b>not bold</b>
+
+\`\`\`
+npm test
+\`\`\``
+
+/** The real editor with the keys and buttons, and below it the text as readers see it. */
 function EditorSection() {
+  const [text, setText] = useState(SAMPLE_TEXT)
   return (
-    <Section title="Markdown editor">
-      <Tabs defaultValue="write" className="gap-0 rounded-sm border border-input bg-background">
-        <div className="flex items-center gap-0.5 border-b px-2 py-1">
-          <TabsList className="mr-3 gap-3 border-b-0">
-            <TabsTrigger value="write" className="py-0.5">
-              Write
-            </TabsTrigger>
-            <TabsTrigger value="preview" className="py-0.5">
-              Preview
-            </TabsTrigger>
-          </TabsList>
-          {TOOLBAR.map((group, index) => (
-            <span key={group[0]?.label} className="flex items-center gap-0.5">
-              {index > 0 && <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />}
-              {group.map(({ label, icon: Icon }) => (
-                <Button key={label} variant="subtle" size="icon-sm" aria-label={label} title={label}>
-                  <Icon aria-hidden="true" />
-                </Button>
-              ))}
-            </span>
-          ))}
-        </div>
-        <TabsContent value="write">
-          <Textarea
-            aria-label="Comment"
-            rows={4}
-            className="border-0 focus-visible:ring-0"
-            placeholder="Write a comment... use @ to mention"
-          />
-        </TabsContent>
-        <TabsContent value="preview" className="min-h-[84px] p-2 text-muted-foreground">
-          Nothing to preview
-        </TabsContent>
-      </Tabs>
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground">Your comment wakes Claude Writer.</span>
-        <span className="flex-1" />
-        <span className="text-xs text-muted-foreground">
-          <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> to send
-        </span>
-        <Button variant="primary">Comment</Button>
-      </div>
+    <Section title="Formatted text: editor and view">
+      <MarkdownEditor aria-label="Sample text" rows={8} value={text} onChange={setText} />
+      <Markdown>{text}</Markdown>
     </Section>
   )
 }

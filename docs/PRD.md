@@ -179,7 +179,7 @@ Rules:
 
 ### 8.1 Issues
 
-- **P0** An issue has: title, description, status, priority, assignee (one person, one agent, or nobody), creator,
+- **P0** An issue has: title (one line, up to 200 characters), description, status, priority, assignee (one person, one agent, or nobody), creator,
   project, attachments, comments, and an optional attention flag.
 - **P0** Priorities: Urgent, High, Medium, Low, None.
 - **P0** Descriptions and comments are **formatted text (Markdown)**: headings, bold, lists, task lists, tables,
@@ -188,19 +188,26 @@ Rules:
   new tab, and **images are shown as links**, so that text written by an agent can never make a reader's browser
   load an address.
 - **P0** Any member can create and edit issues. Only the **creator, admins and owners** can delete an issue.
-  Deleting an issue deletes its comments and files.
+  Deleting an issue deletes its comments and files. Its key is never used again.
+- **P0** Issues of an archived project can be read but not changed. Only deleting a status still moves them (8.3).
+- **P0** An issue shows its **activity**: who created it, and each later change of status or assignee, by whom and when. Changes of
+  title, description and priority are not listed. A change made with a command says "from the command line".
+- **P0** Listing, viewing, creating and editing issues also exist as commands on a connected machine (section 14). Deleting an issue is
+  done in the web app only, because it cannot be undone.
 - **P0** Any status may follow any other status; there is no enforced transition order.
 
 ### 8.2 Views
 
-- **P0** **My Issues** is the landing page and the first entry of the navigation. It shows every issue of the
-  workspace (decision from v1: it is *not* filtered to the user; see Q5). Each project also has its own issue page.
+- **P0** **My Issues** is the landing page and the first entry of the navigation. It shows the issues assigned to the person **or** created
+  by them, so an issue handed to someone else, or to an agent, stays in sight. **All issues** shows every issue of the workspace.
+  Each project also has its own issue page. (Decided 2026-12-19, changed from v1, where My Issues showed everything.)
+- **P0** Issues of archived projects are left out of My Issues and All issues; the page of the project still shows them.
 - **P0** **Board view:** one column per status, columns as tall as the screen and scrolling on their own; drag and
   drop to change status and order. The order is shared by everyone.
-- **P0** **List view:** a table sorted by creation date.
+- **P0** **List view:** a table, the most recently updated issue first. A list shows at most 500 issues and says so when there are more.
 - **P0** Title, priority and assignee can be changed directly on a card or row; status can be changed on a row.
 - **P0** Filters: project, status, assignee (people and agents), priority. The filter choice is remembered per user
-  and per browser.
+  and per browser, for each page on its own.
 - **P0** There is no separate home or dashboard page (decided in v1: it was built and removed as unnecessary).
 
 ### 8.3 Statuses
@@ -336,7 +343,9 @@ Rules:
   comment:
   - asking for changes wakes the agent, which continues **in the same session and the same work folder**;
   - accepting the work is also just a comment; the agent replies with a short acknowledgement and does nothing else.
-- **P0** **An agent can never move an issue to Done.** A person finishes an issue by moving it to a Done status.
+- **P0** **An agent run by the daemon can never move an issue to Done.** A person finishes an issue by moving it to a Done status.
+  (Decided 2026-12-19: a command on a connected machine acts as the person who connected it and may move an issue to Done, also when
+  an agent that the person started themselves runs it.)
 
 ### 12.4 Work folders
 
@@ -389,8 +398,8 @@ Rules:
   `orchestragent whoami` shows which account, server and machine it is signed in as, and until when.
 - **P0** Actions of the web app also get commands in the Orchestragent program, so that agents can work with the app more
   easily. Each area decides which of its actions get one when it is built: workspaces can only be viewed (section 6);
-  projects and statuses can also be changed, by the people who may change them in the web app (sections 7 and 8.3). Commands
-  ask no questions, so that a program can use them.
+  projects and statuses can also be changed, by the people who may change them in the web app (sections 7 and 8.3); issues can be
+  listed, viewed, created and edited, not deleted (section 8.1). Commands ask no questions, so that a program can use them.
   Such a command acts as the person who connected the machine, with that person's rights. Approving a new machine is
   always done in the browser.
 - **P0** A machine offers each installed agent program to every workspace of its owner. The **Machines** page
@@ -474,6 +483,8 @@ therefore assumes an agent may try anything its permission level allows, and con
 | Project name, project description | 80 characters, 2,000 characters |
 | Status name | 1 to 30 characters, unique ignoring case |
 | Statuses per workspace | 20; at least one per category |
+| Issue title | 1 to 200 characters |
+| Issues shown in one list | 500 |
 | Description, comment | 20,000 characters |
 | Attachment | 10 MB each; 10 per comment; 100 per issue; drafts kept 24 hours |
 | Files an agent hands back | 10 per run |
@@ -492,8 +503,8 @@ therefore assumes an agent may try anything its permission level allows, and con
 - **Q4. Provider sign-in inside the sandbox:** agent programs may need to refresh their sign-in while running. Allow
   each agent to update only its own provider's sign-in (assumed), or recommend API keys for machines that run
   agents?
-- **Q5. My Issues:** keep showing all issues of the workspace, or show only issues assigned to or created by the
-  user (and add an "All issues" page)?
+- **Q5. My Issues:** answered on 2026-12-19: only issues assigned to or created by the person, and an "All issues" page
+  (section 8.2).
 - **Q6. Comments:** should people be able to edit or delete their comments in v2.0? (Deleting must also delete its
   files.)
 - **Q7. Pi models:** Pi can use several AI services. Is the service chosen per agent (assumed) or per machine?

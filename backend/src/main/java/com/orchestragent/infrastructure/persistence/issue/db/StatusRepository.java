@@ -53,6 +53,12 @@ class StatusRepository implements IStatusRepository {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockForDelete(StatusId id) {
+        rows.lockForDelete(id.value());
+    }
+
+    @Override
     public void delete(StatusId id) {
         rows.deleteById(id.value());
     }

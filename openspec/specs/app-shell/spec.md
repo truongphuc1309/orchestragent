@@ -17,7 +17,7 @@ sidebar SHALL scroll on its own; the browser window itself SHALL NOT scroll.
 - **THEN** the page area scrolls while the sidebar and the top bar stay in place
 
 ### Requirement: The sidebar lists the areas of the workspace
-The sidebar SHALL show, in this order: the workspace switcher; My Issues, Inbox, Projects, Agents; a "Workspace" group
+The sidebar SHALL show, in this order: the workspace switcher; My Issues, All issues, Inbox, Projects, Agents; a "Workspace" group
 with Machines, Usage and Settings. Under Projects it SHALL list the active projects by name, each with its key; this list
 can be folded. The entry of the current page SHALL be marked. Entries whose page does not exist yet SHALL be shown disabled
 with a tooltip that says they are coming soon.
@@ -42,6 +42,10 @@ with a tooltip that says they are coming soon.
 #### Scenario: Collapsed sidebar
 - **WHEN** the sidebar is collapsed
 - **THEN** only the icon of Projects shows, without the list
+
+#### Scenario: Two lists of issues
+- **WHEN** a person opens All issues
+- **THEN** "All issues" is marked in the sidebar and "My Issues" is not
 
 ### Requirement: The workspace switcher changes and creates workspaces
 The switcher SHALL show the current workspace's picture and name. Its menu SHALL list every workspace of the person,
@@ -74,11 +78,15 @@ machine" link to the Machines page.
 
 ### Requirement: The top bar shows where the person is
 The top bar SHALL show the page's breadcrumb, a search field and a "Create issue" button, a theme switch and the
-account menu. The search field and "Create issue" SHALL be shown disabled until searching and issues exist.
+account menu. The search field SHALL be shown disabled until searching exists.
 
 #### Scenario: Disabled until available
-- **WHEN** a person points at the disabled "Create issue" button
-- **THEN** nothing opens, and a tooltip says that issues are coming soon
+- **WHEN** a person points at the disabled search field
+- **THEN** nothing opens, and a tooltip says that search is coming soon
+
+#### Scenario: Create issue
+- **WHEN** a person chooses "Create issue" on any page of the workspace
+- **THEN** the dialog for a new issue opens over that page
 
 #### Scenario: Theme switch
 - **WHEN** a person chooses the theme switch

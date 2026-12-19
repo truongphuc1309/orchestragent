@@ -289,6 +289,24 @@ async fn a_refusal_gives_the_reason_of_the_server() {
 }
 
 #[tokio::test]
+async fn a_status_with_issues_is_not_deleted_and_the_reason_is_told() {
+    let server = acme().await;
+    let reason = "This status still has issues. Choose another status for them in the web app.";
+    answers(
+        &server,
+        "DELETE",
+        &format!("{AT}/id-12"),
+        ResponseTemplate::new(409).set_body_json(json!({
+            "type": "about:blank", "title": "Conflict", "status": 409, "detail": reason, "code": "status.in_use"
+        })),
+    )
+    .await;
+    let run = run(&server, &["delete", "Code  review"]).await;
+    failed(&run, 1, &format!("error: {reason}\n"));
+    assert_eq!(changes(&server).await.len(), 1);
+}
+
+#[tokio::test]
 async fn a_move_whose_answer_is_lost_is_not_sent_again() {
     let (server, seen) =
         server_that_drops_changes(vec![(WORKSPACES, workspaces()), (AT, four())]).await;

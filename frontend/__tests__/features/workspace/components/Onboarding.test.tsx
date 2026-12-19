@@ -120,7 +120,7 @@ describe('Onboarding', () => {
     expect(
       screen.getByText(`2 invitations sent. Its address is ${window.location.host}/w/acme. You are the owner.`),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to workspace' })).toHaveAttribute('href', '/w/acme/issues')
+    expect(screen.getByRole('link', { name: 'Go to workspace' })).toHaveAttribute('href', '/w/acme/my-issues')
   })
 
   it('says nothing about invitations when the step was skipped, and "1 invitation" for one', () => {
@@ -139,7 +139,7 @@ describe('Onboarding', () => {
     act(() => state.picker?.onJoined(joined))
     expect(heading()).toHaveTextContent(title)
     expect(screen.getByText(text)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to workspace' })).toHaveAttribute('href', '/w/acme/issues')
+    expect(screen.getByRole('link', { name: 'Go to workspace' })).toHaveAttribute('href', '/w/acme/my-issues')
   })
 
   it('still lets the person create a workspace when the invitations cannot load', async () => {

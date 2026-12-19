@@ -18,6 +18,10 @@ interface IStatusJpaRepository extends JpaRepository<StatusEntity, UUID> {
     @Query(value = "SELECT cast(pg_advisory_xact_lock(hashtextextended(:name, 0)) AS text)", nativeQuery = true)
     String lock(@Param("name") String name);
 
+    /** FOR UPDATE, because the foreign key of a new issue takes a lock that only this one stops. */
+    @Query(value = "SELECT cast(id AS text) FROM issue.statuses WHERE id = :id FOR UPDATE", nativeQuery = true)
+    String lockForDelete(@Param("id") UUID id);
+
     List<StatusEntity> findByWorkspaceId(UUID workspaceId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)

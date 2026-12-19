@@ -191,7 +191,7 @@ that the code alone does not explain.
 - `build/generated-spring-modulith/javadoc.json` is tracked by git although every Maven run rewrites it (found here, not
   changed: restored after the runs).
 
-## v2 projects and statuses (2026-12-19, OpenSpec change `projects-and-statuses`, archived the same day, **not committed yet**)
+## v2 projects and statuses (2026-12-19, OpenSpec change `projects-and-statuses`, archived the same day, commit `4d37e0c`)
 
 - Decided by the user: only owners and admins change projects and statuses; agents get **commands that write** here (not only view);
   a command takes its workspace from `--workspace` or `ORCHESTRAGENT_WORKSPACE` (the option wins; neither → exit 2; no stored
@@ -216,6 +216,34 @@ that the code alone does not explain.
   the right test. In Chromium against the dev database (`pg_dump` first, test rows removed after): owner, admin and member, both
   themes, 390 px, creating, archiving and moving with the keyboard. **Not checked:** a person with a mouse, Firefox, Safari, a screen reader,
   the keyring on a real machine.
+
+## v2 issues (2026-12-19, OpenSpec change `issues`, archived the same day, PLAN Step 5 part 1 of 3, **not committed yet**)
+
+- Decided by the user: both **My Issues** (assigned to me or created by me; the landing page `/w/acme/my-issues`) and **All issues**
+  (`/w/acme/issues`); activity is recorded from now on, with "from the command line" for CLI changes; an agent or person may move an
+  issue to Done from the CLI. Step 5 is three changes: `issues` (this one), then `issue-commands` (daemon API and CLI `issue
+  list|view|create|edit`, no `delete`), then `issue-board` (columns, drag and drop, order). Neither of the last two is started.
+- **Daemon API changed: needs the human's review.** Deleting a status that has issues answers 409 `status.in_use`; the counts of projects,
+  statuses and the workspace overview (open issues) are real now. There is no issue endpoint for machines yet.
+- My choices (the user may change them): a list holds at most 500 issues, last updated first; an archived project's issues are read only and
+  hidden from My Issues and All issues, but deleting a status still moves them; with several projects the create dialog preselects none
+  (an issue cannot move to another project); activity covers status and assignee only; filters are kept per person, workspace and page.
+- Backend: an issue's number comes from `projects.next_issue_number`, which only grows (a deleted number is never used again). A change
+  locks the project (shared), then the issue; deleting a status locks it before counting. Removing any of these locks fails
+  `IssueRepositoryIT`.
+- **Jackson 3 pitfall:** a missing `Optional` field of a request record is read as empty, not null, so "not sent" and "take the assignee
+  off" looked the same; `EditIssueRequest.assigneeId` is therefore a `JsonNode`.
+- Frontend: `issuesQueryKey` lives in `features/workspace` (projects and statuses refresh issues and may not import `features/issue`);
+  `homePath(key)` is the only place that knows the landing page. Nothing is shown before the server has it. `CreateIssueContext` is
+  set by `WorkspaceLayout`, whose `Shell` owns the one dialog (top bar, page buttons, key C). `ConfirmDialog` takes `returnFocusTo`.
+- `shared/components/Markdown`: no `rehype-raw`, no own `urlTransform`, images become links, a dangerous link keeps only its text.
+- **Found by hand:** on a touch screen a toast whose link was tapped stays and covers the page it opened; the link now dismisses it.
+- Run: backend 268 unit + 160 integration tests, CLI 90, frontend 1225 (184 files), E2E 8, all passing. 25 frontend and 12 backend
+  break-the-rule edits each failed the right test. 500 issues on a production build show in about 0.5 s after a reload, 0.4 s inside
+  the app; an edit in a row shows in about 0.15 s. By script in a real Chromium on the dev database (`pg_dump` first, test rows removed
+  after; V2 stays applied): owner, admin and member, both themes, 390 px with touch, creating with the keyboard only.
+  **Not checked:** a person with a mouse, Firefox, Safari, a screen reader.
+- Open: the bundle is one 988 kB chunk (292 kB gzip); pages could be loaded lazily.
 
 ## v2 frontend foundation and shared components (2026-12-09)
 

@@ -2,11 +2,13 @@ package com.orchestragent.domain.issue.interfaces.service;
 
 import com.orchestragent.domain.issue.entity.Project;
 import com.orchestragent.domain.issue.valueobject.ProjectDescription;
+import com.orchestragent.domain.issue.valueobject.ProjectId;
 import com.orchestragent.domain.issue.valueobject.ProjectKey;
 import com.orchestragent.domain.issue.valueobject.ProjectName;
 import com.orchestragent.domain.shared.valueobject.UserId;
 import com.orchestragent.domain.workspace.valueobject.WorkspaceId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Projects of a workspace. Outsiders get {@code workspace.not_found}; changes by a plain member {@code project.forbidden}. */
@@ -27,4 +29,7 @@ public interface IProjectService {
 
     /** Restoring an active project changes nothing. */
     Project restore(UserId caller, WorkspaceId workspaceId, ProjectKey key);
+
+    /** How many issues each project has; a project without issues is left out. */
+    Map<ProjectId, Integer> issueCounts(UserId caller, WorkspaceId workspaceId);
 }

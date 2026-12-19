@@ -53,7 +53,7 @@ describe('WorkspaceSwitcher', () => {
     expect(items[0]).toHaveAttribute('aria-current', 'true')
     expect(screen.getByLabelText('Open now')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('menuitem', { name: /Studio Nine/ }))
-    expect(screen.getByTestId('where')).toHaveTextContent('/w/sn/issues')
+    expect(screen.getByTestId('where')).toHaveTextContent('/w/sn/my-issues')
   })
 
   it('opens the create dialog', async () => {
@@ -69,6 +69,6 @@ describe('WorkspaceSwitcher', () => {
     expect(screen.getByRole('button', { name: 'Workspace: Acme' })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     await userEvent.keyboard('{ArrowDown}{Enter}')
-    expect(screen.getByTestId('where')).toHaveTextContent('/w/sn/issues')
+    expect(screen.getByTestId('where')).toHaveTextContent('/w/sn/my-issues')
   })
 })

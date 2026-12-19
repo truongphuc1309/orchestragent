@@ -26,7 +26,7 @@ vi.mock('@/features/status/components/StatusFormDialog', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const [TODO, PROGRESS, DONE] = SAMPLE_STATUSES
-const REVIEW: Status = { id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b8a04', name: 'Code review', color: 'purple', category: 'in_progress', issueCount: 1 }
+const REVIEW: Status = { id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b8a04', name: 'Code review', color: 'purple', category: 'in_progress', issueCount: 0 }
 let move: FakeMutation
 let remove: FakeMutation
 
@@ -55,7 +55,7 @@ describe('StatusSettings', () => {
     ])
     expect(cards).toEqual([
       ['To do', ['To do0 issues']],
-      ['In progress', ['In Progress0 issues', 'Code review1 issue']],
+      ['In progress', ['In Progress0 issues', 'Code review0 issues']],
       ['Done', ['Done0 issues']],
     ])
   })
@@ -94,10 +94,28 @@ describe('StatusSettings', () => {
     const dialog = screen.getByRole('dialog', { name: 'Delete status "Code review"?' })
     expect(remove.mutate).not.toHaveBeenCalled()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete status' }))
-    expect(remove.mutate.mock.calls[0]?.[0]).toBe(REVIEW.id)
+    expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(remove.mutate.mock.calls[0]?.[0]).toEqual({ id: REVIEW.id, moveIssuesTo: undefined })
     succeed(remove, undefined)
     expect(toast.success).toHaveBeenCalledWith('Code review was deleted.')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('asks where the issues of a status go, and sends nothing before that is chosen', async () => {
+    render(<StatusSettings workspace={{ ...SAMPLE_WORKSPACE, role: 'admin' }} statuses={[{ ...TODO }, { ...PROGRESS }, { ...REVIEW, issueCount: 4 }, { ...DONE }]} />)
+    await userEvent.click(button('Delete Code review'))
+    const dialog = screen.getByRole('dialog', { name: 'Delete status "Code review"?' })
+    const confirm = within(dialog).getByRole('button', { name: 'Delete status' })
+    expect(confirm).toBeDisabled()
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Move its 4 issues to' }))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['To do', 'In Progress', 'Done'])
+    await userEvent.click(screen.getByRole('option', { name: 'In Progress' }))
+    expect(remove.mutate).not.toHaveBeenCalled()
+    await userEvent.click(confirm)
+    expect(remove.mutate.mock.calls[0]?.[0]).toEqual({ id: REVIEW.id, moveIssuesTo: PROGRESS.id })
+    fail(remove, new ApiError({ status: 409, code: 'status.in_use', detail: 'The status still has issues.' }))
+    expect(toast.error).toHaveBeenCalledWith('The status still has issues.')
+    expect(dialog).toBeInTheDocument()
   })
 
   it('cannot delete the last status of a category', () => {

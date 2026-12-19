@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { overviewQueryKey } from '@/features/workspace'
+import { issuesQueryKey, overviewQueryKey } from '@/features/workspace'
 import { archiveProject, createProject, editProject, fetchProjects, restoreProject } from './api'
 import type { NewProject, Project, ProjectChanges } from './schemas'
 
@@ -10,7 +10,10 @@ export function useProjects(workspaceId: string) {
   return useQuery({ queryKey: projectsQueryKey(workspaceId), queryFn: () => fetchProjects(workspaceId) })
 }
 
-/** The list holds the order and the sidebar's entries, the overview the counts: both are fetched again. */
+/**
+ * The list holds the order and the sidebar's entries, the overview the counts, and issues show the project's name and
+ * whether it is archived: all are fetched again.
+ */
 function useProjectChange<T>(workspaceId: string, send: (input: T) => Promise<Project>) {
   const client = useQueryClient()
   return useMutation({
@@ -19,6 +22,7 @@ function useProjectChange<T>(workspaceId: string, send: (input: T) => Promise<Pr
       await Promise.all([
         client.invalidateQueries({ queryKey: projectsQueryKey(workspaceId) }),
         client.invalidateQueries({ queryKey: overviewQueryKey(workspaceId) }),
+        client.invalidateQueries({ queryKey: issuesQueryKey(workspaceId) }),
       ])
     },
   })

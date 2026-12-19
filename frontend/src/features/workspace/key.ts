@@ -33,3 +33,11 @@ export function isValidKey(key: string): boolean {
 export function workspacePath(key: string): string {
   return `/w/${key.toLowerCase()}`
 }
+
+/** The page a person lands on in a workspace: My Issues. */
+export const HOME_PAGE = 'my-issues'
+
+/** The landing page of a workspace; every link that opens a workspace uses it. */
+export function homePath(key: string): string {
+  return `${workspacePath(key)}/${HOME_PAGE}`
+}

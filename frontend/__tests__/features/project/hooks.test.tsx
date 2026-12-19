@@ -12,7 +12,10 @@ import {
 import { createTestQueryClient, withQueryClient } from '../../support/query'
 import { SAMPLE_PROJECT } from '../../support/samples'
 
-vi.mock('@/features/workspace', () => ({ overviewQueryKey: (id: string) => ['workspaces', id, 'overview'] }))
+vi.mock('@/features/workspace', () => ({
+  issuesQueryKey: (id: string) => ['workspaces', id, 'issues'],
+  overviewQueryKey: (id: string) => ['workspaces', id, 'overview'],
+}))
 vi.mock('@/features/project/api', () => ({
   archiveProject: vi.fn(),
   createProject: vi.fn(),
@@ -39,7 +42,7 @@ describe('project hooks', () => {
     expect(projectsQueryKey('ws')).toEqual(['workspaces', 'ws', 'projects'])
   })
 
-  it('send each change, then fetch the projects and the overview again', async () => {
+  it('send each change, then fetch the projects, the overview and the issues again', async () => {
     const { invalidate, wrapper } = setup()
     for (const call of [api.createProject, api.editProject, api.archiveProject, api.restoreProject])
       vi.mocked(call).mockResolvedValue(SAMPLE_PROJECT)
@@ -52,7 +55,7 @@ describe('project hooks', () => {
       }),
       { wrapper },
     )
-    const refreshed = [[{ queryKey: ['workspaces', 'ws', 'projects'] }], [{ queryKey: ['workspaces', 'ws', 'overview'] }]]
+    const refreshed = ['projects', 'overview', 'issues'].map((what) => [{ queryKey: ['workspaces', 'ws', what] }])
     const project = { name: 'Website', key: 'WEB', description: '' }
     const changes = { name: 'Site', description: '' }
 

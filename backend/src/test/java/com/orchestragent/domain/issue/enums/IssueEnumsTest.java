@@ -39,4 +39,13 @@ class IssueEnumsTest {
         assertThat(MoveDirection.of("down")).isEqualTo(MoveDirection.DOWN);
         failsWith("status.invalid_direction", () -> MoveDirection.of("left"));
     }
+
+    @Test
+    void fivePrioritiesTheMostUrgentFirst() {
+        assertThat(Arrays.stream(Priority.values()).map(Priority::code)).containsExactly("urgent", "high", "medium",
+                "low", "none");
+        assertThat(Priority.of("high")).isEqualTo(Priority.HIGH);
+        failsWith("issue.invalid_priority", () -> Priority.of("HIGH"));
+        failsWith("issue.invalid_priority", () -> Priority.of(null));
+    }
 }

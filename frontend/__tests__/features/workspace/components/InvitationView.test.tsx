@@ -56,7 +56,7 @@ function show(page: Partial<InvitationPage> | null, extra: Partial<Query> = {}) 
     <MemoryRouter initialEntries={['/invitations/i1']}>
       <Routes>
         <Route path="/invitations/:id" element={<InvitationView invitationId="i1" />} />
-        <Route path="/w/acme/issues" element={<p>Acme issues</p>} />
+        <Route path="/w/acme/my-issues" element={<p>Acme issues</p>} />
         <Route path="/" element={<p>Start</p>} />
       </Routes>
     </MemoryRouter>,

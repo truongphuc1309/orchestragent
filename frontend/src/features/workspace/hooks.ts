@@ -26,6 +26,11 @@ export const workspacesQueryKey = ['workspaces'] as const
 export const membersQueryKey = (workspaceId: string) => ['workspaces', workspaceId, 'members'] as const
 export const invitationsQueryKey = (workspaceId: string) => ['workspaces', workspaceId, 'invitations'] as const
 export const overviewQueryKey = (workspaceId: string) => ['workspaces', workspaceId, 'overview'] as const
+/**
+ * Every list and page of issues of a workspace. Here and not in the issue feature because projects and statuses, which
+ * that feature uses, must refresh the issues that show their names.
+ */
+export const issuesQueryKey = (workspaceId: string) => ['workspaces', workspaceId, 'issues'] as const
 /** Invitations belong to the person, not to a workspace they are in. */
 export const myInvitationsQueryKey = ['me', 'invitations'] as const
 export const invitationQueryKey = (invitationId: string) => ['invitations', invitationId] as const

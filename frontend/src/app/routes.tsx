@@ -3,6 +3,8 @@ import { DeviceApprovalPage } from '@/pages/auth/DeviceApprovalPage'
 import { SignInPage } from '@/pages/auth/SignInPage'
 import { NotFoundPage } from '@/pages/error/NotFoundPage'
 import { InvitationPage } from '@/pages/invitations/InvitationPage'
+import { AllIssuesPage } from '@/pages/issues/AllIssuesPage'
+import { IssuePage } from '@/pages/issues/IssuePage'
 import { MyIssuesPage } from '@/pages/issues/MyIssuesPage'
 import { MachinesPage } from '@/pages/machines/MachinesPage'
 import { OnboardingPage } from '@/pages/onboarding/OnboardingPage'
@@ -12,6 +14,7 @@ import { InformationPage } from '@/pages/settings/InformationPage'
 import { MembersPage } from '@/pages/settings/MembersPage'
 import { ProfilePage } from '@/pages/settings/ProfilePage'
 import { StatusesPage } from '@/pages/settings/StatusesPage'
+import { HOME_PAGE } from '@/features/workspace'
 import { SettingsLayout } from '@/shared/layouts/SettingsLayout'
 import { LastWorkspaceRedirect } from './layouts/LastWorkspaceRedirect'
 import { RequireAuth } from './layouts/RequireAuth'
@@ -27,7 +30,7 @@ export const routes: RouteObject[] = [
   {
     element: <RequireAuth />,
     children: [
-      { path: '/', element: <LastWorkspaceRedirect page="issues" /> },
+      { path: '/', element: <LastWorkspaceRedirect /> },
       { path: '/profile', element: <LastWorkspaceRedirect page="settings/profile" /> },
       { path: '/computers', element: <LastWorkspaceRedirect page="machines" /> },
       { path: '/onboarding', element: <OnboardingPage /> },
@@ -37,8 +40,10 @@ export const routes: RouteObject[] = [
         path: '/w/:key',
         element: <WorkspaceLayout />,
         children: [
-          { index: true, element: <Navigate replace to="issues" /> },
-          { path: 'issues', element: <MyIssuesPage /> },
+          { index: true, element: <Navigate replace to={HOME_PAGE} /> },
+          { path: HOME_PAGE, element: <MyIssuesPage /> },
+          { path: 'issues', element: <AllIssuesPage /> },
+          { path: 'issues/:issueKey', element: <IssuePage /> },
           { path: 'projects', element: <ProjectsPage /> },
           { path: 'projects/:projectKey', element: <ProjectPage /> },
           { path: 'machines', element: <MachinesPage /> },

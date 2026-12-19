@@ -1,5 +1,5 @@
 export { StatusLozenge } from './components/StatusLozenge'
 export { StatusSettings } from './components/StatusSettings'
-export { useStatuses } from './hooks'
+export { statusesQueryKey, useStatuses } from './hooks'
 export { canManageStatuses } from './permissions'
-export type { Status } from './schemas'
+export { statusSchema, type Status } from './schemas'

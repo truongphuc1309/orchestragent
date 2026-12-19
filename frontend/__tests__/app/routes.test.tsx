@@ -10,6 +10,8 @@ import { SignInPage } from '@/pages/auth/SignInPage'
 import { ComponentsPage } from '@/pages/dev/ComponentsPage'
 import { NotFoundPage } from '@/pages/error/NotFoundPage'
 import { InvitationPage } from '@/pages/invitations/InvitationPage'
+import { AllIssuesPage } from '@/pages/issues/AllIssuesPage'
+import { IssuePage } from '@/pages/issues/IssuePage'
 import { MyIssuesPage } from '@/pages/issues/MyIssuesPage'
 import { MachinesPage } from '@/pages/machines/MachinesPage'
 import { OnboardingPage } from '@/pages/onboarding/OnboardingPage'
@@ -29,6 +31,9 @@ vi.mock('@/pages/auth/SignInPage', () => ({ SignInPage: () => null }))
 vi.mock('@/pages/auth/DeviceApprovalPage', () => ({ DeviceApprovalPage: () => null }))
 vi.mock('@/pages/error/NotFoundPage', () => ({ NotFoundPage: () => null }))
 vi.mock('@/pages/invitations/InvitationPage', () => ({ InvitationPage: () => null }))
+vi.mock('@/pages/issues/AllIssuesPage', () => ({ AllIssuesPage: () => null }))
+vi.mock('@/pages/issues/IssuePage', () => ({ IssuePage: () => null }))
+vi.mock('@/features/workspace', () => ({ HOME_PAGE: 'my-issues' }))
 vi.mock('@/pages/issues/MyIssuesPage', () => ({ MyIssuesPage: () => null }))
 vi.mock('@/pages/machines/MachinesPage', () => ({ MachinesPage: () => null }))
 vi.mock('@/pages/onboarding/OnboardingPage', () => ({ OnboardingPage: () => null }))
@@ -69,7 +74,6 @@ describe('routes', () => {
   })
 
   it.each([
-    ['/', 'issues'],
     ['/profile', 'settings/profile'],
     ['/computers', 'machines'],
   ])('sends %s to the %s page of the workspace opened last', (path, page) => {
@@ -78,12 +82,20 @@ describe('routes', () => {
     expect(element?.props).toEqual({ page })
   })
 
+  it('sends / to the landing page of the workspace opened last', () => {
+    const element = elementOf(child(guard, '/'))
+    expect(element?.type).toBe(LastWorkspaceRedirect)
+    expect(element?.props).toEqual({})
+  })
+
   it('opens My Issues at the workspace address', () => {
-    expect(elementOf(child(workspace, undefined))?.props).toMatchObject({ to: 'issues', replace: true })
+    expect(elementOf(child(workspace, undefined))?.props).toMatchObject({ to: 'my-issues', replace: true })
   })
 
   it.each([
-    ['issues', MyIssuesPage],
+    ['my-issues', MyIssuesPage],
+    ['issues', AllIssuesPage],
+    ['issues/:issueKey', IssuePage],
     ['machines', MachinesPage],
     ['projects', ProjectsPage],
     ['projects/:projectKey', ProjectPage],

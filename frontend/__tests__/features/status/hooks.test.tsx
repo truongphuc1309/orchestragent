@@ -13,6 +13,10 @@ import type { Status } from '@/features/status/schemas'
 import { createTestQueryClient, withQueryClient } from '../../support/query'
 import { SAMPLE_STATUSES } from '../../support/samples'
 
+vi.mock('@/features/workspace', () => ({
+  issuesQueryKey: (id: string) => ['workspaces', id, 'issues'],
+  overviewQueryKey: (id: string) => ['workspaces', id, 'overview'],
+}))
 vi.mock('@/features/status/api', () => ({
   createStatus: vi.fn(),
   deleteStatus: vi.fn(),
@@ -42,7 +46,7 @@ describe('status hooks', () => {
     expect(statusesQueryKey('ws')).toEqual(['workspaces', 'ws', 'statuses'])
   })
 
-  it('add, edit and delete, then fetch the statuses again', async () => {
+  it('add, edit and delete, then fetch the statuses, the issues and the overview again', async () => {
     const { invalidate, wrapper } = setup()
     vi.mocked(api.createStatus).mockResolvedValue({ ...PROGRESS })
     vi.mocked(api.editStatus).mockResolvedValue({ ...PROGRESS })
@@ -53,11 +57,12 @@ describe('status hooks', () => {
     )
     await act(() => result.current.create.mutateAsync(VALUES))
     await act(() => result.current.edit.mutateAsync(VALUES))
-    await act(() => result.current.remove.mutateAsync('s1'))
+    await act(() => result.current.remove.mutateAsync({ id: 's1', moveIssuesTo: 's2' }))
     expect(api.createStatus).toHaveBeenCalledWith('ws', VALUES)
     expect(api.editStatus).toHaveBeenCalledWith('ws', 's1', VALUES)
-    expect(api.deleteStatus).toHaveBeenCalledWith('ws', 's1')
-    expect(invalidate.mock.calls).toEqual(Array(3).fill([{ queryKey: ['workspaces', 'ws', 'statuses'] }]))
+    expect(api.deleteStatus).toHaveBeenCalledWith('ws', 's1', 's2')
+    const refreshed = ['statuses', 'issues', 'overview'].map((what) => [{ queryKey: ['workspaces', 'ws', what] }])
+    expect(invalidate.mock.calls).toEqual([...refreshed, ...refreshed, ...refreshed])
   })
 
   it('move a status and show the order the server answered', async () => {

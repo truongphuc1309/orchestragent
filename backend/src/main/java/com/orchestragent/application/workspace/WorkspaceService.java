@@ -152,9 +152,9 @@ public class WorkspaceService implements IWorkspaceService {
         List<UserId> owners = all.stream().filter(m -> m.role() == Role.OWNER)
                 .sorted(Comparator.comparing(Member::joinedAt)).map(Member::userId).toList();
         ProjectCounts projectCounts = projects.count(id);
-        // Issues, agents and machine runtimes are built in later steps; until then there are none.
-        return new WorkspaceOverview(all.size(), pending, projectCounts.active(), projectCounts.archived(), 0, 0, 0,
-                owners);
+        // Agents and machine runtimes are built in later steps; until then there are none.
+        return new WorkspaceOverview(all.size(), pending, projectCounts.active(), projectCounts.archived(),
+                projectCounts.openIssues(), 0, 0, owners);
     }
 
     /** The caller, when their role may edit the workspace. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanKeyInput, isValidKey, suggestKey, workspacePath } from '@/features/workspace/key'
+import { cleanKeyInput, homePath, isValidKey, suggestKey, workspacePath } from '@/features/workspace/key'
 
 describe('suggestKey', () => {
   it.each([
@@ -44,5 +44,11 @@ describe('isValidKey', () => {
 describe('workspacePath', () => {
   it('is the key in lower case under /w/', () => {
     expect(workspacePath('ACME')).toBe('/w/acme')
+  })
+})
+
+describe('homePath', () => {
+  it('is My Issues of the workspace', () => {
+    expect(homePath('ACME')).toBe('/w/acme/my-issues')
   })
 })

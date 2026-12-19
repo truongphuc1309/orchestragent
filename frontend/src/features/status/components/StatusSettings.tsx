@@ -6,11 +6,14 @@ import { failureMessage } from '@/shared/api/failureMessage'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { StatusDot } from '@/shared/components/StatusDot'
 import { Button } from '@/shared/ui/button'
+import { Label } from '@/shared/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { useDeleteStatus, useMoveStatus } from '../hooks'
 import { CATEGORIES, toneOf } from '../palette'
 import { canManageStatuses } from '../permissions'
 import type { MoveDirection, Status, StatusCategory } from '../schemas'
 import { StatusFormDialog } from './StatusFormDialog'
+import { StatusLozenge } from './StatusLozenge'
 
 /** What the form dialog is open for. */
 type Form = { status?: Status; category: StatusCategory }
@@ -20,15 +23,19 @@ export function StatusSettings({ workspace, statuses }: { workspace: Workspace; 
   const move = useMoveStatus(workspace.id)
   const remove = useDeleteStatus(workspace.id)
   const [form, setForm] = useState<Form | null>(null)
-  const [deleting, setDeleting] = useState<Status | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [target, setTarget] = useState('')
+  // From the list, not as it was when the dialog opened: its number of issues can change meanwhile.
+  const deleting = statuses.find((status) => status.id === deletingId) ?? null
+  const asksWhere = deleting !== null && deleting.issueCount > 0
   const manages = canManageStatuses(workspace.role)
 
   function confirmDelete() {
-    if (deleting === null) return
-    remove.mutate(deleting.id, {
+    if (deleting === null || (asksWhere && target === '')) return
+    remove.mutate({ id: deleting.id, moveIssuesTo: asksWhere ? target : undefined }, {
       onSuccess: () => {
         toast.success(`${deleting.name} was deleted.`)
-        setDeleting(null)
+        setDeletingId(null)
       },
       onError: (error) => toast.error(failureMessage(error, 'Could not delete this status. Try again.')),
     })
@@ -98,7 +105,10 @@ export function StatusSettings({ workspace, statuses }: { workspace: Workspace; 
                           title={own.length === 1 ? 'Every category needs at least one status' : 'Delete'}
                           aria-label={`Delete ${status.name}`}
                           disabled={own.length === 1}
-                          onClick={() => setDeleting(status)}
+                          onClick={() => {
+                            setTarget('')
+                            setDeletingId(status.id)
+                          }}
                         >
                           <Trash2 aria-hidden="true" />
                         </Button>
@@ -124,9 +134,33 @@ export function StatusSettings({ workspace, statuses }: { workspace: Workspace; 
         title={`Delete status "${deleting?.name ?? ''}"?`}
         description="It is removed for everyone in the workspace. This cannot be undone."
         confirmLabel="Delete status"
+        notice={
+          asksWhere && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="move-issues-to">
+                Move its {deleting.issueCount} {deleting.issueCount === 1 ? 'issue' : 'issues'} to
+              </Label>
+              <Select value={target} onValueChange={setTarget}>
+                <SelectTrigger id="move-issues-to">
+                  <SelectValue placeholder="Choose a status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {statuses
+                    .filter((status) => status.id !== deleting.id)
+                    .map((status) => (
+                      <SelectItem key={status.id} value={status.id}>
+                        <StatusLozenge status={status} />
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )
+        }
+        disabled={asksWhere && target === ''}
         pending={remove.isPending}
         onConfirm={confirmDelete}
-        onClose={() => setDeleting(null)}
+        onClose={() => setDeletingId(null)}
       />
     </>
   )

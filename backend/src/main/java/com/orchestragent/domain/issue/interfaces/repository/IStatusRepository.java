@@ -22,5 +22,11 @@ public interface IStatusRepository {
     /** Writes name, colour, category and position. Throws {@code status.name_taken} when the name is in use. */
     void update(Status status);
 
+    /**
+     * Makes new issues in this status wait until the transaction ends, so that they are either counted now or refused when
+     * the status is gone. Needs a transaction.
+     */
+    void lockForDelete(StatusId id);
+
     void delete(StatusId id);
 }

@@ -62,4 +62,37 @@ class IssueValuesTest {
         failsWith("project.invalid_key", () -> new ProjectKey(text));
         failsWith("project.not_found", () -> ProjectKey.inAddress(text));
     }
+
+    @Test
+    void titlesAreOneLineOfUpToTwoHundredCharacters() {
+        assertThat(new IssueTitle("  Document pagination ").value()).isEqualTo("Document pagination");
+        assertThat(new IssueTitle("a").value()).hasSize(1);
+        assertThat(new IssueTitle("a".repeat(200)).value()).hasSize(200);
+        for (String bad : new String[] {null, "", "  ", "a".repeat(201), "two\nlines"}) {
+            failsWith("issue.invalid_title", () -> new IssueTitle(bad));
+        }
+    }
+
+    @Test
+    void issueDescriptionsKeepTheirMarkdown() {
+        assertThat(new IssueDescription(null).value()).isEmpty();
+        assertThat(new IssueDescription("    code\n\n- a\n\n  ").value()).isEqualTo("    code\n\n- a");
+        assertThat(new IssueDescription("a".repeat(20_000)).value()).hasSize(20_000);
+        failsWith("issue.invalid_description", () -> new IssueDescription("a".repeat(20_001)));
+        failsWith("issue.invalid_description", () -> new IssueDescription("a" + (char) 0 + "b"));
+    }
+
+    @Test
+    void issueKeysAreTheProjectsKeyAndANumber() {
+        IssueKey key = new IssueKey(new ProjectKey("WEB"), 12);
+        assertThat(key.value()).isEqualTo("WEB-12");
+        assertThat(IssueKey.inAddress("web-12")).isEqualTo(key);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "WEB", "WEB-", "WEB-0", "WEB-012", "WEB-1x", "W-1", "12", "WEB-9999999999", "WEB_1"})
+    void otherShapesNameNoIssue(String text) {
+        failsWith("issue.not_found", () -> IssueKey.inAddress(text));
+    }
 }

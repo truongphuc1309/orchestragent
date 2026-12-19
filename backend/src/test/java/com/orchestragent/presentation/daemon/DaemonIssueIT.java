@@ -114,6 +114,30 @@ class DaemonIssueIT extends IntegrationTest {
                 .param(UUID.fromString(ws)).query(String.class).single()).isNotEqualTo(idOf(ana)).isNotEqualTo("system");
     }
 
+    /** orchestragent status delete cannot say where issues go yet, so nothing is moved behind anybody's back. */
+    @Test
+    void aStatusWithIssuesIsCountedAndNotDeletedByAMachine() {
+        BrowserClient ana = signedIn("ana");
+        String ws = create(ana, "Acme");
+        String token = machineOf(ana);
+        String base = "/api/daemon/workspaces/" + ws;
+        String web = "/api/workspaces/" + ws;
+        String review = cli().change("POST", base + "/statuses", token,
+                CliClient.json("name", "Code review", "color", "purple", "category", "in_progress")).text("id");
+        cli().change("POST", base + "/projects", token, CliClient.json("name", "Website", "key", "WEB"));
+        assertThat(ana.post(web + "/issues", CliClient.json("project", "WEB", "title", "Work", "statusId", review))
+                .statusCode()).isEqualTo(201);
+
+        assertThat(cli().get(base + "/projects", token).body().get(0).get("issueCount").asInt()).isEqualTo(1);
+        assertThat(cli().get(base + "/statuses", token).body().get(2).get("issueCount").asInt()).isEqualTo(1);
+        Response refused = cli().change("DELETE", base + "/statuses/" + review, token, null);
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.code()).isEqualTo("status.in_use");
+        assertThat(cli().change("DELETE", base + "/statuses/" + review + "?moveIssuesTo=" + UUID.randomUUID(), token, null)
+                .code()).as("not part of the daemon API").isEqualTo("status.in_use");
+        assertThat(json(ana.get(web + "/statuses"))).hasSize(4);
+    }
+
     @Test
     void theMachineHasTheRoleItsPersonHasNow() {
         BrowserClient ana = signedIn("ana");

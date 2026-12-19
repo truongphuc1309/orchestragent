@@ -172,7 +172,7 @@ Canvas page "11 App shell and members".
   1. Workspace switcher at the top: workspace picture (or its first letter on the primary colour), name, chevron, and
      a "Collapse sidebar" button beside it. The menu lists "Workspaces" (picture, name, a tick on the current one)
      and, after a separator, "Create workspace" (dialog: name and key).
-  2. Main: **My Issues**, **Inbox** (unread count badge), **Projects** (expandable list of projects with their keys),
+  2. Main: **My Issues**, **All issues** (not on the canvas yet), **Inbox** (unread count badge), **Projects** (expandable list of projects with their keys),
      **Agents**.
   3. Workspace: **Machines** (runtimes), **Usage**, **Settings** (Information, Members, Statuses, Profile).
   4. Bottom: a card "No machine online" with "Connect a machine" when the workspace has no online machine.
@@ -180,8 +180,8 @@ Canvas page "11 App shell and members".
     becomes a small badge on its icon; "Expand sidebar" under the switcher; the "Workspace" heading becomes a line.
     The choice is remembered by the browser.
 - **Top bar** (48 px): page breadcrumb on the left; global search field, "Create issue" primary button, theme switch,
-  account menu on the right. Search (P1) and "Create issue" are **always shown, disabled until their feature exists**
-  (decided 2026-12-17).
+  account menu on the right. Search (P1) is **always shown, disabled until it exists** (decided 2026-12-17). "Create issue" opens the
+  dialog of 6.6 over any page.
 - **Account menu** (avatar button): picture 36 px, name, email; the role lozenge and the workspace name ("Owner · Acme
   workspace"); Profile, Settings, Dark theme / Light theme; separator; Sign out.
 - Only the main area scrolls; the sidebar scrolls on its own; the window itself never scrolls (board pages fill the
@@ -226,25 +226,29 @@ Canvas page "10 Onboarding".
 - **Done:** "Workspace Acme is ready" / "You joined Acme", what happened (invitations sent, the address, "You are the
   owner"), **Go to workspace**.
 
-### 6.3 My Issues (landing page)
+### 6.3 My Issues (landing page) and All issues
 
-- Title "My Issues", view switch **Board | List**, filters bar (Project, Status, Assignee: people and agents, Priority,
+- Two pages with the same parts (decided 2026-12-19): **My Issues** (assigned to the person or created by them) and **All issues** (the
+  whole workspace). The canvas draws one page, with issues of everyone.
+- Title "My Issues" or "All issues", view switch **Board | List**, filters bar (Project, Status, Assignee: people and agents, Priority,
   "Clear filters"), "Create issue".
 - **Board:** one column per status (column header: status dot, name, count). Columns are as tall as the screen and
   scroll inside. Cards (white, border, 8 px padding, 4 px radius):
-  - top line: issue key (`WEB-12`, muted, monospace) and project name (only on My Issues);
+  - top line: issue key (`WEB-12`, muted, monospace) and project name (not on a project page);
   - title (2 lines max, editable with a pencil on hover);
   - bottom line: priority icon, attention badge if any, attachment count, comment count, assignee avatar on the right
     (agent avatar has the violet ring; **when that agent is running, a small pulsing violet dot sits on the avatar**).
   - Drag in progress: lifted card with raised shadow, placeholder outline in the target column.
 - **List:** table with Key, Title, Project, Status (lozenge, editable), Priority (editable), Assignee (editable),
-  Updated. Row height 40 px. Sticky header.
-- States: empty workspace ("No issues yet" + "Create issue"), no match for filters, loading skeleton, error.
+  Updated, the most recently updated first. Row height 40 px. Sticky header. Over 500: "Showing the 500 most recently updated issues.
+  Use filters to see others."
+- States: empty workspace ("No issues yet" + "Create issue"), nothing of one's own on My Issues (+ "All issues"), no match for filters
+  (+ "Clear filters"), loading skeleton, error.
 
 ### 6.4 Project issues
 
 - Same as 6.3 scoped to one project; header shows project name, key lozenge, description, and an "Archived" banner
-  when archived. Project line hidden on cards.
+  when archived (then no "Create issue" and nothing to edit). Project line hidden on cards.
 
 ### 6.5 Projects
 
@@ -255,7 +259,7 @@ Canvas page "10 Onboarding".
 - Row menu: Edit project, Archive; an archived project only has Restore. A plain member sees neither "New project" nor the menus.
 - States: loading skeleton; error with "Try again"; "No projects yet" (owners and admins are pointed to "New project", a member
   reads who can create one).
-- The project page (6.4) shows name, key, description and the "Archived" banner until issues exist. An unknown key shows
+- The project page (6.4) shows name, key, description, the "Archived" banner and the issues. An unknown key shows
   "Project not found" inside the shell with a way back to all projects.
 - Sidebar: the active projects under **Projects**, which folds (remembered by the browser); left out when the sidebar is collapsed.
 
@@ -263,7 +267,8 @@ Canvas page "10 Onboarding".
 
 - Project select, title, description (markdown editor), status, priority, assignee (combobox with People and Agents
   groups; agents show provider label and whether their machine is online), attachments. "Create" and "Create
-  another" checkbox.
+  another" checkbox. Until agents exist the assignee control lists members, "Assign to me" and "Unassigned".
+- Without an active project: "Create a project first", with a link to Projects for owners and admins.
 - If an offline agent is chosen: inline note "Claude Writer's machine is offline. The work starts when it comes back
   online."
 
@@ -272,7 +277,7 @@ Canvas page "10 Onboarding".
 Two columns: main content (fluid, max 760 px text width) and a properties panel on the right (320 px).
 
 **Main column, top to bottom:**
-1. Breadcrumb "Issues / WEB / WEB-12", copy-link button.
+1. Breadcrumb "All issues / WEB / WEB-12", copy-link button.
 2. Title (large, click to edit), attention badge next to it.
 3. Description (rendered markdown; click or pencil to edit; empty: "Add a description...").
 4. Attachments (file chips with name, size, download, delete; "Attach files" button; drop zone P1).
@@ -280,7 +285,8 @@ Two columns: main content (fluid, max 760 px text width) and a properties panel 
    - Person comment: avatar, name, time, markdown body, attached files.
    - **Agent comment:** same layout, violet avatar ring, "Agent" lozenge, a thin violet left border on the body, a
      footer with run facts ("Run 3 · 4 min 12 s · 18.2k tokens · $0.08 · Claude Code · Opus 5.5") and "View log".
-   - System event (one line, muted, small icon): "Ana moved this from To do to In Progress", "Claude Writer could not
+   - System event (one line, muted, small icon): "Ana created this issue", "Ana assigned this to Minh", "Ana moved this from To do to In
+     Progress" (+ "from the command line" when a command did it), "Claude Writer could not
      finish run 2: timeout".
 6. **Agent activity** (directly under the last comment, like a chat "typing" indicator), one bubble per agent:
    - Waiting: "Claude Writer is waiting for a machine" (warning dot), "Cancel".
@@ -294,7 +300,7 @@ Two columns: main content (fluid, max 760 px text width) and a properties panel 
 then "Run history" (collapsed list of finished runs: run number, result lozenge, duration, cost, "View log"); then a
 danger "Delete issue" in a menu.
 
-**States:** loading, not found, issue in a Done status (agent bubble never shown), agent assigned but its machine
+**States:** loading, not found, issue of an archived project (notice, nothing to edit), issue in a Done status (agent bubble never shown), agent assigned but its machine
 offline (warning panel under the title: "Claude Writer's machine has been offline since 10:42").
 
 ### 6.8 Run log (dialog, 960 px)
@@ -393,8 +399,8 @@ Errors: invalid name, duplicate name, missing frontmatter.
     first, then leave." and its button is disabled.
 - **Statuses:** one card per category (To do / In progress / Done) with "Add status" and rows with colour dot, name, issue count,
   move up/down inside the category (off at its edges), edit, delete (off on the last status of a category). Dialogs: create/edit
-  (name, colour picker of 9 named swatches, category); delete asks for confirmation, and with issues in the status (once they
-  exist) also "Move its issues to". Explanation of categories at the top. A plain member sees the list without buttons and the
+  (name, colour picker of 9 named swatches, category); delete asks for confirmation, and with issues in the status
+  also "Move its issues to" (required). Explanation of categories at the top. A plain member sees the list without buttons and the
   note "Only owners and admins can add, edit, move and delete statuses." Loading skeleton; error with "Try again".
 - **Profile** (canvas page 9; until workspaces exist it lives at `/profile`, opened from the account menu), at most
   720 px wide:

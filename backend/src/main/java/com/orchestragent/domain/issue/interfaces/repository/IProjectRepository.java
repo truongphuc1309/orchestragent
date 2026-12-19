@@ -8,6 +8,7 @@ import com.orchestragent.domain.workspace.valueobject.WorkspaceId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /** Projects. Every change is one statement, so two changes at once never undo each other. */
 public interface IProjectRepository {
@@ -28,4 +29,10 @@ public interface IProjectRepository {
     void archive(WorkspaceId workspaceId, ProjectKey key, Instant at);
 
     void restore(WorkspaceId workspaceId, ProjectKey key);
+
+    /**
+     * The number for a new issue, given to nobody else. Until the transaction ends, other new issues of the project wait and
+     * it cannot be archived. Empty when there is no such active project.
+     */
+    OptionalInt takeIssueNumber(WorkspaceId workspaceId, ProjectKey key);
 }

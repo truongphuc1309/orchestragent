@@ -353,7 +353,7 @@ Daemon API:
 | PATCH | `/api/daemon/workspaces/{id}/projects/{key}` | `{name?, description?}`; a missing field stays; 409 `project.archived` |
 | POST | `/api/daemon/workspaces/{id}/projects/{key}/archive`, `.../restore` | Repeating changes nothing |
 | GET, POST | `/api/daemon/workspaces/{id}/statuses` | Every status in order `{id, name, color, category, issueCount}`; create `{name, color, category}` |
-| PATCH, DELETE | `/api/daemon/workspaces/{id}/statuses/{statusId}` | Edit `{name?, color?, category?}`; delete; 409 `status.last_in_category` |
+| PATCH, DELETE | `/api/daemon/workspaces/{id}/statuses/{statusId}` | Edit `{name?, color?, category?}`; delete; 409 `status.last_in_category`, `status.in_use` while issues have it (only the web app can say where they go) |
 | POST | `/api/daemon/workspaces/{id}/statuses/{statusId}/move` | `{direction: up or down}`, one place inside the category; answers every status |
 | PUT | `/api/daemon/runtimes` | Register or update a runtime (machine, provider, descriptor); idempotent on `machineId + provider + workspace` |
 | POST | `/api/daemon/runtimes/heartbeat` | Heartbeat for all runtimes of the machine; renews leases; returns cancel requests |
@@ -488,6 +488,28 @@ Business rules are in PRD sections 3 and 6; the full design is in the OpenSpec c
 | DELETE | `/api/workspaces/{id}/invitations/{invitationId}` | Revoke |
 | GET | `/api/me/invitations` | Valid invitations for the caller's email (onboarding) |
 | GET, POST | `/api/invitations/{id}`, `/api/invitations/{id}/accept` | Invitation page state / join |
+
+### 8.4 Issues
+
+Business rules are in PRD section 8; the full design is in the OpenSpec change `issues` (`design.md`).
+
+- **Tables** (schema `issue`, migration V2): `issues` (`key` such as `WEB-12`, unique per workspace; composite foreign key to
+  `(workspace_id, id)` of `statuses`, no cascade; `assignee_user_id` null = nobody) and `issue_events` (`kind` status or assignee,
+  actor, `source` web or cli, status names as text, people as IDs). Numbers come from `projects.next_issue_number`, which only
+  grows; it is changed by one `UPDATE ... RETURNING` and not mapped in JPA, like the description of an issue (read on its own page only).
+- **Concurrency:** a change locks the project (`FOR SHARE`, against archiving) and then the issue (`FOR UPDATE`) before it reads
+  them. Deleting a status locks its row, moves its issues and writes their events in one statement; an issue written in that
+  status afterwards fails on the foreign key and answers `status.not_found`.
+- **Who may delete:** `IssuePolicy` (domain) is the truth; `features/issue/permissions.ts` mirrors it by hand.
+- **Endpoints** (browser session):
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/workspaces/{id}/issues` | `{issues, more}`, newest update first, at most 500; filters `mine`, `project` (key), `status`, `assignee` (ID or `none`), `priority`, repeatable; archived projects only when named |
+| POST | `/api/workspaces/{id}/issues` | `{project, title, description?, statusId?, priority?, assigneeId?}` |
+| GET | `/api/workspaces/{id}/issues/{key}` | `{issue, description, events}` |
+| PATCH, DELETE | `/api/workspaces/{id}/issues/{key}` | Change given fields (`assigneeId: null` unassigns) / delete; 409 `project.archived` |
+| DELETE | `/api/workspaces/{id}/statuses/{statusId}?moveIssuesTo=` | 409 `status.in_use` without a target while issues have it |
 
 ## 9. Non-functional
 

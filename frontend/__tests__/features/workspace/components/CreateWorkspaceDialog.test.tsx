@@ -52,7 +52,7 @@ describe('CreateWorkspaceDialog', () => {
     const onOpenChange = renderDialog(true)
     state.onCreated?.(SAMPLE_WORKSPACE)
     expect(onOpenChange).toHaveBeenCalledWith(false)
-    return vi.waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/w/acme/issues'))
+    return vi.waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/w/acme/my-issues'))
   })
 
   it('closes with Cancel', async () => {

@@ -2,6 +2,7 @@ package com.orchestragent.application.issue;
 
 import com.orchestragent.domain.issue.entity.Project;
 import com.orchestragent.domain.issue.exception.IssueFailures;
+import com.orchestragent.domain.issue.interfaces.repository.IIssueRepository;
 import com.orchestragent.domain.issue.interfaces.repository.IProjectRepository;
 import com.orchestragent.domain.issue.interfaces.service.IProjectService;
 import com.orchestragent.domain.issue.policy.ProjectPolicy;
@@ -15,6 +16,7 @@ import com.orchestragent.domain.workspace.valueobject.WorkspaceId;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -23,12 +25,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProjectService implements IProjectService {
 
     private final IProjectRepository projects;
+    private final IIssueRepository issues;
     private final IWorkspaceAccess access;
     private final Clock clock;
     private final Supplier<UUID> ids;
 
-    public ProjectService(IProjectRepository projects, IWorkspaceAccess access, Clock clock, Supplier<UUID> ids) {
+    public ProjectService(IProjectRepository projects, IIssueRepository issues, IWorkspaceAccess access, Clock clock,
+                          Supplier<UUID> ids) {
         this.projects = projects;
+        this.issues = issues;
         this.access = access;
         this.clock = clock;
         this.ids = ids;
@@ -79,6 +84,13 @@ public class ProjectService implements IProjectService {
         requireManager(caller, workspaceId);
         projects.restore(workspaceId, key);
         return find(workspaceId, key);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<ProjectId, Integer> issueCounts(UserId caller, WorkspaceId workspaceId) {
+        access.require(workspaceId, caller);
+        return issues.countByProject(workspaceId);
     }
 
     private Project find(WorkspaceId workspaceId, ProjectKey key) {

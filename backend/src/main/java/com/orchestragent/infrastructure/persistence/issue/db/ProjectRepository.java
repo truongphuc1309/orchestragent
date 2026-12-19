@@ -12,7 +12,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** The domain {@link IProjectRepository} on Spring Data JPA. */
@@ -66,5 +68,12 @@ class ProjectRepository implements IProjectRepository {
     @Override
     public void restore(WorkspaceId workspaceId, ProjectKey key) {
         rows.restore(workspaceId.value(), key.value(), clock.instant(), actor.id());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public OptionalInt takeIssueNumber(WorkspaceId workspaceId, ProjectKey key) {
+        return rows.takeIssueNumber(workspaceId.value(), key.value(), clock.instant(), actor.id())
+                .map(OptionalInt::of).orElseGet(OptionalInt::empty);
     }
 }

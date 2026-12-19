@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import { Navigate } from 'react-router'
-import { useWorkspaces, workspacePath } from '@/features/workspace'
+import { HOME_PAGE, useWorkspaces, workspacePath } from '@/features/workspace'
 import { ApiError } from '@/shared/api/errors'
 import { Notice } from '@/shared/components/Notice'
 import { Button } from '@/shared/ui/button'
@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui/button'
  * Sends the person to a page of the workspace they opened last (the server lists it first), or to onboarding when they
  * have none: the root address, `/profile` and `/computers` (design D10, D11).
  */
-export function LastWorkspaceRedirect({ page }: { page: 'issues' | 'machines' | 'settings/profile' }) {
+export function LastWorkspaceRedirect({ page = HOME_PAGE }: { page?: typeof HOME_PAGE | 'machines' | 'settings/profile' }) {
   const workspaces = useWorkspaces()
 
   if (workspaces.isPending) {

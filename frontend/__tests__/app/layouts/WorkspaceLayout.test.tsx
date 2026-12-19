@@ -1,11 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkspaceLayout } from '@/app/layouts/WorkspaceLayout'
 import { useCurrentWorkspace, type Workspace } from '@/features/workspace'
+import { CreateIssueContext } from '@/features/issue'
 import { ApiError } from '@/shared/api/errors'
+import type { Crumb } from '@/shared/layouts/TopBar'
 import { OTHER_WORKSPACE, SAMPLE_WORKSPACE } from '../../support/samples'
 import { Where } from '../../support/where'
 
@@ -31,7 +33,9 @@ const state = vi.hoisted(() => {
     sidebars: SidebarProps[]
     nav: NavProps[]
     projects: ProjectsNavProps[]
-    breadcrumb: string[] | null
+    breadcrumb: Crumb[] | null
+    shortcut: (() => void) | null
+    dialog: { workspace: Workspace; projectKey?: string } | null
     switcher: { workspaces: Workspace[]; current: Workspace; collapsed?: boolean } | null
     account: Record<string, string> | null
     drawer: boolean
@@ -45,6 +49,8 @@ const state = vi.hoisted(() => {
     nav: [],
     projects: [],
     breadcrumb: null,
+    shortcut: null,
+    dialog: null,
     switcher: null,
     account: null,
     drawer: false,
@@ -68,7 +74,21 @@ vi.mock('@/features/auth', () => ({
   },
 }))
 vi.mock('@/features/computer', () => ({ ConnectMachineCard: ({ to }: { to: string }) => <p>Connect card {to}</p> }))
+vi.mock('@/features/issue', async () => {
+  const { createContext } = await import('react')
+  return {
+    CreateIssueContext: createContext<(() => void) | null>(null),
+    useCreateIssueKey: (open: () => void) => {
+      state.shortcut = open
+    },
+    CreateIssueDialog: (props: { workspace: Workspace; projectKey?: string; onClose: () => void }) => {
+      state.dialog = props
+      return <button onClick={props.onClose}>Close the dialog</button>
+    },
+  }
+})
 vi.mock('@/features/project', () => ({
+  projectPath: (base: string, key: string) => `${base}/projects/${key.toLowerCase()}`,
   ProjectsNav: (props: ProjectsNavProps) => {
     state.projects.push(props)
     return <span>Projects</span>
@@ -115,9 +135,14 @@ vi.mock('@/shared/layouts/NavItem', () => ({
   },
 }))
 vi.mock('@/shared/layouts/TopBar', () => ({
-  TopBar: ({ breadcrumb, account }: { breadcrumb: string[]; account: ReactNode }) => {
+  TopBar: ({ breadcrumb, account, onCreateIssue }: { breadcrumb: Crumb[]; account: ReactNode; onCreateIssue: () => void }) => {
     state.breadcrumb = breadcrumb
-    return <header>{account}</header>
+    return (
+      <header>
+        <button onClick={onCreateIssue}>Top bar button</button>
+        {account}
+      </header>
+    )
   },
 }))
 
@@ -134,13 +159,21 @@ beforeEach(() => {
   state.nav = []
   state.projects = []
   state.breadcrumb = null
+  state.shortcut = null
+  state.dialog = null
   state.switcher = null
   state.account = null
   state.drawer = false
 })
 
 function Page() {
-  return <p>Page of {useCurrentWorkspace().name}</p>
+  const open = useContext(CreateIssueContext)
+  return (
+    <>
+      <p>Page of {useCurrentWorkspace().name}</p>
+      <button onClick={() => open?.()}>Page button</button>
+    </>
+  )
 }
 
 function renderAt(path: string) {
@@ -148,7 +181,9 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/w/:key" element={<WorkspaceLayout />}>
+          <Route path="my-issues" element={<Page />} />
           <Route path="issues" element={<Page />} />
+          <Route path="issues/:issueKey" element={<Page />} />
           <Route path="settings/members" element={<Page />} />
           <Route path="settings/statuses" element={<Page />} />
           <Route path="projects" element={<Page />} />
@@ -161,7 +196,7 @@ function renderAt(path: string) {
   )
 }
 
-const lastNav = () => state.nav.slice(-6)
+const lastNav = () => state.nav.slice(-7)
 
 describe('WorkspaceLayout', () => {
   it('shows skeletons while the workspaces load', () => {
@@ -205,7 +240,8 @@ describe('WorkspaceLayout', () => {
     renderAt('/w/acme/issues')
     expect(state.switcher).toEqual({ workspaces: [ACME, NINE], current: ACME, collapsed: false })
     expect(lastNav().map(({ label, to, disabled }) => [label, to, disabled === true])).toEqual([
-      ['My Issues', '/w/acme/issues', false],
+      ['My Issues', '/w/acme/my-issues', false],
+      ['All issues', '/w/acme/issues', false],
       ['Inbox', '/w/acme/inbox', true],
       ['Agents', '/w/acme/agents', true],
       ['Machines', '/w/acme/machines', false],
@@ -213,7 +249,7 @@ describe('WorkspaceLayout', () => {
       ['Settings', '/w/acme/settings', false],
     ])
     expect(state.projects.at(-1)).toEqual({ workspaceId: ACME.id, base: '/w/acme', collapsed: false })
-    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent(/My IssuesInboxProjectsAgentsMachines/)
+    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent(/My IssuesAll issuesInboxProjectsAgentsMachines/)
     expect(state.sidebars.at(-1)?.sections.map((section) => section.heading)).toEqual([undefined, 'Workspace'])
     expect(screen.getByText('Connect card /w/acme/machines')).toBeInTheDocument()
   })
@@ -243,16 +279,37 @@ describe('WorkspaceLayout', () => {
   })
 
   it.each([
-    ['/w/acme/issues', ['My Issues']],
+    ['/w/acme/my-issues', ['My Issues']],
+    ['/w/acme/issues', ['All issues']],
+    [
+      '/w/acme/issues/web-12',
+      [{ label: 'All issues', to: '/w/acme/issues' }, { label: 'WEB', to: '/w/acme/projects/web' }, 'WEB-12'],
+    ],
+    ['/w/acme/issues/nonsense', [{ label: 'All issues', to: '/w/acme/issues' }, 'NONSENSE']],
     ['/w/acme/settings/members', ['Settings', 'Members']],
     ['/w/acme/settings/statuses', ['Settings', 'Statuses']],
     ['/w/acme/projects', ['Projects']],
     ['/w/acme/projects/', ['Projects']],
-    ['/w/acme/projects/web', ['Projects', 'WEB']],
+    ['/w/acme/projects/web', [{ label: 'Projects', to: '/w/acme/projects' }, 'WEB']],
     ['/w/acme/somewhere', ['Acme']],
   ])('names %s in the breadcrumb', (path, breadcrumb) => {
     renderAt(path)
     expect(state.breadcrumb).toEqual(breadcrumb)
   })
 
+  it.each(['Top bar button', 'Page button', 'the key C'])('opens one dialog for a new issue from: %s', async (way) => {
+    renderAt('/w/acme/issues')
+    expect(state.dialog).toBeNull()
+    if (way === 'the key C') act(() => state.shortcut?.())
+    else await userEvent.click(screen.getByRole('button', { name: way }))
+    expect(state.dialog).toMatchObject({ workspace: ACME, projectKey: undefined })
+    await userEvent.click(screen.getByRole('button', { name: 'Close the dialog' }))
+    expect(screen.queryByRole('button', { name: 'Close the dialog' })).not.toBeInTheDocument()
+  })
+
+  it('tells the dialog which project page it was opened on', async () => {
+    renderAt('/w/acme/projects/web')
+    await userEvent.click(screen.getByRole('button', { name: 'Top bar button' }))
+    expect(state.dialog?.projectKey).toBe('WEB')
+  })
 })

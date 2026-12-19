@@ -30,10 +30,14 @@ describe('status API', () => {
     await createStatus('ws', values)
     await editStatus('ws', 's1', values)
     await deleteStatus('ws', 's1')
+    await deleteStatus('ws', 's1', 's2')
     expect(vi.mocked(apiRequest).mock.calls).toEqual([
       ['/api/workspaces/ws/statuses', statusSchema, { method: 'POST', body: values }],
       ['/api/workspaces/ws/statuses/s1', statusSchema, { method: 'PATCH', body: values }],
     ])
-    expect(vi.mocked(apiSend).mock.calls).toEqual([['/api/workspaces/ws/statuses/s1', { method: 'DELETE' }]])
+    expect(vi.mocked(apiSend).mock.calls).toEqual([
+      ['/api/workspaces/ws/statuses/s1', { method: 'DELETE' }],
+      ['/api/workspaces/ws/statuses/s1?moveIssuesTo=s2', { method: 'DELETE' }],
+    ])
   })
 })

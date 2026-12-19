@@ -7,7 +7,7 @@ import { Notice } from '@/shared/components/Notice'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useAcceptInvitation, useInvitation } from '../hooks'
-import { workspacePath } from '../key'
+import { homePath } from '../key'
 import { failureMessage } from '../messages'
 import { roleLabel } from '../permissions'
 import { WorkspaceAvatar } from './WorkspaceAvatar'
@@ -67,7 +67,7 @@ export function InvitationView({ invitationId }: { invitationId: string }) {
   }
 
   const page = invitation.data
-  const home = `${workspacePath(page.workspaceKey)}/issues`
+  const home = homePath(page.workspaceKey)
 
   switch (page.state) {
     case 'joined':
@@ -127,7 +127,7 @@ export function InvitationView({ invitationId }: { invitationId: string }) {
             variant="primary"
             className="w-full"
             loading={accept.isPending}
-            onClick={() => accept.mutate(page.id, { onSuccess: (joined) => void navigate(`${workspacePath(joined.key)}/issues`) })}
+            onClick={() => accept.mutate(page.id, { onSuccess: (joined) => void navigate(homePath(joined.key)) })}
           >
             Join {page.workspaceName}
           </Button>

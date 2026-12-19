@@ -22,6 +22,8 @@ export function moveStatus(workspaceId: string, id: string, direction: MoveDirec
   return apiRequest(`${one(workspaceId, id)}/move`, z.array(statusSchema), { method: 'POST', body: { direction } })
 }
 
-export function deleteStatus(workspaceId: string, id: string): Promise<void> {
-  return apiSend(one(workspaceId, id), { method: 'DELETE' })
+/** A status that has issues is only deleted when they have somewhere to go. */
+export function deleteStatus(workspaceId: string, id: string, moveIssuesTo?: string): Promise<void> {
+  const query = moveIssuesTo === undefined ? '' : `?moveIssuesTo=${encodeURIComponent(moveIssuesTo)}`
+  return apiSend(one(workspaceId, id) + query, { method: 'DELETE' })
 }

@@ -50,6 +50,21 @@ public final class IssueFailures {
                 "A workspace can have at most " + StatusPolicy.MAX_STATUSES + " statuses.");
     }
 
+    public static DomainException statusInUse() {
+        return new DomainException(ErrorKind.CONFLICT, "status.in_use",
+                "This status still has issues. Choose another status for them in the web app.");
+    }
+
+    public static DomainException issueNotFound() {
+        return new DomainException(ErrorKind.NOT_FOUND, "issue.not_found",
+                "Issue not found.");
+    }
+
+    public static DomainException issueDeleteForbidden() {
+        return new DomainException(ErrorKind.FORBIDDEN, "issue.forbidden",
+                "Only the person who created an issue, owners and admins can delete it.");
+    }
+
     public static DomainException lastInCategory() {
         return new DomainException(ErrorKind.CONFLICT, "status.last_in_category",
                 "Every category needs at least one status.");
