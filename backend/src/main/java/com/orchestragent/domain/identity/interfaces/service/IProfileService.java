@@ -1,8 +1,8 @@
 package com.orchestragent.domain.identity.interfaces.service;
 
 import com.orchestragent.domain.identity.entity.User;
-import com.orchestragent.domain.identity.valueobject.AvatarFile;
 import com.orchestragent.domain.identity.valueobject.ProfileChange;
+import com.orchestragent.domain.shared.valueobject.AvatarFile;
 import com.orchestragent.domain.shared.valueobject.UserId;
 import java.util.UUID;
 

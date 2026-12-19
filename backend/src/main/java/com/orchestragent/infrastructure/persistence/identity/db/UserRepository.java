@@ -9,6 +9,8 @@ import com.orchestragent.domain.shared.valueobject.Avatar;
 import com.orchestragent.domain.shared.valueobject.UserId;
 import com.orchestragent.infrastructure.persistence.CurrentActor;
 import java.time.Clock;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,13 @@ class UserRepository implements IUserRepository {
     @Transactional(readOnly = true)
     public Optional<User> findByGoogleSubject(String googleSubject) {
         return rows.findByGoogleSubject(googleSubject).map(UserEntity::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<User> findAllById(Collection<UserId> ids) {
+        return rows.findAllById(ids.stream().map(UserId::value).distinct().toList()).stream()
+                .map(UserEntity::toDomain).toList();
     }
 
     @Override

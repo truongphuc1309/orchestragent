@@ -1,3 +1,5 @@
+export { AvatarCropDialog } from './components/AvatarCropDialog'
 export { AvatarField } from './components/AvatarField'
 export { DeleteAccountSection } from './components/DeleteAccountSection'
 export { ProfileForm } from './components/ProfileForm'
+export { PICTURE_TYPES, pictureError } from './rules'

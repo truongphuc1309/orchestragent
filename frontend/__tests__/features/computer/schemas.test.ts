@@ -3,7 +3,7 @@ import { machineSchema, machinesSchema } from '@/features/computer/schemas'
 import { OTHER_MACHINE, SAMPLE_MACHINE } from '../../support/samples'
 
 describe('machineSchema', () => {
-  it('reads a connected computer', () => {
+  it('reads a connected machine', () => {
     expect(machineSchema.parse(SAMPLE_MACHINE)).toEqual(SAMPLE_MACHINE)
   })
 

@@ -40,7 +40,7 @@ frontend/
 
 Features (names from the PRD glossary): `auth` (sign in), `workspace` (onboarding, members, invitations,
 switcher), `project`, `issue` (board, list, detail, comments, attachments), `status`, `agent` (agents, skills),
-`computer` (runtimes and the connected computers of the signed-in person, disconnect), `run` (run activity, log, history),
+`computer` (runtimes and the connected machines of the signed-in person, disconnect; the user-facing word is *machine*), `run` (run activity, log, history),
 `inbox`, `usage`, `profile`. `auth` also holds the device approval page (`/device`). There is no `token` feature: API
 tokens made by hand do not exist (OpenSpec change `google-sign-in`).
 

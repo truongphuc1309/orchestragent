@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { Computer, buildCli } from '../support/cli.ts'
 import { BACKEND_URL } from '../support/env.ts'
 import { signInWithFakeGoogle } from '../support/google.ts'
+import { createWorkspace } from '../support/workspace.ts'
 
 test.beforeAll(() => buildCli())
 
@@ -15,11 +16,11 @@ test('orchestragent login is approved in the browser, whoami works, and disconne
   await page.goto(link)
   await signInWithFakeGoogle(page, 'e2e-grace', 'grace@example.com', 'Grace Hopper')
 
-  await expect(page.getByRole('heading', { name: 'Connect a computer to your account?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Connect a machine to your account?' })).toBeVisible()
   const code = new URL(link).searchParams.get('code') ?? ''
   await expect(page.getByText(code)).toBeVisible()
   await page.getByRole('button', { name: 'Approve' }).click()
-  await expect(page.getByRole('heading', { name: 'Computer connected' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Machine connected' })).toBeVisible()
 
   const ended = await login.ended
   expect(ended.code, ended.output).toBe(0)
@@ -33,17 +34,20 @@ test('orchestragent login is approved in the browser, whoami works, and disconne
   const again = computer.startLogin(BACKEND_URL)
   await page.goto(await again.link)
   await page.getByRole('button', { name: 'Approve' }).click()
-  await expect(page.getByRole('heading', { name: 'Computer connected' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Machine connected' })).toBeVisible()
   expect((await again.ended).code).toBe(0)
 
+  // The Machines page is in a workspace: Grace creates one, and /computers leads there.
+  await createWorkspace(page, 'Navy', 'NAVY')
   await page.goto('/computers')
+  await expect(page).toHaveURL(/\/w\/navy\/machines$/)
   // The CLI names the computer by its host name.
   const rows = page.getByRole('row', { name: new RegExp(hostname()) })
   await expect(rows).toHaveCount(1)
   await rows.getByRole('button', { name: `Actions for ${hostname()}` }).click()
   await page.getByRole('menuitem', { name: 'Disconnect' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click()
-  await expect(page.getByText('No computer is connected yet')).toBeVisible()
+  await expect(page.getByText('No machine is connected yet')).toBeVisible()
 
   const after = await computer.run(['whoami'])
   expect(after.code).not.toBe(0)
@@ -62,8 +66,9 @@ test('orchestragent logout disconnects the computer and removes it from the list
   expect(out.code, out.stderr).toBe(0)
   expect(out.stdout).toContain('this computer is disconnected')
 
+  await createWorkspace(page, 'Kernel', 'KRN')
   await page.goto('/computers')
-  await expect(page.getByText('No computer is connected yet')).toBeVisible()
+  await expect(page.getByText('No machine is connected yet')).toBeVisible()
   const who = await computer.run(['whoami'])
   expect(who.stderr).toContain('Not signed in: run orchestragent login')
 })

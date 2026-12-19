@@ -10,14 +10,14 @@ vi.mock('@/shared/components/CommandLine', () => ({
 describe('ConnectComputerGuide', () => {
   it('guides through install, orchestragent login and start, in order', () => {
     render(<ConnectComputerGuide />)
-    expect(screen.getByRole('region', { name: 'Connect a computer' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Connect a machine' })).toBeInTheDocument()
     const steps = screen.getAllByRole('listitem')
     expect(steps.map((step) => step.querySelector('h3')?.textContent)).toEqual([
       'Install the program',
       'Sign in',
       'Check and start',
     ])
-    expect(steps[1]).toHaveTextContent('approve the computer in the browser page that opens')
+    expect(steps[1]).toHaveTextContent('approve the machine in the browser page that opens')
     expect(vi.mocked(CommandLine).mock.calls.map(([props]) => props.command)).toEqual([
       'orchestragent login',
       'orchestragent doctor',

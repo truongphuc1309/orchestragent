@@ -334,7 +334,7 @@ Daemon API:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/daemon/me` | Check the token; account, computer and workspaces (used by `whoami` and `start`) |
+| GET | `/api/daemon/me` | Check the token; account and computer (used by `whoami`); the workspaces are added with the runtimes step, for `start` |
 | PUT | `/api/daemon/runtimes` | Register or update a runtime (machine, provider, descriptor); idempotent on `machineId + provider + workspace` |
 | POST | `/api/daemon/runtimes/heartbeat` | Heartbeat for all runtimes of the machine; renews leases; returns cancel requests |
 | POST | `/api/daemon/tasks/claim` | Long-poll up to 25 s; returns the task with issue, comments, attachments, agent settings, skills, teammate names |
@@ -427,6 +427,47 @@ Business rules are in PRD section 5; the full design is in the OpenSpec change `
 - **Upload:** type decided from the first bytes (PNG, JPEG, WebP), at most 2 MB (`400 avatar.too_large`); the servlet
   refuses files over 10 MB (`413 upload.too_large`). The browser crops to a 512 x 512 PNG; the server does not decode
   pictures and does not trust the browser's checks.
+
+### 8.3 Workspaces, members and invitations
+
+Business rules are in PRD sections 3 and 6; the full design is in the OpenSpec change `workspaces-and-shell`
+(`design.md`).
+
+- **Tables** (schema `workspace`, migration V1): `workspaces` (`key` 2 to 10 letters A to Z stored upper case and
+  unique, `name` 1 to 100, `avatar_id`/`avatar_type`), `members` (primary key `(workspace_id, user_id)`, `role`
+  owner/admin/member, `joined_at`, `last_opened_at`), `invitations` (`email` lower case, `role` admin/member,
+  `invited_by`, `sent_at`, `expires_at`, `state` pending/accepted/revoked; partial unique index on
+  `(workspace_id, email)` where pending). "Expired" is not stored: pending and past `expires_at`.
+- **Access check:** `IWorkspaceAccess.require(workspaceId, userId)` on every workspace request, one primary-key read, no
+  cache; a missing workspace and a non-member both answer 404 `workspace.not_found`. Later areas call it too.
+- **Concurrency:** role change, removal and leaving lock the workspace row (`FOR UPDATE`) before checking the owners, so
+  the last owner cannot be lost to two parallel requests.
+- **Who may manage whom:** `MemberPolicy` (domain) is the truth; `features/workspace/permissions.ts` mirrors it by hand.
+- **Mail:** invitations are saved with an `InvitationSent` event in the same transaction (Modulith outbox); a listener
+  sends the email through `JavaMailSender` and skips invitations no longer pending or sent again since; a job resubmits
+  failed publications every minute (not those still running, or a slow mail server gets one email several times).
+  Variables `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
+  `SMTP_STARTTLS`, `MAIL_FROM`; Mailpit (`localhost:1025`, UI on 8025) in development, tests and E2E.
+- **Limit:** 50 invitation emails per workspace per 24 hours, Redis fixed window (`ratelimit:invitation.sent:<ws>`);
+  Redis down is 503 and nothing is saved.
+- **Endpoints** (browser session):
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET, POST | `/api/workspaces` | The caller's workspaces (last opened first) / create `{name, key}` |
+| PATCH | `/api/workspaces/{id}` | Rename (owners, admins) |
+| PUT, DELETE | `/api/workspaces/{id}/avatar` | Workspace picture (multipart part `file`) |
+| GET | `/api/workspaces/{id}/avatar/{avatarId}` | The picture, members only |
+| POST | `/api/workspaces/{id}/opened` | Remember the last opened workspace |
+| GET | `/api/workspaces/{id}/overview` | Counts for the Information page |
+| GET | `/api/workspaces/{id}/members` | Members with name, email, picture |
+| PATCH, DELETE | `/api/workspaces/{id}/members/{userId}` | Change role `{role}` / remove |
+| POST | `/api/workspaces/{id}/leave` | Leave |
+| GET, POST | `/api/workspaces/{id}/invitations` | Pending invitations / invite `{invitations: [{email, role}]}` |
+| POST | `/api/workspaces/{id}/invitations/{invitationId}/resend` | Send again, 7 days again |
+| DELETE | `/api/workspaces/{id}/invitations/{invitationId}` | Revoke |
+| GET | `/api/me/invitations` | Valid invitations for the caller's email (onboarding) |
+| GET, POST | `/api/invitations/{id}`, `/api/invitations/{id}/accept` | Invitation page state / join |
 
 ## 9. Non-functional
 

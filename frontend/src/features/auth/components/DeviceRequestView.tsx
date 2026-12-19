@@ -36,7 +36,7 @@ function Expired({ onEnterAnotherCode }: { onEnterAnotherCode: () => void }) {
 
 function Details({ request }: { request: DeviceRequest }) {
   const rows: [string, string][] = [
-    ['Computer', request.hostname],
+    ['Machine', request.hostname],
     ['System', request.os],
     ['CLI version', request.cliVersion],
     ['Network address', request.ipAddress],
@@ -93,14 +93,14 @@ export function DeviceRequestView({
     if (isApiError(request.error, 429)) {
       return (
         <>
-          <Title>Connect a computer</Title>
+          <Title>Connect a machine</Title>
           <Notice tone="danger">{tooManyCodes(request.error.retryAfterSeconds)}</Notice>
         </>
       )
     }
     return (
       <>
-        <Title>Connect a computer</Title>
+        <Title>Connect a machine</Title>
         <Notice
           tone="danger"
           action={
@@ -119,7 +119,7 @@ export function DeviceRequestView({
   if (data.state === 'approved') {
     return (
       <>
-        <Title>Computer connected</Title>
+        <Title>Machine connected</Title>
         <Notice tone="success">
           {data.hostname} is connected. You can close this tab and go back to your terminal.
         </Notice>
@@ -138,14 +138,14 @@ export function DeviceRequestView({
   const busy = approve.isPending || deny.isPending
   return (
     <>
-      <Title>Connect a computer to your account?</Title>
+      <Title>Connect a machine to your account?</Title>
       <Details request={data} />
       <div className="flex flex-col items-center gap-1 rounded-md bg-muted px-3 py-3">
         <span className="text-xs text-muted-foreground">Code in your terminal</span>
         <span className="font-mono text-2xl font-semibold tracking-widest">{data.userCode}</span>
       </div>
       <Notice tone="warning">
-        Only approve if you ran orchestragent login yourself just now. This computer will be able to run agents as you.
+        Only approve if you ran orchestragent login yourself just now. This machine will be able to run agents as you.
       </Notice>
       {answerError !== null && (
         <Notice tone="danger">{failureText(answerError, 'Could not send your answer. Try again.')}</Notice>

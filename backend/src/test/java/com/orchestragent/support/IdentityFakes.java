@@ -121,6 +121,11 @@ public final class IdentityFakes {
         }
 
         @Override
+        public List<User> findAllById(java.util.Collection<UserId> ids) {
+            return ids.stream().distinct().map(rows::get).filter(java.util.Objects::nonNull).toList();
+        }
+
+        @Override
         public User save(User user) {
             User existing = findByGoogleSubject(user.googleSubject()).orElse(null);
             User saved = existing == null ? user

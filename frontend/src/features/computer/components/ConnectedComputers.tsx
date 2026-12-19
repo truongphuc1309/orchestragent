@@ -14,14 +14,14 @@ import { DisconnectComputerDialog } from './DisconnectComputerDialog'
 const HEAD = 'h-8 px-3 text-left text-xs font-semibold whitespace-nowrap text-muted-foreground'
 const CELL = 'h-10 px-3 whitespace-nowrap'
 
-/** The signed-in person's connected computers, each with a Disconnect action (UI-SPEC 6.11). */
+/** The signed-in person's connected machines, each with a Disconnect action (UI-SPEC 6.11). */
 export function ConnectedComputers() {
   const machines = useMachines()
   const [disconnecting, setDisconnecting] = useState<Machine | null>(null)
 
   if (machines.isPending) {
     return (
-      <div role="status" aria-label="Loading your computers" className="flex flex-col gap-2">
+      <div role="status" aria-label="Loading your machines" className="flex flex-col gap-2">
         <Skeleton className="h-8" />
         <Skeleton className="h-8" />
       </div>
@@ -40,7 +40,7 @@ export function ConnectedComputers() {
       >
         {machines.error instanceof ApiError && machines.error.retryable
           ? 'Orchestragent is temporarily unavailable. Try again in a moment.'
-          : 'Could not load your computers.'}
+          : 'Could not load your machines.'}
       </Notice>
     )
   }
@@ -49,7 +49,7 @@ export function ConnectedComputers() {
     return (
       <EmptyState
         icon={Monitor}
-        title="No computer is connected yet"
+        title="No machine is connected yet"
         description="Follow the steps below to connect one."
         className="rounded-md border bg-card"
       />
@@ -60,11 +60,11 @@ export function ConnectedComputers() {
     <>
       <div className="relative overflow-x-auto rounded-md border bg-card">
         <table className="w-full text-sm">
-          <caption className="sr-only">Your connected computers</caption>
+          <caption className="sr-only">Your connected machines</caption>
           <thead className="border-b">
             <tr>
               <th scope="col" className={HEAD}>
-                Computer
+                Machine
               </th>
               <th scope="col" className={HEAD}>
                 System

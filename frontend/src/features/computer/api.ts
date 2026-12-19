@@ -7,7 +7,7 @@ export function fetchMachines(): Promise<Machine[]> {
 }
 
 /**
- * Disconnects one of the person's computers: its credentials stop working at once. A 404 means it is not connected
+ * Disconnects one of the person's machines: its credentials stop working at once. A 404 means it is not connected
  * any more (disconnected from another tab, or `orchestragent logout`), which is what the caller wants.
  */
 export async function disconnectMachine(id: string): Promise<void> {

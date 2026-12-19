@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { disconnectMachine, fetchMachines } from './api'
 
-/** The person's own computers: account data, so the key starts with `me`, not a workspace. */
+/** The person's own machines: account data, so the key starts with `me`, not a workspace. */
 export const machinesQueryKey = ['me', 'machines'] as const
 
 export function useMachines() {

@@ -42,12 +42,12 @@ beforeEach(() => {
 })
 
 describe('DisconnectComputerDialog', () => {
-  it('is closed without a computer', () => {
+  it('is closed without a machine', () => {
     render(<DisconnectComputerDialog machine={null} onClose={vi.fn()} />)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('names the computer and what disconnecting does', () => {
+  it('names the machine and what disconnecting does', () => {
     render(<DisconnectComputerDialog machine={MACHINE} onClose={vi.fn()} />)
     const dialog = screen.getByRole('dialog', { name: 'Disconnect minh-workstation?' })
     expect(dialog).toHaveAccessibleDescription(
@@ -85,7 +85,7 @@ describe('DisconnectComputerDialog', () => {
 
   it.each([
     [new ApiError({ status: 503, code: 'auth.unavailable' }), 'Orchestragent is temporarily unavailable. Try again in a moment.'],
-    [new ApiError({ status: 500 }), 'Could not disconnect this computer. Try again.'],
+    [new ApiError({ status: 500 }), 'Could not disconnect this machine. Try again.'],
   ])('stays open with the error %s', (error, message) => {
     state.isError = true
     state.error = error

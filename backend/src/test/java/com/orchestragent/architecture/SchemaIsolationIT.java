@@ -26,4 +26,12 @@ class SchemaIsolationIT extends IntegrationTest {
                 and table_name <> 'flyway_schema_history' order by table_name""").query(String.class).list();
         assertThat(tables).containsExactly("machines", "users");
     }
+
+    @Test
+    void workspaceHoldsWorkspacesMembersAndInvitations() {
+        List<String> tables = jdbc.sql("""
+                select table_name from information_schema.tables where table_schema = 'workspace'
+                and table_name <> 'flyway_schema_history' order by table_name""").query(String.class).list();
+        assertThat(tables).containsExactly("invitations", "members", "workspaces");
+    }
 }

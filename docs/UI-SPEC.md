@@ -12,11 +12,14 @@ The screens and the component set are drawn in a **Claude Design canvas**:
   private: it opens only for the owner's claude.ai account, or for an agent that has the `claude-artifacts` MCP tools
   (`read_artifact`, `list_files`, `read_file`, `list_assets`, `read_asset`; the stylesheet with every token value
   is an asset of the canvas).
-- **Pages:** 1 Components · 2 Issue detail · 3 My Issues · 4 Agent form · 5 Run log and computers · 6 Sign in, Inbox,
-  Usage · 7 Settings, Agents, Projects · 8 Interactive prototype · 9 Profile.
+- **Pages:** 1 Components · 2 Issue detail · 3 My Issues · 4 Agent form · 5 Run log and machines · 6 Sign in, Inbox,
+  Usage · 7 Settings, Agents, Projects · 8 Interactive prototype · 9 Profile · 10 Onboarding (and invitation pages,
+  invitation email) · 11 App shell and members (switcher, account menu, collapsed sidebar, phone, loading, workspace
+  not found, every Members state and confirmation).
 - **Not on the canvas yet (2026-12-13, OpenSpec change `google-sign-in`):** the Google sign-in screen (6.1), the
-  device approval page (6.16) and the connected-computers part of the Computers page (6.11). The canvas still shows
-  the old email-code sign-in and the API tokens page; this document wins on behaviour until the canvas is updated.
+  device approval page (6.16) and the connected-machines part of the Machines page (6.11). The canvas still shows
+  the old email-code sign-in, and the Machines page still mentions a token; this document wins on behaviour until the
+  canvas is updated.
 
 What wins where:
 
@@ -31,7 +34,7 @@ What wins where:
 ## 1. Product in one paragraph
 
 Orchestragent is an issue tracker where **people and AI agents work on the same issues**. A user assigns an issue to
-an agent (built on Claude Code, Codex or Pi). A small program on the user's computer (the "daemon") picks up the
+an agent (built on Claude Code, Codex or Pi). A small program on the user's machine (the "daemon") picks up the
 work, runs the agent inside a sandbox, and streams what the agent is doing back to the web app. When the agent
 finishes, its answer appears as a comment. People reply with comments, the agent continues, and a person moves the
 issue to Done. The interface must make it obvious, at every moment, **who is doing what: a person or an agent, and
@@ -163,17 +166,30 @@ Lockup: mark + "Orchestragent" in the UI font, semibold.
 
 ## 5. App shell
 
+Canvas page "11 App shell and members".
+
 - **Left sidebar** (240 px, collapsible to 56 px icons), white with a right border:
-  1. Workspace switcher at the top (workspace name, chevron; menu lists workspaces and "Create workspace").
+  1. Workspace switcher at the top: workspace picture (or its first letter on the primary colour), name, chevron, and
+     a "Collapse sidebar" button beside it. The menu lists "Workspaces" (picture, name, a tick on the current one)
+     and, after a separator, "Create workspace" (dialog: name and key).
   2. Main: **My Issues**, **Inbox** (unread count badge), **Projects** (expandable list of projects with their keys),
      **Agents**.
-  3. Workspace: **Computers** (runtimes), **Usage**, **Settings** (Members, Statuses, Profile).
-  4. Bottom: "Connect a computer" call to action when the workspace has no online computer.
-- **Top bar** (48 px): page breadcrumb on the left; global search (P1, show the field), "Create issue" primary button,
-  theme switch, account menu (avatar → signed-in email, Profile, Sign out) on the right.
+  3. Workspace: **Machines** (runtimes), **Usage**, **Settings** (Information, Members, Statuses, Profile).
+  4. Bottom: a card "No machine online" with "Connect a machine" when the workspace has no online machine.
+  - Collapsed (56 px): icons only, each with a tooltip; the switcher shows the workspace picture only; the inbox count
+    becomes a small badge on its icon; "Expand sidebar" under the switcher; the "Workspace" heading becomes a line.
+    The choice is remembered by the browser.
+- **Top bar** (48 px): page breadcrumb on the left; global search field, "Create issue" primary button, theme switch,
+  account menu on the right. Search (P1) and "Create issue" are **always shown, disabled until their feature exists**
+  (decided 2026-12-17).
+- **Account menu** (avatar button): picture 36 px, name, email; the role lozenge and the workspace name ("Owner · Acme
+  workspace"); Profile, Settings, Dark theme / Light theme; separator; Sign out.
 - Only the main area scrolls; the sidebar scrolls on its own; the window itself never scrolls (board pages fill the
   screen).
-- Below 768 px the sidebar becomes a drawer opened from a menu button in the top bar.
+- Below 768 px the sidebar becomes a drawer (280 px, over a scrim) opened from a menu button at the left of the top
+  bar; the drawer has a close button where the collapse button was. The top bar keeps the page title, theme switch
+  and avatar.
+- While the workspace loads, the sidebar, top bar and page show skeletons.
 
 ## 6. Screens
 
@@ -193,10 +209,22 @@ For each screen, design the normal state plus the states listed. Use realistic s
 
 ### 6.2 Onboarding: first workspace
 
-- After the first sign-in with no workspace: "Create your workspace": name, URL slug (auto-filled, editable,
-  `orchestragent.app/w/acme`), "Create workspace". Pending invitations are listed above it with "Join".
-- Always shows "Signed in as an@gmail.com" with "Not the right account? Sign out", so a person invited on another
-  address understands why no invitation appears.
+Canvas page "10 Onboarding".
+
+- A page outside the app shell: logo on the left; "Signed in as an@gmail.com" and **Sign out** on the right, always,
+  so a person invited on another address understands why no invitation appears.
+- **With pending invitations:** "You have been invited", one selectable card per invitation (workspace, "Invited by
+  Ana Silva as Admin. 12 members."), a primary button "Join Acme" / "Join 2 workspaces" (disabled until one is
+  chosen), then "or" and "Create a new workspace".
+- **Create (two steps, shown as "1 Workspace · 2 Invite people"):**
+  1. "Create your workspace": **Workspace name** and **Workspace key** (2 to 10 letters, suggested from the name,
+     upper case, editable; "Short name in the workspace address: orchestragent.app/w/acme. It cannot be changed
+     later."). Errors: "Workspace name is required.", "Key must be 2 to 10 capital letters.", and "This key is
+     already taken." from the server.
+  2. "Invite your team": rows of email + role (Member or Admin), "Add another", remove a row, "Enter a valid email
+     address."; "Send invitation" / "Send 3 invitations" and "Skip for now".
+- **Done:** "Workspace Acme is ready" / "You joined Acme", what happened (invitations sent, the address, "You are the
+  owner"), **Go to workspace**.
 
 ### 6.3 My Issues (landing page)
 
@@ -226,9 +254,9 @@ For each screen, design the normal state plus the states listed. Use realistic s
 ### 6.6 Create issue (dialog)
 
 - Project select, title, description (markdown editor), status, priority, assignee (combobox with People and Agents
-  groups; agents show provider label and whether their computer is online), attachments. "Create" and "Create
+  groups; agents show provider label and whether their machine is online), attachments. "Create" and "Create
   another" checkbox.
-- If an offline agent is chosen: inline note "Claude Writer's computer is offline. The work starts when it comes back
+- If an offline agent is chosen: inline note "Claude Writer's machine is offline. The work starts when it comes back
   online."
 
 ### 6.7 Issue detail (the most important screen)
@@ -247,7 +275,7 @@ Two columns: main content (fluid, max 760 px text width) and a properties panel 
    - System event (one line, muted, small icon): "Ana moved this from To do to In Progress", "Claude Writer could not
      finish run 2: timeout".
 6. **Agent activity** (directly under the last comment, like a chat "typing" indicator), one bubble per agent:
-   - Waiting: "Claude Writer is waiting for a computer" (warning dot), "Cancel".
+   - Waiting: "Claude Writer is waiting for a machine" (warning dot), "Cancel".
    - Running: "Claude Writer is working" with typing dots, the latest step in one muted line ("Running tests: npm
      test"), elapsed time, "View log", "Cancel".
    - Failed (newest run): danger tone, "Claude Writer could not finish this run", error text, "View log", "Retry".
@@ -258,8 +286,8 @@ Two columns: main content (fluid, max 760 px text width) and a properties panel 
 then "Run history" (collapsed list of finished runs: run number, result lozenge, duration, cost, "View log"); then a
 danger "Delete issue" in a menu.
 
-**States:** loading, not found, issue in a Done status (agent bubble never shown), agent assigned but its computer
-offline (warning panel under the title: "Claude Writer's computer has been offline since 10:42").
+**States:** loading, not found, issue in a Done status (agent bubble never shown), agent assigned but its machine
+offline (warning panel under the title: "Claude Writer's machine has been offline since 10:42").
 
 ### 6.8 Run log (dialog, 960 px)
 
@@ -274,7 +302,7 @@ offline (warning panel under the title: "Claude Writer's computer has been offli
 
 ### 6.9 Agents
 
-- Grid of agent cards (or table toggle): avatar, name, provider label, model, computer (online/offline lozenge),
+- Grid of agent cards (or table toggle): avatar, name, provider label, model, machine (online/offline lozenge),
   owner, number of open issues, "Running" indicator. "New agent".
 - Archived agents in a separate collapsed section.
 
@@ -283,17 +311,17 @@ offline (warning panel under the title: "Claude Writer's computer has been offli
 **Settings:**
 - Picture (upload / change / remove, 96 px preview with violet ring).
 - Name.
-- **Runs on**: select of *your* computers, each option shows computer name, provider label and online state. Only
-  your own computers are listed; a note explains why ("Agents run on their owner's computer").
-- The fields below are **built from what the chosen computer reports** (they change when "Runs on" changes):
+- **Runs on**: select of *your* machines, each option shows machine name, provider label and online state. Only
+  your own machines are listed; a note explains why ("Agents run on their owner's machine").
+- The fields below are **built from what the chosen machine reports** (they change when "Runs on" changes):
   - Model: select (grouped by vendor for Pi, which can use several), "Custom..." option when allowed.
   - Effort: segmented control or select (for example Low / Medium / High / Extra high / Max); hidden when the
     provider has none.
   - Permission: three radio cards, each with an icon, title and one-line explanation:
     - Read only: "Reads files and answers. Changes nothing."
     - Edit files: "Edits files in its work folder." (default)
-    - Full access: "Runs any command, still inside the sandbox." When the computer does not allow it, the card is
-      disabled with "Not allowed on this computer. Its owner can enable it in the daemon config."
+    - Full access: "Runs any command, still inside the sandbox." When the machine does not allow it, the card is
+      disabled with "Not allowed on this machine. Its owner can enable it in the daemon config."
 - Sandbox line (read only): "Runs in a sandbox (bwrap) · Network: allowed" or the warning variant when off.
 - Instructions: large textarea (markdown), hint about what goes here.
 - Footer: "Create agent" / "Save".
@@ -302,21 +330,21 @@ offline (warning panel under the title: "Claude Writer's computer has been offli
 template), "Upload .md file". Limits shown: "4 of 20 skills". Disabled until the agent exists ("Save the agent first").
 Errors: invalid name, duplicate name, missing frontmatter.
 
-### 6.11 Computers (runtimes)
+### 6.11 Machines (runtimes)
 
-- Explains in one line: "A computer runs your agents. Install the program, run orchestragent login, and start it."
-- Table grouped by computer: computer name, OS, daemon version, last seen, then one row per provider: provider label,
+- Explains in one line: "A machine runs your agents. Install the program, run orchestragent login, and start it."
+- Table grouped by machine: machine name, OS, daemon version, last seen, then one row per provider: provider label,
   CLI version, state lozenge (Online / Offline / CLI missing / Not signed in), sandbox indicator, "full access
   allowed" yes/no, agents using it.
-- Each of **my** computers also shows "Connected" date and "Last used", and a **Disconnect** action (danger, in a row
+- Each of **my** machines also shows "Connected" date and "Last used", and a **Disconnect** action (danger, in a row
   menu) with a confirmation: "Disconnect minh-workstation? It stops picking up work until you run orchestragent
-  login on it again." A computer that is connected but never started shows "Connected, not started yet: run
-  orchestragent start". Other members' computers show no Disconnect.
-- **Connect a computer** panel (also the empty state), a 3-step guide with copy buttons:
+  login on it again." A machine that is connected but never started shows "Connected, not started yet: run
+  orchestragent start". Other members' machines show no Disconnect.
+- **Connect a machine** panel (also the empty state), a 3-step guide with copy buttons:
   1. Install: `curl -fsSL https://.../install.sh | sh` (tabs Linux / macOS / Windows (WSL)).
-  2. Run `orchestragent login` and approve the computer in the browser page that opens (on a server without a
+  2. Run `orchestragent login` and approve the machine in the browser page that opens (on a server without a
      browser, open the printed link on any device). No token to create or copy.
-  3. Run `orchestragent doctor`, then `orchestragent start`. A live "Waiting for your computer..." indicator turns
+  3. Run `orchestragent doctor`, then `orchestragent start`. A live "Waiting for your machine..." indicator turns
      into "Connected: truong-laptop" when the daemon registers.
 
 ### 6.12 Inbox
@@ -334,8 +362,27 @@ Errors: invalid name, duplicate name, missing frontmatter.
 
 ### 6.14 Settings
 
-- **Members:** table (avatar, name, email, role lozenge with select, joined, remove), invite form (email + role),
-  pending invitations (resend, revoke).
+- **Information** (owners and admins edit, others read): workspace picture (80 px, Change, Remove; "PNG, JPG or WebP,
+  up to 2 MB."), **Workspace name**, **Workspace key** read only ("The key is the workspace address
+  (orchestragent.app/w/acme) and cannot be changed."), Save changes; **Overview** cards (members and pending
+  invitations, projects and archived, open issues and those assigned to agents, agents and running now, machines and
+  online); **Details** (owner, created, key, address).
+- **Members** (canvas page 11 has every state):
+  - Table: avatar, name ("(you)" after one's own), email, role, joined, Remove. The role is a lozenge; where the
+    viewer may change it, it opens a menu of Owner / Admin / Member, each with one line saying what it allows, a tick on
+    the current one. Members see the table read only with a note "Only owners and admins can invite people, change
+    roles and remove members.", and no invite form or pending invitations.
+  - Invite form (email, role, **Send invite**; "We email a link. They join by signing in with the Google account of
+    that address. Invitations expire after 7 days."). Errors under the field: "Enter a valid email address.", "Lena
+    Kowalski is already a member of Acme.", "sam@acme.dev already has a pending invitation. Resend it instead.", "Too
+    many invitations today. Try again tomorrow."
+  - Pending invitations: email, role, "Sent 2 days ago", an **Expired** lozenge when it ran out, **Resend** (toast
+    "Invitation sent again to sam@acme.dev") and **Revoke**.
+  - **Leave workspace** card at the bottom for everyone.
+  - Confirmations: "Remove Lena Kowalski from Acme?" (loses access at once, machines stop taking runs for it; issues,
+    comments and agents stay; assigned issues stay assigned), "Revoke the invitation for sam@acme.dev?", "Leave
+    Acme?"; for the last owner the leave dialog explains "You are the only owner of Acme. Make another member an owner
+    first, then leave." and its button is disabled.
 - **Statuses:** list grouped by category (To do / In progress / Done) with colour dot, name, issue count, move up/down,
   edit, delete. Dialogs: create/edit (name, colour picker of 9 swatches, category); delete with "Move its issues to"
   select. Explanation of categories at the top.
@@ -353,11 +400,23 @@ Errors: invalid name, duplicate name, missing frontmatter.
 
 ### 6.15 System pages
 
-- 404 page, generic error page with "Reload", "Invitation" acceptance page (workspace name, inviter, "Join workspace"),
-  expired invitation, invitation for another address ("This invitation is for an@company.com. You are signed in as
-  an.personal@gmail.com." with "Sign out").
+- 404 page, generic error page with "Reload".
+- **Workspace not found** (outside the shell, onboarding layout): "There is no workspace at /w/globex, or you are not a
+  member of it.", **Go to my workspace**, "Expecting an invitation? It is sent to the email you sign in with." Used
+  both for a wrong address and for outsiders, so they cannot tell that the workspace exists.
+- **Invitation pages** (canvas page 10, onboarding layout, opened from the email link):
+  - Valid: workspace picture, "Join Acme", "Ana Silva invited you to join as Member", member count, **Join Acme**,
+    "Not now".
+  - Expired: "This invitation has expired", "Invitations to Acme are valid for 7 days. Ask Ana Silva to send you a new
+    one." Revoked: "This invitation was revoked", "Ask Ana Silva if you still need access." Already used: open the
+    workspace.
+  - Another account: "This invitation is for an@company.com. You are signed in as an.personal@gmail.com.", "Sign out,
+    then sign in with the Google account of an@company.com to join Acme.", **Sign out**.
+- **Invitation email:** subject "Ana Silva invited you to Acme"; logo, title, "You were invited to join the workspace
+  Acme on Orchestragent as Member.", button **Open the invitation**, the address to sign in with and the expiry date,
+  and a closing line saying the email can be ignored.
 
-### 6.16 Connect a computer (device approval, `/device`)
+### 6.16 Connect a machine (device approval, `/device`)
 
 Opened from the link `orchestragent login` prints (`/device?code=WDJB-MJHT`). Centred card (480 px) like sign-in. A
 signed-out visitor signs in with Google first and comes back here.
@@ -365,9 +424,9 @@ signed-out visitor signs in with Google first and comes back here.
 - **Enter code** (only when the link has no code): "Enter the code shown in your terminal", one field `XXXX-XXXX`
   (40 px, monospace, case and dash ignored), "Continue". Errors: "No pending request for this code", "Too many wrong
   codes. Try again in 12 minutes."
-- **Approve:** title "Connect a computer to your account?"; computer name, system, CLI version, network address; the
+- **Approve:** title "Connect a machine to your account?"; machine name, system, CLI version, network address; the
   code in large monospace ("Code in your terminal: WDJB-MJHT"); a warning notice: "Only approve if you ran
-  orchestragent login yourself just now. This computer will be able to run agents as you." Buttons **Approve**
+  orchestragent login yourself just now. This machine will be able to run agents as you." Buttons **Approve**
   (primary) and **Deny** (default). Opening the page never approves anything.
 - **Done:** "minh-workstation is connected. You can close this tab and go back to your terminal."
 - **Denied:** "Request denied. Nothing was connected."
@@ -392,7 +451,7 @@ signed-out visitor signs in with Google first and comes back here.
 - Workspace "Acme", projects `WEB` (Website), `API` (Public API), `OPS` (Operations).
 - People: Ana Silva (owner), Minh Tran (admin), Lena Kowalski (member).
 - Agents: **Claude Writer** (Claude Code, Opus 5.5, effort High, Edit files), **Codex Reviewer** (Codex, Read only),
-  **Pi Builder** (Pi, Full access) on computers `minh-workstation` (Linux, bwrap) and `ana-macbook` (macOS, seatbelt).
+  **Pi Builder** (Pi, Full access) on machines `minh-workstation` (Linux, bwrap) and `ana-macbook` (macOS, seatbelt).
 - Statuses: To do (grey), In Progress (blue), Code review (purple, in progress), Done (green).
 - Issues: "WEB-12 Add dark mode toggle to settings" (Claude Writer, running), "API-7 Rate limit the public search
   endpoint" (Codex Reviewer, awaiting review), "OPS-3 Rotate staging database credentials" (Ana), "WEB-15 Fix broken
@@ -408,6 +467,6 @@ In this order, light theme first, then dark theme for the first four:
 3. My Issues board and list (6.3).
 4. Agent form, both tabs, including the disabled "Full access" card (6.10).
 5. Run log dialog (6.8).
-6. Computers page with the connect guide (6.11).
-7. Sign in (6.1), Connect a computer (6.16), Inbox (6.12), Usage (6.13), Settings pages (6.14), Agents (6.9),
+6. Machines page with the connect guide (6.11).
+7. Sign in (6.1), Connect a machine (6.16), Inbox (6.12), Usage (6.13), Settings pages (6.14), Agents (6.9),
    Projects (6.5).

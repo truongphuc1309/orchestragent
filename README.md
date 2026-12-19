@@ -76,12 +76,22 @@ Every variable is listed with a comment in `.env.example`. The ones of sign-in a
 | `REDIS_URL` | Redis holding revoked tokens, CLI connection requests and rate limits. |
 | `STORAGE_ENDPOINT`, `STORAGE_BUCKET` | Address of the S3 store (RustFS in docker-compose) and the bucket for files. The server creates the bucket when it is missing. |
 | `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | Keys of the store. |
+| `SMTP_HOST`, `SMTP_PORT` | Mail server for invitation emails. Development: Mailpit from docker-compose (`localhost`, `1025`, the defaults). |
+| `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS` | Login and TLS of a real mail server; empty and `false` for Mailpit. |
+| `MAIL_FROM` | Sender of the emails (empty: `Orchestragent <no-reply@localhost>`; set it for a real mail server). |
 
 The store holds profile pictures. Without it the server still starts and people can sign in and edit their name; only
 uploading and showing pictures fails (503 `storage.unavailable`, the app shows the person's initials).
 
 Redis runs **without persistence on purpose**: it only holds short-lived data. When Redis is down the server answers
 503 (it never lets a token through unchecked) and nobody is signed out; when it comes back everything continues.
+
+### Workspaces and invitations
+
+After the first sign-in the app asks you to create a workspace (a name and a key of 2 to 10 letters: the key is its
+address, `/w/acme`, and never changes) and lets you invite people by email. Invitation emails go through SMTP; in
+development Mailpit catches every email, so open http://localhost:8025 to read them and follow the link. An invitation
+is valid 7 days and is joined by signing in with the Google account of the invited address.
 
 ## Connecting a computer
 
@@ -99,7 +109,7 @@ Approve there. Check that the page shows the same code as the terminal. The cred
 to `credentials.json` (readable by you only) in the data folder when there is no keyring. The data folder is
 `~/.local/share/orchestragent` on Linux and `~/Library/Application Support/orchestragent` on macOS
 (`ORCHESTRAGENT_HOME` overrides it). The connection renews itself while the computer is used at least once every 7
-days. The Computers page of the web app lists your connected computers and can disconnect any of them; the computer
+days. The Machines page of a workspace lists your connected computers and can disconnect any of them; the computer
 then says "Not signed in: run orchestragent login".
 
 ## Tests

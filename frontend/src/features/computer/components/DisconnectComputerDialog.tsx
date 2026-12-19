@@ -15,7 +15,7 @@ import {
 import { useDisconnectMachine } from '../hooks'
 import type { Machine } from '../schemas'
 
-/** Confirms a disconnect, naming the computer (UI-SPEC 6.11). Open while `machine` is set. */
+/** Confirms a disconnect, naming the machine (UI-SPEC 6.11). Open while `machine` is set. */
 export function DisconnectComputerDialog({ machine, onClose }: { machine: Machine | null; onClose: () => void }) {
   const disconnect = useDisconnectMachine()
 
@@ -40,7 +40,7 @@ export function DisconnectComputerDialog({ machine, onClose }: { machine: Machin
                 <Notice tone="danger">
                   {disconnect.error instanceof ApiError && disconnect.error.retryable
                     ? 'Orchestragent is temporarily unavailable. Try again in a moment.'
-                    : 'Could not disconnect this computer. Try again.'}
+                    : 'Could not disconnect this machine. Try again.'}
                 </Notice>
               </DialogBody>
             )}

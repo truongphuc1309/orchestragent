@@ -49,11 +49,11 @@ beforeEach(() => {
 })
 
 describe('ConnectedComputers', () => {
-  it('lists each computer with its system, CLI version, connected date and last use', () => {
+  it('lists each machine with its system, CLI version, connected date and last use', () => {
     render(<ConnectedComputers />)
-    const table = screen.getByRole('table', { name: 'Your connected computers' })
+    const table = screen.getByRole('table', { name: 'Your connected machines' })
     expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
-      'Computer',
+      'Machine',
       'System',
       'CLI version',
       'Connected',
@@ -80,7 +80,7 @@ describe('ConnectedComputers', () => {
     expect(screen.getByRole('table').parentElement).toHaveClass('relative', 'overflow-x-auto')
   })
 
-  it('asks for confirmation before disconnecting, naming the computer', async () => {
+  it('asks for confirmation before disconnecting, naming the machine', async () => {
     render(<ConnectedComputers />)
     expect(screen.queryByText('Confirm minh-workstation')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Actions for minh-workstation' }))
@@ -101,10 +101,10 @@ describe('ConnectedComputers', () => {
     expect(screen.queryByText('Confirm ana-macbook')).not.toBeInTheDocument()
   })
 
-  it('says when no computer is connected', () => {
+  it('says when no machine is connected', () => {
     state.query = loaded([])
     render(<ConnectedComputers />)
-    expect(screen.getByText('No computer is connected yet')).toBeInTheDocument()
+    expect(screen.getByText('No machine is connected yet')).toBeInTheDocument()
     expect(screen.getByText('Follow the steps below to connect one.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
@@ -112,12 +112,12 @@ describe('ConnectedComputers', () => {
   it('shows placeholders while loading', () => {
     state.query = { isPending: true, isError: false, data: undefined, error: null, refetch: vi.fn() }
     render(<ConnectedComputers />)
-    expect(screen.getByRole('status', { name: 'Loading your computers' })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Loading your machines' })).toBeInTheDocument()
   })
 
   it.each([
     [new ApiError({ status: 503, code: 'auth.unavailable' }), 'Orchestragent is temporarily unavailable. Try again in a moment.'],
-    [new ApiError({ status: 500 }), 'Could not load your computers.'],
+    [new ApiError({ status: 500 }), 'Could not load your machines.'],
   ])('offers to try again after the error %s', async (error, message) => {
     state.query = { isPending: false, isError: true, data: undefined, error, refetch: vi.fn() }
     render(<ConnectedComputers />)

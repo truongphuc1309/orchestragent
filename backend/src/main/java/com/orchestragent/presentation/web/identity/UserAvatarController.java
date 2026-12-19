@@ -1,7 +1,7 @@
 package com.orchestragent.presentation.web.identity;
 
 import com.orchestragent.domain.identity.interfaces.service.IProfileService;
-import com.orchestragent.domain.identity.valueobject.AvatarFile;
+import com.orchestragent.domain.shared.valueobject.AvatarFile;
 import com.orchestragent.domain.shared.valueobject.UserId;
 import java.time.Duration;
 import java.util.UUID;

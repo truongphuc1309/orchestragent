@@ -30,7 +30,7 @@ export function DeviceCodeForm({
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
-      <h1 className="text-center text-xl leading-6 font-semibold">Connect a computer</h1>
+      <h1 className="text-center text-xl leading-6 font-semibold">Connect a machine</h1>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-code`}>Enter the code shown in your terminal</Label>
         <Input

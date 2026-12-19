@@ -52,6 +52,14 @@ class IdentityRepositoriesIT extends IntegrationTest {
     }
 
     @Test
+    void severalAccountsAreReadAtOnceAndUnknownIdsAreLeftOut() {
+        UserId ada = user();
+        UserId bob = user();
+        List<User> found = users.findAllById(List.of(ada, bob, ada, new UserId(UUID.randomUUID())));
+        assertThat(found).extracting(User::id).containsExactlyInAnyOrder(ada, bob);
+    }
+
+    @Test
     void signInProfileAndPictureEachLeaveTheOthersAlone() {
         UserId ada = user();
         String subject = users.findById(ada).orElseThrow().googleSubject();

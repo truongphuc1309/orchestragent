@@ -36,3 +36,73 @@ export const OTHER_MACHINE = {
   connectedAt: '2026-11-02T14:00:00Z',
   lastSeenAt: '2026-11-20T08:00:00Z',
 }
+
+export const SAMPLE_WORKSPACE = {
+  id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b6a01',
+  key: 'ACME',
+  name: 'Acme',
+  avatarUrl: null,
+  role: 'owner',
+  createdAt: '2026-11-03T09:00:00Z',
+} as const
+
+export const OTHER_WORKSPACE = {
+  id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b6a02',
+  key: 'SN',
+  name: 'Studio Nine',
+  avatarUrl: '/api/workspaces/0193b9a2-7c1e-7d40-8a5e-2f1d3c4b6a02/avatar/0193b9a2-7c1e-7d40-8a5e-2f1d3c4b6a99',
+  role: 'member',
+  createdAt: '2026-10-01T09:00:00Z',
+} as const
+
+export const SAMPLE_MEMBER = {
+  userId: SAMPLE_ME.id,
+  displayName: 'Ana Silva',
+  email: 'ana@acme.dev',
+  avatarUrl: null,
+  role: 'owner',
+  joinedAt: '2026-11-03T09:00:00Z',
+} as const
+
+export const OTHER_MEMBER = {
+  userId: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b6b02',
+  displayName: 'Lena Kowalski',
+  email: 'lena@acme.dev',
+  avatarUrl: null,
+  role: 'member',
+  joinedAt: '2026-11-10T09:00:00Z',
+} as const
+
+export const SAMPLE_INVITATION = {
+  id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b6c01',
+  email: 'sam@acme.dev',
+  role: 'member',
+  sentAt: '2026-12-15T09:00:00Z',
+  expiresAt: '2026-12-22T09:00:00Z',
+  expired: false,
+} as const
+
+export const SAMPLE_INVITATION_PAGE = {
+  id: '0193b9a2-7c1e-7d40-8a5e-2f1d3c4b6c01',
+  state: 'valid',
+  workspaceId: SAMPLE_WORKSPACE.id,
+  workspaceKey: 'ACME',
+  workspaceName: 'Acme',
+  workspaceAvatarUrl: null,
+  memberCount: 12,
+  inviterName: 'Ana Silva',
+  role: 'member',
+  invitedEmail: 'sam@acme.dev',
+  yourEmail: 'sam@acme.dev',
+  expiresAt: '2026-12-22T09:00:00Z',
+} as const
+
+export const SAMPLE_OVERVIEW = {
+  members: 3,
+  pendingInvitations: 1,
+  projects: 0,
+  openIssues: 0,
+  agents: 0,
+  machinesOnline: 0,
+  owners: [{ id: SAMPLE_ME.id, displayName: 'Ana Silva', avatarUrl: null }],
+}

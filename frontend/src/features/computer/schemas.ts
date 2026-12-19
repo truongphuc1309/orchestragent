@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-/** A computer connected to the signed-in person's account with `orchestragent login` (`GET /api/me/machines`). */
+/** A machine connected to the signed-in person's account with `orchestragent login` (`GET /api/me/machines`). */
 export const machineSchema = z.object({
   id: z.uuid(),
   machineId: z.uuid(),

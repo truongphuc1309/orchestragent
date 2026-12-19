@@ -24,7 +24,7 @@ beforeEach(() => {
 })
 
 describe('useMachines', () => {
-  it('reads the computers under the key ["me", "machines"]', async () => {
+  it('reads the machines under the key ["me", "machines"]', async () => {
     vi.mocked(fetchMachines).mockResolvedValue([MACHINE])
     const client = createTestQueryClient()
     const { result } = renderHook(() => useMachines(), { wrapper: withQueryClient(client) })
@@ -35,7 +35,7 @@ describe('useMachines', () => {
 })
 
 describe('useDisconnectMachine', () => {
-  it('disconnects the computer and reloads the list', async () => {
+  it('disconnects the machine and reloads the list', async () => {
     vi.mocked(disconnectMachine).mockResolvedValue(undefined)
     vi.mocked(fetchMachines).mockResolvedValueOnce([MACHINE]).mockResolvedValueOnce([])
     const client = createTestQueryClient()
@@ -49,7 +49,7 @@ describe('useDisconnectMachine', () => {
     await waitFor(() => expect(list.result.current.data).toEqual([]))
   })
 
-  it('reloads the list after a failure too, since the computer may be gone', async () => {
+  it('reloads the list after a failure too, since the machine may be gone', async () => {
     vi.mocked(disconnectMachine).mockRejectedValue(new ApiError({ status: 500 }))
     const client = createTestQueryClient()
     const invalidate = vi.spyOn(client, 'invalidateQueries')

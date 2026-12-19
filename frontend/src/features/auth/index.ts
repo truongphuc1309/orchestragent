@@ -1,5 +1,6 @@
 export { AccountMenu } from './components/AccountMenu'
 export { DeviceApproval } from './components/DeviceApproval'
 export { GoogleSignIn } from './components/GoogleSignIn'
-export { meQueryKey, useMe } from './hooks'
+export { SignedInBar } from './components/SignedInBar'
+export { meQueryKey, useMe, useSignOut } from './hooks'
 export { meSchema, type Me } from './schemas'

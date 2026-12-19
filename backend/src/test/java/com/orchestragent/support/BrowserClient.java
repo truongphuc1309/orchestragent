@@ -65,6 +65,12 @@ public final class BrowserClient {
         return send(withCsrf(request(path)).POST(HttpRequest.BodyPublishers.noBody()));
     }
 
+    /** A write from the app with a JSON body. */
+    public HttpResponse<String> post(String path, String json) {
+        return send(withCsrf(request(path)).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json)));
+    }
+
     public HttpResponse<String> postWithoutCsrf(String path) {
         return send(request(path).POST(HttpRequest.BodyPublishers.noBody()));
     }

@@ -1,4 +1,10 @@
 orchestragent:
+  # A failed email is tried again within seconds instead of a minute (InvitationSentListenerIT).
+  events:
+    resubmit-every: PT2S
+    resubmit-older-than: PT2S
+  mail:
+    from: Orchestragent Test <no-reply@test.example>
   auth:
     jwt-secret: test-only-secret-0123456789-abcdefghijklmnopqrstuvwxyz
     base-url: http://localhost:5173

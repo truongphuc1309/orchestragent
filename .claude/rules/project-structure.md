@@ -48,10 +48,11 @@ docker-compose.yml    Postgres, Mailpit, RustFS for development
    `docs/TECHNICAL-DESIGN.md`, UI in `docs/UI-SPEC.md`, how to add an agent CLI in `docs/providers.md`, results of
    the real-CLI spike in `docs/providers-findings.md`, logo files in `docs/brand/`. Working state and decisions the
    code does not explain go in `CLAUDE.md`.
-8. **Names follow the PRD glossary.** User-facing text and frontend feature folders say *computer* and *run*;
-   the server, the daemon API and the database keep the technical names *machine* (a connected computer),
-   *runtime* and *task*. Code, comments,
-   file names and identifiers are English.
+8. **Names follow the PRD glossary.** User-facing text says *machine* (decided by the human on 2026-12-17; the
+   first v2 drafts said *computer*) and *run*; the server, the daemon API and the database keep the technical names
+   *machine*, *runtime* and *task*. The frontend feature folders are `computer` (name kept from before the change of
+   word, not renamed yet) and `run`. Code, comments, file names and identifiers are English.
+
 9. **Configuration** comes from environment variables only; add each new one to `.env.example` in the same step.
    No secrets, real keys or personal data in any committed file, fixture included.
 10. **Every interface name starts with `I`** followed by a capital letter (decided by the human, 2026-12-14), in Java

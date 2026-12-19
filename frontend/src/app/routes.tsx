@@ -1,26 +1,54 @@
-import type { RouteObject } from 'react-router'
-import { HomePlaceholderPage } from '@/pages/HomePlaceholderPage'
+import { Navigate, type RouteObject } from 'react-router'
 import { DeviceApprovalPage } from '@/pages/auth/DeviceApprovalPage'
 import { SignInPage } from '@/pages/auth/SignInPage'
-import { ComputersPage } from '@/pages/computers/ComputersPage'
 import { NotFoundPage } from '@/pages/error/NotFoundPage'
-import { ProfilePage } from '@/pages/profile/ProfilePage'
+import { InvitationPage } from '@/pages/invitations/InvitationPage'
+import { MyIssuesPage } from '@/pages/issues/MyIssuesPage'
+import { MachinesPage } from '@/pages/machines/MachinesPage'
+import { OnboardingPage } from '@/pages/onboarding/OnboardingPage'
+import { InformationPage } from '@/pages/settings/InformationPage'
+import { MembersPage } from '@/pages/settings/MembersPage'
+import { ProfilePage } from '@/pages/settings/ProfilePage'
+import { SettingsLayout } from '@/shared/layouts/SettingsLayout'
+import { LastWorkspaceRedirect } from './layouts/LastWorkspaceRedirect'
 import { RequireAuth } from './layouts/RequireAuth'
+import { WorkspaceLayout } from './layouts/WorkspaceLayout'
 
 /**
- * The route tree. Pages behind `RequireAuth` need a signed-in person. `/computers` and `/profile` are temporary:
- * both pages move inside a workspace when workspaces exist. The component gallery exists only in development builds:
- * `import.meta.env.DEV` is false in `vite build`, so the route and its lazy chunk are left out of production.
+ * The route tree (design D11). Pages behind `RequireAuth` need a signed-in person. The root, `/profile` and
+ * `/computers` lead to the workspace opened last (or onboarding). The component gallery exists only in development
+ * builds: `import.meta.env.DEV` is false in `vite build`, so the route and its lazy chunk are left out of production.
  */
 export const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage /> },
   {
     element: <RequireAuth />,
     children: [
-      { path: '/', element: <HomePlaceholderPage /> },
+      { path: '/', element: <LastWorkspaceRedirect page="issues" /> },
+      { path: '/profile', element: <LastWorkspaceRedirect page="settings/profile" /> },
+      { path: '/computers', element: <LastWorkspaceRedirect page="machines" /> },
+      { path: '/onboarding', element: <OnboardingPage /> },
+      { path: '/invitations/:invitationId', element: <InvitationPage /> },
       { path: '/device', element: <DeviceApprovalPage /> },
-      { path: '/computers', element: <ComputersPage /> },
-      { path: '/profile', element: <ProfilePage /> },
+      {
+        path: '/w/:key',
+        element: <WorkspaceLayout />,
+        children: [
+          { index: true, element: <Navigate replace to="issues" /> },
+          { path: 'issues', element: <MyIssuesPage /> },
+          { path: 'machines', element: <MachinesPage /> },
+          {
+            path: 'settings',
+            element: <SettingsLayout />,
+            children: [
+              { index: true, element: <Navigate replace to="information" /> },
+              { path: 'information', element: <InformationPage /> },
+              { path: 'members', element: <MembersPage /> },
+              { path: 'profile', element: <ProfilePage /> },
+            ],
+          },
+        ],
+      },
     ],
   },
   ...(import.meta.env.DEV

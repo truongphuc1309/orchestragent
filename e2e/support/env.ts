@@ -7,6 +7,8 @@ export const WEB_URL = `http://localhost:${WEB_PORT}`
 export const BACKEND_URL = `http://localhost:${BACKEND_PORT}`
 export const DATABASE = 'orchestragent_e2e'
 export const REDIS_DATABASE = 15
+/** Mailpit of docker-compose: SMTP on 1025, HTTP API on 8025. */
+export const MAILPIT_URL = 'http://localhost:8025'
 /** The fake Google of docker-compose (`mock-oidc`). */
 export const OIDC_ISSUER = 'http://localhost:8090/google'
 
@@ -36,5 +38,11 @@ export const backendEnv: Record<string, string> = {
   AUTH_OIDC_ISSUER_URI: OIDC_ISSUER,
   AUTH_ALLOWED_DOMAINS: '',
   APP_BASE_URL: WEB_URL,
+  SMTP_HOST: 'localhost',
+  SMTP_PORT: '1025',
+  SMTP_USERNAME: '',
+  SMTP_PASSWORD: '',
+  SMTP_STARTTLS: 'false',
+  MAIL_FROM: 'Orchestragent E2E <no-reply@e2e.example>',
   JWT_SECRET: randomBytes(48).toString('base64'),
 }

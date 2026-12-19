@@ -1,51 +1,100 @@
 import { isValidElement } from 'react'
 import type { RouteObject } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import { LastWorkspaceRedirect } from '@/app/layouts/LastWorkspaceRedirect'
 import { RequireAuth } from '@/app/layouts/RequireAuth'
+import { WorkspaceLayout } from '@/app/layouts/WorkspaceLayout'
 import { routes } from '@/app/routes'
 import { DeviceApprovalPage } from '@/pages/auth/DeviceApprovalPage'
 import { SignInPage } from '@/pages/auth/SignInPage'
-import { ComputersPage } from '@/pages/computers/ComputersPage'
 import { ComponentsPage } from '@/pages/dev/ComponentsPage'
 import { NotFoundPage } from '@/pages/error/NotFoundPage'
-import { HomePlaceholderPage } from '@/pages/HomePlaceholderPage'
-import { ProfilePage } from '@/pages/profile/ProfilePage'
+import { InvitationPage } from '@/pages/invitations/InvitationPage'
+import { MyIssuesPage } from '@/pages/issues/MyIssuesPage'
+import { MachinesPage } from '@/pages/machines/MachinesPage'
+import { OnboardingPage } from '@/pages/onboarding/OnboardingPage'
+import { InformationPage } from '@/pages/settings/InformationPage'
+import { MembersPage } from '@/pages/settings/MembersPage'
+import { ProfilePage } from '@/pages/settings/ProfilePage'
+import { SettingsLayout } from '@/shared/layouts/SettingsLayout'
 
 vi.mock('@/app/layouts/RequireAuth', () => ({ RequireAuth: () => null }))
-vi.mock('@/pages/HomePlaceholderPage', () => ({ HomePlaceholderPage: () => null }))
+vi.mock('@/app/layouts/LastWorkspaceRedirect', () => ({ LastWorkspaceRedirect: () => null }))
+vi.mock('@/app/layouts/WorkspaceLayout', () => ({ WorkspaceLayout: () => null }))
+vi.mock('@/shared/layouts/SettingsLayout', () => ({ SettingsLayout: () => null }))
 vi.mock('@/pages/auth/SignInPage', () => ({ SignInPage: () => null }))
 vi.mock('@/pages/auth/DeviceApprovalPage', () => ({ DeviceApprovalPage: () => null }))
-vi.mock('@/pages/computers/ComputersPage', () => ({ ComputersPage: () => null }))
 vi.mock('@/pages/error/NotFoundPage', () => ({ NotFoundPage: () => null }))
-vi.mock('@/pages/profile/ProfilePage', () => ({ ProfilePage: () => null }))
+vi.mock('@/pages/invitations/InvitationPage', () => ({ InvitationPage: () => null }))
+vi.mock('@/pages/issues/MyIssuesPage', () => ({ MyIssuesPage: () => null }))
+vi.mock('@/pages/machines/MachinesPage', () => ({ MachinesPage: () => null }))
+vi.mock('@/pages/onboarding/OnboardingPage', () => ({ OnboardingPage: () => null }))
+vi.mock('@/pages/settings/InformationPage', () => ({ InformationPage: () => null }))
+vi.mock('@/pages/settings/MembersPage', () => ({ MembersPage: () => null }))
+vi.mock('@/pages/settings/ProfilePage', () => ({ ProfilePage: () => null }))
 vi.mock('@/pages/dev/ComponentsPage', () => ({ ComponentsPage: () => null }))
 
-function elementType(route: RouteObject | undefined) {
-  return isValidElement(route?.element) ? route.element.type : undefined
+function elementOf(route: RouteObject | undefined) {
+  return isValidElement<Record<string, unknown>>(route?.element) ? route.element : undefined
 }
 
-const guard = routes.find((route) => elementType(route) === RequireAuth)
+function child(parent: RouteObject | undefined, path: string | undefined) {
+  return parent?.children?.find((route) => (path === undefined ? route.index === true : route.path === path))
+}
+
+const guard = routes.find((route) => elementOf(route)?.type === RequireAuth)
+const workspace = child(guard, '/w/:key')
+const settings = child(workspace, 'settings')
 
 describe('routes', () => {
   it('shows the sign-in page to everybody', () => {
-    expect(elementType(routes.find((route) => route.path === '/sign-in'))).toBe(SignInPage)
+    expect(elementOf(routes.find((route) => route.path === '/sign-in'))?.type).toBe(SignInPage)
   })
 
   it.each([
-    ['/', HomePlaceholderPage],
+    ['/onboarding', OnboardingPage],
+    ['/invitations/:invitationId', InvitationPage],
     ['/device', DeviceApprovalPage],
-    ['/computers', ComputersPage],
-    ['/profile', ProfilePage],
+    ['/w/:key', WorkspaceLayout],
   ])('puts %s behind the sign-in guard', (path, page) => {
     expect(guard?.path).toBeUndefined()
-    expect(elementType(guard?.children?.find((route) => route.path === path))).toBe(page)
+    expect(elementOf(child(guard, path))?.type).toBe(page)
     expect(routes.find((route) => route.path === path)).toBeUndefined()
+  })
+
+  it.each([
+    ['/', 'issues'],
+    ['/profile', 'settings/profile'],
+    ['/computers', 'machines'],
+  ])('sends %s to the %s page of the workspace opened last', (path, page) => {
+    const element = elementOf(child(guard, path))
+    expect(element?.type).toBe(LastWorkspaceRedirect)
+    expect(element?.props).toEqual({ page })
+  })
+
+  it('opens My Issues at the workspace address', () => {
+    expect(elementOf(child(workspace, undefined))?.props).toMatchObject({ to: 'issues', replace: true })
+  })
+
+  it.each([
+    ['issues', MyIssuesPage],
+    ['machines', MachinesPage],
+  ])('shows %s inside the workspace', (path, page) => {
+    expect(elementOf(child(workspace, path))?.type).toBe(page)
+  })
+
+  it('puts the settings pages in the settings layout and opens Information first', () => {
+    expect(elementOf(settings)?.type).toBe(SettingsLayout)
+    expect(elementOf(child(settings, undefined))?.props).toMatchObject({ to: 'information', replace: true })
+    expect(elementOf(child(settings, 'information'))?.type).toBe(InformationPage)
+    expect(elementOf(child(settings, 'members'))?.type).toBe(MembersPage)
+    expect(elementOf(child(settings, 'profile'))?.type).toBe(ProfilePage)
   })
 
   it('ends with the not-found page for every other address', () => {
     const last = routes.at(-1)
     expect(last?.path).toBe('*')
-    expect(elementType(last)).toBe(NotFoundPage)
+    expect(elementOf(last)?.type).toBe(NotFoundPage)
   })
 
   it('loads the component gallery lazily at /dev/components in development', async () => {

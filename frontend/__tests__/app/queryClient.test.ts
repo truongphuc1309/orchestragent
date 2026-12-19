@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { queryClient, shouldRetry } from '@/app/queryClient'
+import { QueryClient } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+import { onWorkspaceGone, queryClient, shouldRetry } from '@/app/queryClient'
 import { ApiError } from '@/shared/api/errors'
 
 describe('shouldRetry', () => {
@@ -26,5 +27,35 @@ describe('queryClient', () => {
     expect(options.queries?.retry).toBe(shouldRetry)
     expect(options.queries?.staleTime).toBe(30_000)
     expect(options.mutations?.retry).toBe(false)
+  })
+})
+
+describe('onWorkspaceGone', () => {
+  it('fetches the workspace list again when a workspace is gone', () => {
+    const client = new QueryClient()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    onWorkspaceGone(client, new ApiError({ status: 404, code: 'workspace.not_found' }))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['workspaces'], exact: true })
+  })
+
+  it.each([
+    new ApiError({ status: 404, code: 'invitation.not_found' }),
+    new ApiError({ status: 403, code: 'member.forbidden' }),
+    new Error('parse'),
+  ])('ignores other failures', (error) => {
+    const client = new QueryClient()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    onWorkspaceGone(client, error)
+    expect(invalidate).not.toHaveBeenCalled()
+  })
+
+  it('is called for failed queries and mutations of the app', () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const gone = new ApiError({ status: 404, code: 'workspace.not_found' })
+    const queryKey: readonly unknown[] = ['x']
+    queryClient.getQueryCache().config.onError?.(gone, queryClient.getQueryCache().build(queryClient, { queryKey }))
+    expect(invalidate).toHaveBeenCalledTimes(1)
+    expect(queryClient.getMutationCache().config.onError).toBeTypeOf('function')
+    invalidate.mockRestore()
   })
 })

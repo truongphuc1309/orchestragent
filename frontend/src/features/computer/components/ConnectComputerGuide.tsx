@@ -19,28 +19,28 @@ function Step({ number, title, children }: { number: number; title: string; chil
 }
 
 /**
- * How to connect a computer (UI-SPEC 6.11, spec "Computers page guide"): install, `orchestragent login` approved in
+ * How to connect a machine (UI-SPEC 6.11, spec "Machines page guide"): install, `orchestragent login` approved in
  * the browser, then start. Credentials are never created or shown in the web app.
  */
 export function ConnectComputerGuide() {
   return (
     <section
-      aria-labelledby="connect-computer-title"
+      aria-labelledby="connect-machine-title"
       className="flex max-w-[760px] flex-col gap-4 rounded-md border bg-card p-6"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="connect-computer-title" className="text-base font-semibold">
-          Connect a computer
+        <h2 id="connect-machine-title" className="text-base font-semibold">
+          Connect a machine
         </h2>
-        <p className="text-muted-foreground">Three steps on the computer that will run your agents.</p>
+        <p className="text-muted-foreground">Three steps on the machine that will run your agents.</p>
       </div>
       <ol className="flex flex-col gap-4">
         <Step number={1} title="Install the program">
-          <p className="text-muted-foreground">Install the orchestragent program on the computer.</p>
+          <p className="text-muted-foreground">Install the orchestragent program on the machine.</p>
         </Step>
         <Step number={2} title="Sign in">
           <p className="text-muted-foreground">
-            Run this and approve the computer in the browser page that opens. On a server without a browser, open the
+            Run this and approve the machine in the browser page that opens. On a server without a browser, open the
             printed link on any device.
           </p>
           <CommandLine command="orchestragent login" />

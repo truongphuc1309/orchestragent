@@ -83,11 +83,11 @@ describe('DeviceRequestView', () => {
   })
 
   describe('a pending request', () => {
-    it('shows the computer, the code to compare and the warning', () => {
+    it('shows the machine, the code to compare and the warning', () => {
       renderView()
-      expect(screen.getByRole('heading', { level: 1, name: 'Connect a computer to your account?' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Connect a machine to your account?' })).toBeInTheDocument()
       const rows: [string, string][] = [
-        ['Computer', 'minh-workstation'],
+        ['Machine', 'minh-workstation'],
         ['System', 'Linux'],
         ['CLI version', '2.0.3'],
         ['Network address', '203.0.113.7'],
@@ -100,7 +100,7 @@ describe('DeviceRequestView', () => {
       expect(screen.getByText('Code in your terminal')).toBeInTheDocument()
       expect(screen.getByText('WDJB-MJHT')).toHaveClass('font-mono', 'text-2xl')
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Only approve if you ran orchestragent login yourself just now. This computer will be able to run agents as you.',
+        'Only approve if you ran orchestragent login yourself just now. This machine will be able to run agents as you.',
       )
     })
 
@@ -153,10 +153,10 @@ describe('DeviceRequestView', () => {
     })
   })
 
-  it('says the computer is connected once approved, with no credential on the page', () => {
+  it('says the machine is connected once approved, with no credential on the page', () => {
     state.query = loaded({ ...PENDING, state: 'approved' })
     renderView()
-    expect(screen.getByRole('heading', { level: 1, name: 'Computer connected' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Machine connected' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(
       'minh-workstation is connected. You can close this tab and go back to your terminal.',
     )

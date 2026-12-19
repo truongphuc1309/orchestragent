@@ -4,6 +4,8 @@ import com.orchestragent.domain.identity.entity.User;
 import com.orchestragent.domain.identity.valueobject.ProfileChange;
 import com.orchestragent.domain.shared.valueobject.Avatar;
 import com.orchestragent.domain.shared.valueobject.UserId;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /** Accounts. Sign-in, profile and picture each write their own columns, so none undoes another. */
@@ -12,6 +14,9 @@ public interface IUserRepository {
     Optional<User> findById(UserId id);
 
     Optional<User> findByGoogleSubject(String googleSubject);
+
+    /** The accounts with these IDs that exist, in one query. */
+    List<User> findAllById(Collection<UserId> ids);
 
     /**
      * Inserts a new account. When the Google subject already has one, only its email is updated: the name, bio and

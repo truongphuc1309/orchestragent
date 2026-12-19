@@ -1,14 +1,18 @@
 import { expect, test } from '@playwright/test'
 import { signInWithFakeGoogle } from '../support/google.ts'
 import { coloursOf, redAndBluePng } from '../support/pictures.ts'
+import { createWorkspace } from '../support/workspace.ts'
 
 test('a person edits their profile and picture, and both are still there after signing in again', async ({ page }) => {
-  const account = page.getByRole('button', { name: /^Account: / })
+  const account = page.getByRole('button', { name: 'Account menu' })
   const avatarUrl = () => page.evaluate(() => fetch('/api/me').then((r) => r.json()).then((me) => me.avatarUrl))
 
   await page.goto('/profile')
   await signInWithFakeGoogle(page, 'e2e-countess', 'countess@example.com', 'Lovelace')
-  await expect(page).toHaveURL(/\/profile$/)
+  // The profile lives in a workspace's settings: a first-time person creates one first.
+  await createWorkspace(page, 'Engines', 'ENG')
+  await page.goto('/profile')
+  await expect(page).toHaveURL(/\/w\/eng\/settings\/profile$/)
   await expect(page.getByRole('textbox', { name: 'Email' })).toHaveValue('countess@example.com')
   await expect(account).toContainText('LO')
   await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0)
@@ -44,7 +48,11 @@ test('a person edits their profile and picture, and both are still there after s
   await page.getByRole('textbox', { name: 'About you' }).fill('First programmer.\nLikes engines.')
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('Profile saved')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Account: Ada King' })).toBeVisible()
+  await account.click()
+  await expect(page.getByRole('menu')).toContainText('Ada King')
+  await page.keyboard.press('Escape')
+  // The menu gives the focus back to its button as it closes; wait for that before the next dialog takes it.
+  await expect(account).toBeFocused()
 
   // Another picture with the keyboard only: turned once, the red left half is on top.
   await page.getByLabel('Choose a picture').setInputFiles({

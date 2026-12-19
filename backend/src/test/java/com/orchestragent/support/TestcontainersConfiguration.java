@@ -13,7 +13,8 @@ import org.testcontainers.utility.DockerImageName;
 
 /**
  * Containers shared by every integration test ({@code *IT}) and every Spring context of the run: Postgres, Redis
- * without persistence, the fake Google (navikt/mock-oauth2-server with its login form) and the S3 store (RustFS).
+ * without persistence, the fake Google (navikt/mock-oauth2-server with its login form), the S3 store (RustFS) and the
+ * mail server (Mailpit).
  * Also a clock tests can move.
  */
 @TestConfiguration(proxyBeanMethods = false)
@@ -26,6 +27,8 @@ public class TestcontainersConfiguration {
     public static final String RUSTFS_IMAGE = "rustfs/rustfs:1.0.5";
     public static final String STORAGE_ACCESS_KEY = "test-access-key";
     public static final String STORAGE_SECRET_KEY = "test-secret-key-not-a-real-one";
+
+    public static final String MAILPIT_IMAGE = "axllent/mailpit:v1.35.0";
 
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(DockerImageName.parse(POSTGRES_IMAGE));
 
@@ -44,8 +47,14 @@ public class TestcontainersConfiguration {
             .withExposedPorts(9000)
             .waitingFor(Wait.forHttp("/health").forPort(9000).forStatusCode(200));
 
+    /** SMTP on 1025, its HTTP API (read the emails) on 8025. */
+    public static final GenericContainer<?> MAILPIT = new GenericContainer<>(DockerImageName.parse(MAILPIT_IMAGE))
+            .withExposedPorts(1025, 8025)
+            .waitingFor(Wait.forHttp("/api/v1/info").forPort(8025).forStatusCode(200));
+
     static {
         POSTGRES.start();
+        MAILPIT.start();
         RUSTFS.start();
         REDIS.start();
         MOCK_OIDC.start();
@@ -79,6 +88,14 @@ public class TestcontainersConfiguration {
                     () -> "http://" + RUSTFS.getHost() + ":" + RUSTFS.getMappedPort(9000));
             registry.add("orchestragent.storage.access-key", () -> STORAGE_ACCESS_KEY);
             registry.add("orchestragent.storage.secret-key", () -> STORAGE_SECRET_KEY);
+        };
+    }
+
+    @Bean
+    DynamicPropertyRegistrar mailServer() {
+        return registry -> {
+            registry.add("orchestragent.mail.host", MAILPIT::getHost);
+            registry.add("orchestragent.mail.port", () -> MAILPIT.getMappedPort(1025));
         };
     }
 

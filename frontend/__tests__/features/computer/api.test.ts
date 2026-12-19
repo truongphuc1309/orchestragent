@@ -30,7 +30,7 @@ describe('disconnectMachine', () => {
     expect(seen).toEqual({ id: SAMPLE_MACHINE.id, header: 'csrf-delete' })
   })
 
-  it('takes a computer that is already gone (404) as disconnected', async () => {
+  it('takes a machine that is already gone (404) as disconnected', async () => {
     server.use(http.delete('/api/me/machines/:id', () => problem(404, 'machine.not_found')))
     await expect(disconnectMachine(SAMPLE_MACHINE.id)).resolves.toBeUndefined()
   })

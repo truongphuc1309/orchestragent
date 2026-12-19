@@ -124,6 +124,53 @@ that the code alone does not explain.
   stays open for that).
 - Open: `/profile` has its own simple header until the workspace shell exists (PLAN Step 3).
 
+## v2 workspaces, members, shell: design decisions (2026-12-17, nothing built yet)
+
+- Decided by the user in an explore session, written into `docs/PRD.md` section 6 and `docs/UI-SPEC.md` 5, 6.2, 6.14, 6.15:
+  a workspace has a **key** (2 to 10 letters, unique, never changes) that is **only its address** (`/w/acme`), never an
+  issue prefix (issue IDs stay per project, `WEB-12`); no slug. The user-facing word is **Machines** (was "computers"):
+  PRD and UI-SPEC were changed everywhere, rule 8 of `project-structure.md` too; the frontend folder `features/computer`,
+  the existing UI text ("Computers", "Connect a computer") and the spec `openspec/specs/computer-connection` still use
+  the old word. Search and "Create issue" in the top bar are shown but disabled until their features exist.
+- My choices written into the PRD (the user said "oke" to updating the docs, not to each rule; ask if unsure):
+  invitation email with a link, valid 7 days, resend restarts the 7 days, one pending invitation per address,
+  owners invite admins or members and admins only members, **50 invitations per workspace per day (proposal)**,
+  onboarding step 2 "Invite people" (skippable), joining several invitations at once, last owner can neither leave nor
+  lower their own role, removed members keep their issues/comments/agents and assignments; owners and admins edit the
+  workspace name and picture.
+- Canvas: page "10 Onboarding" got the invite step and the invitation pages and email; page "11 App shell and members"
+  is new (switcher, account menu, collapsed sidebar, phone, loading, workspace not found, every Members state). The
+  canvas Machines page still says the daemon is signed in "with a token" (outdated since Google sign-in).
+- Not decided yet: whether `GET /api/daemon/me` returns the workspaces in this step (I proposed moving it to the daemon
+  API step), `members.last_opened_at` vs browser storage for the landing workspace.
+
+## v2 workspaces, members, shell: built (2026-12-17, OpenSpec change `workspaces-and-shell`, **not committed yet**)
+
+- Built: groups 1-10 of `tasks.md` (backend workspace area, invitation email over SMTP, frontend `features/workspace`,
+  app shell, settings pages, E2E `workspaces.spec.ts`). Access control (groups 3, 4, 6) needs the human's review.
+- My choices (the user may change them): the key is suggested by the frontend only; `AvatarFile` moved to
+  `domain/shared/valueobject`; admins resend and revoke only member invitations; an admin cannot lower their own role;
+  at most 20 addresses per invite request; `machinesOnline` is 0 until runtimes exist; `FailedPublicationsJob`
+  resubmits only failed outbox publications (found by `InvitationSentListenerIT`); `memberCount` added to the invitation
+  page API (the design shows "12 members"); the root redirect is `app/layouts/LastWorkspaceRedirect` (the task said
+  `RootRedirect`); `ConnectMachineCard` is always shown (no runtimes yet); docker-compose Mailpit is `latest`
+  (Testcontainers pins `axllent/mailpit:v1.35.0`); `/profile` and `/computers` redirect into the last workspace.
+- **NavItem pitfall found by hand:** collapsed, the link sits inside a Radix `TooltipTrigger asChild` (Slot), and Slot
+  joins class names as strings, so NavLink's function `className` was lost (no 32 px square, no current-page mark).
+  NavItem now uses one string with `aria-[current=page]:` variants; `NavItem.test` checks the classes when collapsed.
+- Run: backend `./mvnw verify` 301 tests, 0 failures; frontend 897 tests (131 files), `typecheck`, `lint`, `build`
+  clean (the build warns about one 738 kB chunk); E2E 6 tests passing. 11 frontend break-the-rule checks each failed the
+  right test, plus the NavItem one.
+- By hand (2026-12-17; jar on 18081 against the dev database, Vite on 15174, Playwright Chromium; a `pg_dump` was taken
+  first, outside the repo): workspace V1 ran on the dev database (tables `workspaces`, `members`, `invitations`);
+  onboarding with two invitations; the invitation email in Mailpit (subject, link, expiry date); the second person
+  joined at 390 px and opened the drawer (Escape closes it); Members, Information, switcher, not-found page; dark theme
+  through the top-bar button; the account menu and the role menu with the keyboard only (role changed member to admin);
+  the collapsed sidebar kept after a reload. **Not checked:** a real mouse by a person, Firefox and Safari, a real
+  mail provider, the workspace picture upload in the browser. Test data left in the dev database: workspace
+  "Hand Check" (`HANDMXQQ`) with two users `ana-mxqqwd7l@example.com` (owner) and `lena-...` (admin), one pending
+  invitation.
+
 ## v2 frontend foundation and shared components (2026-12-09, **not committed yet**)
 
 - **UI design source (read before any UI work):** Claude Design canvas "Orchestragent v2 - UI Design",

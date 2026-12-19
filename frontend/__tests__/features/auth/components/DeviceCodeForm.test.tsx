@@ -12,7 +12,7 @@ function field() {
 describe('DeviceCodeForm', () => {
   it('asks for the code in a 40 px monospace field', () => {
     render(<DeviceCodeForm onSubmit={vi.fn()} />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Connect a computer' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Connect a machine' })).toBeInTheDocument()
     expect(field()).toHaveClass('h-10', 'font-mono')
     expect(field()).toHaveAttribute('placeholder', 'XXXX-XXXX')
     expect(field()).toHaveValue('')
