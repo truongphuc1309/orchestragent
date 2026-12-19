@@ -141,8 +141,8 @@ that the code alone does not explain.
 - Canvas: page "10 Onboarding" got the invite step and the invitation pages and email; page "11 App shell and members"
   is new (switcher, account menu, collapsed sidebar, phone, loading, workspace not found, every Members state). The
   canvas Machines page still says the daemon is signed in "with a token" (outdated since Google sign-in).
-- Not decided yet: whether `GET /api/daemon/me` returns the workspaces in this step (I proposed moving it to the daemon
-  API step), `members.last_opened_at` vs browser storage for the landing workspace.
+- Decided since: `GET /api/daemon/me` does not return workspaces (the CLI has its own endpoint, see "v2 CLI: viewing
+  workspaces"); the landing workspace comes from `members.last_opened_at`.
 
 ## v2 workspaces, members, shell: built (2026-12-17, OpenSpec change `workspaces-and-shell`, **not committed yet**)
 
@@ -170,6 +170,26 @@ that the code alone does not explain.
   mail provider, the workspace picture upload in the browser. Test data left in the dev database: workspace
   "Hand Check" (`HANDMXQQ`) with two users `ana-mxqqwd7l@example.com` (owner) and `lena-...` (admin), one pending
   invitation.
+
+## v2 CLI: viewing workspaces (2026-12-19, OpenSpec change `cli-workspace-view`, archived the same day, **not committed yet**)
+
+- Decided by the user: actions of the web app get CLI commands so that agents can work with the app more easily, but for
+  workspaces the CLI **only views**. Each later area (projects, issues, comments) asks the user which commands it gets.
+- Built: `orchestragent workspace list`, `workspace view <KEY>` and `workspace members <KEY>` (asked by the user the same
+  day), all with `--json`; daemon API `GET /api/daemon/workspaces`, `/{id}/overview` and `/{id}/members` (**daemon API
+  change: needs the human's review**), read only, over the
+  use cases the web already had. Authentication is unchanged on purpose: letting `/api/**` take the machine's token was
+  rejected, since any program that reads those credentials could then change roles or approve another machine.
+- My choices (the user may change them): `members` shows email addresses because the web's Members page shows them to every
+  member, `view` shows none; pending invitations are only counted; the CLI finds the key in the person's list, so an unknown key and someone else's workspace give the same message; text output drops control and invisible
+  format characters from names, JSON keeps them; exit codes 0 / 1 / 2.
+- Shared by later commands: `commands/signed_in.rs` (stored sign-in, GET with three tries; `whoami` uses it),
+  `commands/output.rs` (JSON, tables, safe names); a `SessionError::SignedOut` that reaches `main` prints "Not signed in: run orchestragent login".
+- These commands act as the person who ran `login`. Agents that the daemon will run in the sandbox have no machine
+  credentials: giving a run its own identity is still to be designed (PLAN Steps 7 to 10), never with the person's token
+  (comments would carry the person's name and restart the mention chain limit).
+- `build/generated-spring-modulith/javadoc.json` is tracked by git although every Maven run rewrites it (found here, not
+  changed: restored after the runs).
 
 ## v2 frontend foundation and shared components (2026-12-09, **not committed yet**)
 

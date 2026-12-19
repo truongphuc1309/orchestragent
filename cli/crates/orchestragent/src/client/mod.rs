@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use oa_protocol::{
     DaemonMe, DeviceAuthorizationRequest, DeviceAuthorizationResponse, DeviceTokenRequest, Problem,
-    RefreshRequest, RevokeRequest, TokenPair,
+    RefreshRequest, RevokeRequest, TokenPair, Workspace, WorkspaceMember, WorkspaceOverview,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -110,15 +110,48 @@ impl Api {
     }
 
     pub async fn me(&self, access_token: &str) -> Result<DaemonMe, ApiError> {
-        let request = self
-            .http
-            .get(self.url("/api/daemon/me"))
-            .bearer_auth(access_token);
-        read_json(self.send(request).await?).await
+        self.get("/api/daemon/me", access_token).await
+    }
+
+    pub async fn workspaces(&self, access_token: &str) -> Result<Vec<Workspace>, ApiError> {
+        self.get("/api/daemon/workspaces", access_token).await
+    }
+
+    pub async fn workspace_overview(
+        &self,
+        access_token: &str,
+        id: &str,
+    ) -> Result<WorkspaceOverview, ApiError> {
+        self.get(
+            &format!("/api/daemon/workspaces/{id}/overview"),
+            access_token,
+        )
+        .await
+    }
+
+    pub async fn workspace_members(
+        &self,
+        access_token: &str,
+        id: &str,
+    ) -> Result<Vec<WorkspaceMember>, ApiError> {
+        self.get(
+            &format!("/api/daemon/workspaces/{id}/members"),
+            access_token,
+        )
+        .await
     }
 
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base)
+    }
+
+    async fn get<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        access_token: &str,
+    ) -> Result<T, ApiError> {
+        let request = self.http.get(self.url(path)).bearer_auth(access_token);
+        read_json(self.send(request).await?).await
     }
 
     async fn post<B: Serialize, T: DeserializeOwned>(

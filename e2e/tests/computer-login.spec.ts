@@ -39,6 +39,24 @@ test('orchestragent login is approved in the browser, whoami works, and disconne
 
   // The Machines page is in a workspace: Grace creates one, and /computers leads there.
   await createWorkspace(page, 'Navy', 'NAVY')
+
+  // An agent in the terminal finds the workspace and looks at it.
+  const list = await computer.run(['workspace', 'list', '--json'])
+  expect(list.code, list.stderr).toBe(0)
+  expect(JSON.parse(list.stdout)).toEqual([expect.objectContaining({ key: 'NAVY', name: 'Navy', role: 'owner' })])
+  const view = await computer.run(['workspace', 'view', 'navy', '--json'])
+  expect(view.code, view.stderr).toBe(0)
+  expect(JSON.parse(view.stdout)).toMatchObject({
+    key: 'NAVY',
+    overview: { members: 1, pendingInvitations: 0 },
+    owners: [{ displayName: 'Grace Hopper' }],
+  })
+  const members = await computer.run(['workspace', 'members', 'navy', '--json'])
+  expect(members.code, members.stderr).toBe(0)
+  expect(JSON.parse(members.stdout)).toEqual([
+    expect.objectContaining({ displayName: 'Grace Hopper', email: 'grace@example.com', role: 'owner' }),
+  ])
+
   await page.goto('/computers')
   await expect(page).toHaveURL(/\/w\/navy\/machines$/)
   // The CLI names the computer by its host name.

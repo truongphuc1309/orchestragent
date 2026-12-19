@@ -100,8 +100,15 @@ Build the program with `cd cli && cargo build --release` (binary `cli/target/rel
 ```bash
 orchestragent login --server http://localhost:8080   # once; later commands reuse the saved server
 orchestragent whoami                                  # account, server, computer, expiry
+orchestragent workspace list                          # the workspaces you belong to: key, name, your role
+orchestragent workspace view ACME                     # one of them: owners, members, projects, issues, agents, machines
+orchestragent workspace members ACME                  # its members: name, email address, role, when they joined
 orchestragent logout                                  # disconnects this computer and removes its credentials
 ```
+
+The `workspace` commands only show: workspaces, members and invitations are changed in the web app. Add `--json` to read
+them from a program or an AI agent: standard output is then one JSON document, messages go to standard error, and a
+failure exits with a code other than 0. The commands act as the person who connected the computer.
 
 `login` asks the server for a connection request, opens `<APP_BASE_URL>/device?code=XXXX-XXXX` in the browser (on a
 computer without a display or over SSH it only prints the link: open it on any device), and waits until you press

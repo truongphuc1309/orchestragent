@@ -22,6 +22,7 @@ info:
       rate_limited              429: wait Retry-After seconds
       device.authorization_pending, device.slow_down, device.access_denied, device.expired   400 (RFC 8628)
       validation.invalid        400: the request body is not valid
+      workspace.not_found       404: no such workspace, or the person is not a member of it
 servers:
   - url: http://localhost:8080
 security:
@@ -114,6 +115,60 @@ paths:
               schema: { $ref: '#/components/schemas/DaemonMe' }
         '401': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces:
+    get:
+      operationId: listWorkspaces
+      summary: The workspaces of the signed-in person (orchestragent workspace list)
+      responses:
+        '200':
+          description: The one opened last in the web app first; empty when the person belongs to none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Workspace' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces/{id}/overview:
+    get:
+      operationId: workspaceOverview
+      summary: The counts and owners of one workspace (orchestragent workspace view)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The same counts as the Information page of the web app.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkspaceOverview' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: workspace.not_found, the same for an unknown workspace and for one the person is not a member of
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/daemon/workspaces/{id}/members:
+    get:
+      operationId: listWorkspaceMembers
+      summary: The members of one workspace (orchestragent workspace members)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Owners first, then admins, then members, each by joining date.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WorkspaceMember' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: workspace.not_found, the same for an unknown workspace and for one the person is not a member of
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     machineAccessToken:
@@ -191,6 +246,44 @@ components:
         cliVersion: { type: string }
         connectedAt: { type: string, format: date-time }
         lastSeenAt: { type: string, format: date-time }
+    Workspace:
+      type: object
+      required: [id, key, name, role, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, pattern: '^[A-Z]{2,10}$', description: Never changes; people may type it in any case }
+        name: { type: string, minLength: 1, maxLength: 100, description: Written by people; show it as plain text }
+        role: { type: string, enum: [owner, admin, member], description: The role of the signed-in person }
+        createdAt: { type: string, format: date-time }
+    WorkspaceOverview:
+      type: object
+      required: [members, pendingInvitations, projects, openIssues, agents, machinesOnline, owners]
+      properties:
+        members: { type: integer }
+        pendingInvitations: { type: integer }
+        projects: { type: integer }
+        openIssues: { type: integer }
+        agents: { type: integer }
+        machinesOnline: { type: integer }
+        owners:
+          type: array
+          description: Longest member first
+          items: { $ref: '#/components/schemas/WorkspaceOwner' }
+    WorkspaceMember:
+      type: object
+      required: [userId, displayName, email, role, joinedAt]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string, description: Written by people; show it as plain text }
+        email: { type: string, description: Empty only when the account no longer exists }
+        role: { type: string, enum: [owner, admin, member] }
+        joinedAt: { type: string, format: date-time }
+    WorkspaceOwner:
+      type: object
+      required: [id, displayName]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
     Problem:
       type: object
       required: [status, code]

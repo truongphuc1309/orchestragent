@@ -9,6 +9,9 @@ import com.orchestragent.presentation.daemon.request.RevokeRequest;
 import com.orchestragent.presentation.daemon.response.DaemonMeResponse;
 import com.orchestragent.presentation.daemon.response.DeviceAuthorizationResponse;
 import com.orchestragent.presentation.daemon.response.TokenPairResponse;
+import com.orchestragent.presentation.daemon.response.WorkspaceMemberResponse;
+import com.orchestragent.presentation.daemon.response.WorkspaceOverviewResponse;
+import com.orchestragent.presentation.daemon.response.WorkspaceResponse;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,18 +29,21 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class ContractFixturesTest {
 
-    private static final Path FIXTURES = Path.of("..", "contracts", "fixtures", "auth");
+    private static final Path FIXTURES = Path.of("..", "contracts", "fixtures");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     static Stream<Arguments> shapes() {
         return Stream.of(
-                Arguments.of("device-authorization-request.json", DeviceAuthorizationRequest.class),
-                Arguments.of("device-authorization-response.json", DeviceAuthorizationResponse.class),
-                Arguments.of("device-token-request.json", DeviceTokenRequest.class),
-                Arguments.of("token-pair.json", TokenPairResponse.class),
-                Arguments.of("refresh-request.json", RefreshRequest.class),
-                Arguments.of("revoke-request.json", RevokeRequest.class),
-                Arguments.of("daemon-me.json", DaemonMeResponse.class));
+                Arguments.of("auth/device-authorization-request.json", DeviceAuthorizationRequest.class),
+                Arguments.of("auth/device-authorization-response.json", DeviceAuthorizationResponse.class),
+                Arguments.of("auth/device-token-request.json", DeviceTokenRequest.class),
+                Arguments.of("auth/token-pair.json", TokenPairResponse.class),
+                Arguments.of("auth/refresh-request.json", RefreshRequest.class),
+                Arguments.of("auth/revoke-request.json", RevokeRequest.class),
+                Arguments.of("auth/daemon-me.json", DaemonMeResponse.class),
+                Arguments.of("workspace/workspaces.json", WorkspaceResponse[].class),
+                Arguments.of("workspace/workspace-overview.json", WorkspaceOverviewResponse.class),
+                Arguments.of("workspace/workspace-members.json", WorkspaceMemberResponse[].class));
     }
 
     @ParameterizedTest
@@ -51,9 +57,9 @@ class ContractFixturesTest {
 
     @Test
     void everyProblemFixtureHasAStatusAndACode() throws IOException {
-        try (Stream<Path> files = Files.list(FIXTURES)) {
+        try (Stream<Path> files = Files.walk(FIXTURES)) {
             var problems = files.filter(p -> p.getFileName().toString().startsWith("problem-")).toList();
-            assertThat(problems).hasSize(9);
+            assertThat(problems).hasSize(10);
             for (Path p : problems) {
                 JsonNode node = JSON.readTree(Files.readString(p));
                 assertThat(node.get("status").asInt()).as(p.toString()).isBetween(400, 599);

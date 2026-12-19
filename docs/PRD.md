@@ -154,6 +154,10 @@ Rules:
 - **P0** After signing in, a user lands on **My Issues** of their last workspace; a user with no workspace is asked
   to create one (pending invitations are shown first). An address of a workspace that does not exist, or that the
   person is not a member of, shows "not found" (section 3).
+- **P0** On a connected machine (section 14), a person, or an agent they run there themselves, can list their workspaces
+  and look at one: the same overview and the same list of members (name, email address, role, joining date) as in the
+  workspace settings, in a form programs can read too. This only shows:
+  creating and changing a workspace, its members and its invitations is done in the web app.
 - **P1** When a member leaves, issues assigned to them are unassigned (v1 left them assigned).
 - Not in v2.0: deleting a workspace, changing its key.
 
@@ -377,6 +381,10 @@ Rules:
   and lets them **disconnect** one: it stops working at once and has to log in again. `orchestragent logout` does
   the same from the machine itself (and still forgets the sign-in locally when the server cannot be reached).
   `orchestragent whoami` shows which account, server and machine it is signed in as, and until when.
+- **P0** Actions of the web app also get commands in the Orchestragent program, so that agents can work with the app more
+  easily. Each area decides which of its actions get one when it is built; workspaces can only be viewed (section 6).
+  Such a command acts as the person who connected the machine, with that person's rights. Approving a new machine is
+  always done in the browser.
 - **P0** A machine offers each installed agent program to every workspace of its owner. The **Machines** page
   shows each machine, its providers, their versions, online state, whether it is sandboxed and whether full access
   is allowed.

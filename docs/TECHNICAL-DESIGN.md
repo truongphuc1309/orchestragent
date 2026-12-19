@@ -289,7 +289,8 @@ Linux and macOS.
 
 ## 6. Daemon CLI
 
-Commands: `login`, `logout`, `whoami`, `doctor`, `start` (foreground), `status`, `providers list`, `sandbox check`.
+Commands: `login`, `logout`, `whoami`, `workspace list`, `workspace view <KEY>`, `workspace members <KEY>`, `doctor`,
+`start` (foreground), `status`, `providers list`, `sandbox check`.
 P1: `service install` (`systemd --user` unit or `launchd` agent).
 
 - **Credentials:** `{accessToken, refreshToken, accessExpiresAt, refreshExpiresAt, email}` per server URL, in the OS
@@ -305,6 +306,11 @@ P1: `service install` (`systemd --user` unit or `launchd` agent).
   out (`start` stops claiming, prints "Signed out: run orchestragent login"); a 503 keeps the tokens and retries.
 - **`logout`:** `POST /api/auth/token/revoke`, then delete the stored entry even when the server cannot be reached
   (and say so). **`whoami`:** `GET /api/daemon/me`, then print email, name, server, computer and `refreshExpiresAt`.
+- **Commands for people and agents** (decided 2026-12-19: web actions get commands area by area; workspaces are view only):
+  they call the daemon API with the machine's token, never the browser API, so each needs its own `/api/daemon` endpoint
+  over the same use case. `--json` prints one JSON document on standard output; messages and errors go to standard error;
+  exit codes 0, 1 (failure), 2 (wrong usage); nothing is asked. Text output drops control and invisible format characters
+  from names. An agent inside the sandbox has no machine credentials, so these commands do not work there.
 
 `start` registers one runtime per available provider in each of the user's workspaces, sends the descriptors, then
 polls for tasks. SIGINT/SIGTERM: stop claiming, give the running task a grace period, then cancel it and report
@@ -334,7 +340,10 @@ Daemon API:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/daemon/me` | Check the token; account and computer (used by `whoami`); the workspaces are added with the runtimes step, for `start` |
+| GET | `/api/daemon/me` | Check the token; account and computer (used by `whoami`) |
+| GET | `/api/daemon/workspaces` | The person's workspaces `{id, key, name, role, createdAt}`, last opened first (used by `workspace list`, later by `start`) |
+| GET | `/api/daemon/workspaces/{id}/overview` | Counts and owners of one workspace (used by `workspace view`); 404 `workspace.not_found` for outsiders |
+| GET | `/api/daemon/workspaces/{id}/members` | Members `{userId, displayName, email, role, joinedAt}`, owners first (used by `workspace members`); 404 `workspace.not_found` for outsiders |
 | PUT | `/api/daemon/runtimes` | Register or update a runtime (machine, provider, descriptor); idempotent on `machineId + provider + workspace` |
 | POST | `/api/daemon/runtimes/heartbeat` | Heartbeat for all runtimes of the machine; renews leases; returns cancel requests |
 | POST | `/api/daemon/tasks/claim` | Long-poll up to 25 s; returns the task with issue, comments, attachments, agent settings, skills, teammate names |

@@ -8,6 +8,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
+use crate::commands::workspace::WorkspaceCommand;
 use crate::config::DataDir;
 
 /// Runs Orchestragent agents on this computer.
@@ -30,6 +31,9 @@ enum Command {
     Logout,
     /// Show the account and the computer these credentials belong to.
     Whoami,
+    /// Look at the workspaces you belong to. They are created and changed in the web app.
+    #[command(subcommand, disable_help_subcommand = true)]
+    Workspace(WorkspaceCommand),
 }
 
 #[tokio::main]
@@ -38,7 +42,7 @@ async fn main() -> ExitCode {
     match run(cli).await {
         Ok(code) => code,
         Err(error) => {
-            eprintln!("error: {error:#}");
+            eprintln!("{}", commands::failure(&error));
             ExitCode::FAILURE
         }
     }
@@ -50,6 +54,9 @@ async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Login => commands::auth::login::run(&data, cli.server.as_deref()).await,
         Command::Logout => commands::auth::logout::run(&data, cli.server.as_deref()).await,
         Command::Whoami => commands::me::whoami::run(&data, cli.server.as_deref()).await,
+        Command::Workspace(command) => {
+            commands::workspace::run(&data, cli.server.as_deref(), &command).await
+        }
     }
 }
 

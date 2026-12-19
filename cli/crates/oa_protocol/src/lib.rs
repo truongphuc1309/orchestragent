@@ -5,6 +5,8 @@
 
 pub mod auth;
 pub mod problem;
+pub mod workspace;
 
 pub use auth::*;
 pub use problem::{Problem, codes};
+pub use workspace::*;

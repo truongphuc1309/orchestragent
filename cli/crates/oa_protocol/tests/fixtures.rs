@@ -1,4 +1,4 @@
-//! The wire types read and write exactly the shapes of `contracts/fixtures/auth`, which the server's
+//! The wire types read and write exactly the shapes of `contracts/fixtures`, which the server's
 //! `ContractFixturesTest` reads too.
 
 use std::fs;
@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use oa_protocol::{
     DaemonMe, DeviceAuthorizationRequest, DeviceAuthorizationResponse, DeviceTokenRequest, Problem,
-    RefreshRequest, RevokeRequest, TokenPair, codes,
+    RefreshRequest, RevokeRequest, TokenPair, Workspace, WorkspaceMember, WorkspaceOverview, codes,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -14,7 +14,7 @@ use serde_json::Value;
 
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../contracts/fixtures/auth")
+        .join("../../../contracts/fixtures")
         .join(name);
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     serde_json::from_str(&text).unwrap()
@@ -33,44 +33,62 @@ fn round_trip<T: Serialize + DeserializeOwned>(name: &str) -> T {
 
 #[test]
 fn every_message_of_the_contract_reads_and_writes_back_the_same() {
-    round_trip::<DeviceAuthorizationRequest>("device-authorization-request.json");
-    let started: DeviceAuthorizationResponse = round_trip("device-authorization-response.json");
+    round_trip::<DeviceAuthorizationRequest>("auth/device-authorization-request.json");
+    let started: DeviceAuthorizationResponse =
+        round_trip("auth/device-authorization-response.json");
     assert_eq!(started.user_code, "WDJB-MJHT");
     assert_eq!((started.expires_in, started.interval), (600, 5));
-    let poll: DeviceTokenRequest = round_trip("device-token-request.json");
+    let poll: DeviceTokenRequest = round_trip("auth/device-token-request.json");
     assert_eq!(poll.previous_refresh_token, None);
-    let pair: TokenPair = round_trip("token-pair.json");
+    let pair: TokenPair = round_trip("auth/token-pair.json");
     assert_eq!(pair.email, "ada@example.com");
-    round_trip::<RefreshRequest>("refresh-request.json");
-    round_trip::<RevokeRequest>("revoke-request.json");
-    let me: DaemonMe = round_trip("daemon-me.json");
+    round_trip::<RefreshRequest>("auth/refresh-request.json");
+    round_trip::<RevokeRequest>("auth/revoke-request.json");
+    let me: DaemonMe = round_trip("auth/daemon-me.json");
     assert_eq!(me.machine.hostname, "dev-laptop");
+    let workspaces: Vec<Workspace> = round_trip("workspace/workspaces.json");
+    assert_eq!(workspaces[0].key, "SN");
+    let overview: WorkspaceOverview = round_trip("workspace/workspace-overview.json");
+    assert_eq!(overview.open_issues, 14);
+    assert_eq!(overview.owners[0].display_name, "Ada Lovelace");
+    let members: Vec<WorkspaceMember> = round_trip("workspace/workspace-members.json");
+    assert_eq!(members[1].email, "lena@example.com");
 }
 
 #[test]
 fn every_problem_of_the_contract_has_a_known_code() {
     let expected = [
         (
-            "problem-authorization-pending.json",
+            "auth/problem-authorization-pending.json",
             400,
             codes::AUTHORIZATION_PENDING,
         ),
-        ("problem-slow-down.json", 400, codes::SLOW_DOWN),
-        ("problem-access-denied.json", 400, codes::ACCESS_DENIED),
-        ("problem-expired.json", 400, codes::EXPIRED),
-        ("problem-token-expired.json", 401, codes::TOKEN_EXPIRED),
-        ("problem-unauthenticated.json", 401, codes::UNAUTHENTICATED),
+        ("auth/problem-slow-down.json", 400, codes::SLOW_DOWN),
+        ("auth/problem-access-denied.json", 400, codes::ACCESS_DENIED),
+        ("auth/problem-expired.json", 400, codes::EXPIRED),
+        ("auth/problem-token-expired.json", 401, codes::TOKEN_EXPIRED),
         (
-            "problem-refresh-superseded.json",
+            "auth/problem-unauthenticated.json",
+            401,
+            codes::UNAUTHENTICATED,
+        ),
+        (
+            "auth/problem-refresh-superseded.json",
             409,
             codes::REFRESH_SUPERSEDED,
         ),
-        ("problem-unavailable.json", 503, codes::UNAVAILABLE),
-        ("problem-rate-limited.json", 429, codes::RATE_LIMITED),
+        ("auth/problem-unavailable.json", 503, codes::UNAVAILABLE),
+        ("auth/problem-rate-limited.json", 429, codes::RATE_LIMITED),
+        (
+            "workspace/problem-workspace-not-found.json",
+            404,
+            codes::WORKSPACE_NOT_FOUND,
+        ),
     ];
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../contracts/fixtures/auth");
-    let on_disk = fs::read_dir(dir)
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../contracts/fixtures");
+    let on_disk = fs::read_dir(root)
         .unwrap()
+        .flat_map(|area| fs::read_dir(area.unwrap().path()).unwrap())
         .filter(|e| {
             e.as_ref()
                 .unwrap()

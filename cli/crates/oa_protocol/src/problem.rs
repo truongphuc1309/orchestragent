@@ -25,7 +25,7 @@ impl Problem {
     }
 }
 
-/// The `code` values of the sign-in endpoints (contract `Problem.code`).
+/// The `code` values the CLI branches on (contract `Problem.code`).
 pub mod codes {
     /// The access token is past its expiry: refresh, then retry once.
     pub const TOKEN_EXPIRED: &str = "auth.token_expired";
@@ -40,4 +40,6 @@ pub mod codes {
     pub const SLOW_DOWN: &str = "device.slow_down";
     pub const ACCESS_DENIED: &str = "device.access_denied";
     pub const EXPIRED: &str = "device.expired";
+    /// No such workspace, or the person is not a member of it: the server does not say which.
+    pub const WORKSPACE_NOT_FOUND: &str = "workspace.not_found";
 }
