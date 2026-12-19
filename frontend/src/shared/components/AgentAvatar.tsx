@@ -1,26 +1,67 @@
-import { Sparkles } from 'lucide-react'
+import { Bot } from 'lucide-react'
+import { useState } from 'react'
 import { cn } from '@/shared/lib/utils'
-import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar'
-
-interface AgentAvatarProps {
-  /** The agent's picture; null shows the agent icon. */
-  avatarUrl: string | null
-  size?: 'sm' | 'default' | 'lg'
-  className?: string
-}
+import type { AvatarSize } from '@constants/avatarSizes'
 
 /**
- * An agent: its picture when it has one, otherwise the spark icon in the purple "discovery" tone that marks agents
- * everywhere. The icon also shows while the picture loads and when it cannot be loaded. The picture is decorative:
- * the agent's name is always shown next to it or in the label of the control around it.
+ * An agent: always the violet ring of the discovery tone, its picture or a robot. `running` adds the pulsing dot;
+ * `badge` (one letter, for example the provider's initial) sits at the bottom right of large avatars.
  */
-export function AgentAvatar({ avatarUrl, size = 'default', className }: AgentAvatarProps) {
+export function AgentAvatar({
+  name,
+  imageUrl,
+  size = 24,
+  running = false,
+  badge,
+  className,
+}: {
+  name: string
+  imageUrl?: string | null
+  size?: AvatarSize
+  running?: boolean
+  badge?: string
+  className?: string
+}) {
+  const [broken, setBroken] = useState(false)
+  const showImage = Boolean(imageUrl) && !broken
+  const label = running ? `${name} (agent, running)` : `${name} (agent)`
   return (
-    <Avatar size={size} className={className}>
-      {avatarUrl !== null && <AvatarImage src={avatarUrl} alt="" />}
-      <AvatarFallback className="bg-lozenge-discovery text-lozenge-discovery-foreground">
-        <Sparkles className={cn(size === 'sm' ? 'size-3' : size === 'lg' ? 'size-5' : 'size-4')} aria-hidden />
-      </AvatarFallback>
-    </Avatar>
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-slot="agent-avatar"
+      style={{ width: size, height: size }}
+      className={cn(
+        'relative inline-flex shrink-0 items-center justify-center rounded-full border-2 border-agent bg-discovery-subtle align-middle text-discovery',
+        className,
+      )}
+    >
+      {showImage ? (
+        <img
+          src={imageUrl ?? undefined}
+          alt=""
+          className="size-full rounded-full object-cover"
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        <Bot aria-hidden="true" style={{ width: Math.round(size * 0.54), height: Math.round(size * 0.54) }} />
+      )}
+      {running && (
+        <span
+          aria-hidden="true"
+          data-slot="agent-running"
+          className="absolute -right-[3px] -bottom-[3px] size-2.5 animate-agent-pulse rounded-full border-2 border-card bg-agent motion-reduce:animate-none"
+        />
+      )}
+      {badge && (
+        <span
+          aria-hidden="true"
+          className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full border-2 border-background bg-agent text-[9px] font-bold text-background"
+        >
+          {badge.slice(0, 1).toUpperCase()}
+        </span>
+      )}
+    </span>
   )
 }

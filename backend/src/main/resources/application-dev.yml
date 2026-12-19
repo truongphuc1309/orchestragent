@@ -1,0 +1,4 @@
+# Development profile: logs SQL statements and nothing else; secrets still come from the environment.
+logging:
+  level:
+    com.orchestragent: debug

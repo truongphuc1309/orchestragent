@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "Workspace not found.",
+  "instance": "/api/daemon/workspaces/0193b0f2-0000-7000-8000-000000000010/overview",
+  "code": "workspace.not_found"
+}

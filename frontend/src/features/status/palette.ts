@@ -1,39 +1,29 @@
-import type { StatusColor } from './schemas'
+import type { Tone } from '@constants/tones'
+import type { StatusCategory, StatusColor } from './schemas'
 
-/**
- * What each status colour looks like. All of them are tokens of index.css (the lozenge pairs), so the colours
- * follow the theme. {@code lozenge} is the label (soft background, darker text), {@code dot} a solid mark of the
- * same tone for menus and the colour picker. The class names are written out in full so Tailwind finds them.
- * Purple is the "discovery" tone that agents use too; it is still one of the choices.
- */
-export const STATUS_PALETTE: Record<StatusColor, { label: string; lozenge: string; dot: string }> = {
-  gray: {
-    label: 'Gray',
-    lozenge: 'bg-lozenge-neutral text-lozenge-neutral-foreground',
-    dot: 'bg-lozenge-neutral-foreground',
-  },
-  blue: { label: 'Blue', lozenge: 'bg-lozenge-info text-lozenge-info-foreground', dot: 'bg-lozenge-info-foreground' },
-  green: {
-    label: 'Green',
-    lozenge: 'bg-lozenge-success text-lozenge-success-foreground',
-    dot: 'bg-lozenge-success-foreground',
-  },
-  yellow: {
-    label: 'Yellow',
-    lozenge: 'bg-lozenge-warning text-lozenge-warning-foreground',
-    dot: 'bg-lozenge-warning-foreground',
-  },
-  orange: {
-    label: 'Orange',
-    lozenge: 'bg-lozenge-orange text-lozenge-orange-foreground',
-    dot: 'bg-lozenge-orange-foreground',
-  },
-  red: { label: 'Red', lozenge: 'bg-lozenge-danger text-lozenge-danger-foreground', dot: 'bg-lozenge-danger-foreground' },
-  purple: {
-    label: 'Purple',
-    lozenge: 'bg-lozenge-discovery text-lozenge-discovery-foreground',
-    dot: 'bg-lozenge-discovery-foreground',
-  },
-  teal: { label: 'Teal', lozenge: 'bg-lozenge-teal text-lozenge-teal-foreground', dot: 'bg-lozenge-teal-foreground' },
-  pink: { label: 'Pink', lozenge: 'bg-lozenge-pink text-lozenge-pink-foreground', dot: 'bg-lozenge-pink-foreground' },
+/** The nine colours in the order of the picker: the name people read and the tone that draws it. */
+export const COLORS: readonly { color: StatusColor; label: string; tone: Tone }[] = [
+  { color: 'grey', label: 'Grey', tone: 'neutral' },
+  { color: 'blue', label: 'Blue', tone: 'info' },
+  { color: 'green', label: 'Green', tone: 'success' },
+  { color: 'yellow', label: 'Yellow', tone: 'warning' },
+  { color: 'red', label: 'Red', tone: 'danger' },
+  { color: 'purple', label: 'Purple', tone: 'discovery' },
+  { color: 'orange', label: 'Orange', tone: 'orange' },
+  { color: 'teal', label: 'Teal', tone: 'teal' },
+  { color: 'pink', label: 'Pink', tone: 'pink' },
+]
+
+export function toneOf(color: StatusColor): Tone {
+  return COLORS.find((entry) => entry.color === color)?.tone ?? 'neutral'
 }
+
+/** The categories in the order of the board. */
+export const CATEGORIES: readonly { category: StatusCategory; label: string }[] = [
+  { category: 'todo', label: 'To do' },
+  { category: 'in_progress', label: 'In progress' },
+  { category: 'done', label: 'Done' },
+]
+
+/** Backend `StatusName`. */
+export const NAME_MAX_LENGTH = 30

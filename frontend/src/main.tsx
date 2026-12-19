@@ -3,12 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
 import './index.css'
 
-const container = document.getElementById('root')
-if (container === null) {
-  throw new Error('Missing #root element in index.html')
-}
+const root = document.getElementById('root')
+if (!root) throw new Error('The page has no #root element')
 
-createRoot(container).render(
+createRoot(root).render(
   <StrictMode>
     <App />
   </StrictMode>,

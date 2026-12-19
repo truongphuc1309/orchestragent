@@ -1,33 +1,29 @@
 import { z } from 'zod'
-import { apiRequest } from '@/shared/api/client'
-import { statusSchema, type Status, type StatusChanges, type StatusForm } from './schemas'
+import { apiRequest, apiSend } from '@/shared/api/client'
+import { statusSchema, type MoveDirection, type Status, type StatusValues } from './schemas'
 
-const base = (workspaceId: string) => `/api/workspaces/${workspaceId}/statuses`
+const base = (workspaceId: string) => `/api/workspaces/${encodeURIComponent(workspaceId)}/statuses`
+const one = (workspaceId: string, id: string) => `${base(workspaceId)}/${encodeURIComponent(id)}`
 
-/** The statuses of the workspace in board order, each with the number of issues in it. */
-export function listStatuses(workspaceId: string, signal?: AbortSignal): Promise<Status[]> {
-  return apiRequest(base(workspaceId), { schema: z.array(statusSchema), signal })
+export function fetchStatuses(workspaceId: string): Promise<Status[]> {
+  return apiRequest(base(workspaceId), z.array(statusSchema))
 }
 
-export function createStatus(workspaceId: string, form: StatusForm): Promise<Status> {
-  return apiRequest(base(workspaceId), {
-    method: 'POST',
-    body: { name: form.name, color: form.color, category: form.category },
-    schema: statusSchema,
-  })
+export function createStatus(workspaceId: string, values: StatusValues): Promise<Status> {
+  return apiRequest(base(workspaceId), statusSchema, { method: 'POST', body: values })
 }
 
-export function updateStatus(workspaceId: string, statusId: string, changes: StatusChanges): Promise<Status> {
-  return apiRequest(`${base(workspaceId)}/${statusId}`, { method: 'PATCH', body: changes, schema: statusSchema })
+export function editStatus(workspaceId: string, id: string, values: StatusValues): Promise<Status> {
+  return apiRequest(one(workspaceId, id), statusSchema, { method: 'PATCH', body: values })
 }
 
-/** {@code moveTo} is where the issues of the status go; the server insists on it when there are any. */
-export function deleteStatus(workspaceId: string, statusId: string, moveTo: string | null): Promise<void> {
-  const query = moveTo === null ? '' : `?moveTo=${encodeURIComponent(moveTo)}`
-  return apiRequest(`${base(workspaceId)}/${statusId}${query}`, { method: 'DELETE', schema: z.undefined() })
+/** One place inside the category; answers every status in its new order. */
+export function moveStatus(workspaceId: string, id: string, direction: MoveDirection): Promise<Status[]> {
+  return apiRequest(`${one(workspaceId, id)}/move`, z.array(statusSchema), { method: 'POST', body: { direction } })
 }
 
-/** Sets the board order: every status ID of the workspace exactly once. */
-export function reorderStatuses(workspaceId: string, ids: readonly string[]): Promise<Status[]> {
-  return apiRequest(`${base(workspaceId)}/order`, { method: 'PUT', body: { ids }, schema: z.array(statusSchema) })
+/** A status that has issues is only deleted when they have somewhere to go. */
+export function deleteStatus(workspaceId: string, id: string, moveIssuesTo?: string): Promise<void> {
+  const query = moveIssuesTo === undefined ? '' : `?moveIssuesTo=${encodeURIComponent(moveIssuesTo)}`
+  return apiSend(one(workspaceId, id) + query, { method: 'DELETE' })
 }

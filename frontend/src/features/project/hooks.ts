@@ -1,56 +1,45 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { archiveProject, createProject, getProjectByKey, listProjects, restoreProject, updateProject } from './api'
-import type { ProjectForm } from './schemas'
+import { issuesQueryKey, overviewQueryKey } from '@/features/workspace'
+import { archiveProject, createProject, editProject, fetchProjects, restoreProject } from './api'
+import type { NewProject, Project, ProjectChanges } from './schemas'
 
-/** Every key contains the workspace ID, so projects of two workspaces never share a cache entry. */
-export const projectKeys = {
-  all: (workspaceId: string) => ['workspaces', workspaceId, 'projects'] as const,
-  list: (workspaceId: string, includeArchived: boolean) =>
-    [...projectKeys.all(workspaceId), 'list', includeArchived] as const,
-  byKey: (workspaceId: string, key: string) => [...projectKeys.all(workspaceId), 'key', key] as const,
+export const projectsQueryKey = (workspaceId: string) => ['workspaces', workspaceId, 'projects'] as const
+
+/** Every project of the workspace, archived ones included and last. */
+export function useProjects(workspaceId: string) {
+  return useQuery({ queryKey: projectsQueryKey(workspaceId), queryFn: () => fetchProjects(workspaceId) })
 }
 
-export function useProjects(workspaceId: string, includeArchived = false) {
-  return useQuery({
-    queryKey: projectKeys.list(workspaceId, includeArchived),
-    queryFn: ({ signal }) => listProjects(workspaceId, includeArchived, signal),
+/**
+ * The list holds the order and the sidebar's entries, the overview the counts, and issues show the project's name and
+ * whether it is archived: all are fetched again.
+ */
+function useProjectChange<T>(workspaceId: string, send: (input: T) => Promise<Project>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: send,
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: projectsQueryKey(workspaceId) }),
+        client.invalidateQueries({ queryKey: overviewQueryKey(workspaceId) }),
+        client.invalidateQueries({ queryKey: issuesQueryKey(workspaceId) }),
+      ])
+    },
   })
-}
-
-export function useProjectByKey(workspaceId: string, key: string) {
-  return useQuery({
-    queryKey: projectKeys.byKey(workspaceId, key),
-    queryFn: ({ signal }) => getProjectByKey(workspaceId, key, signal),
-    // A missing project will not appear by asking again.
-    retry: false,
-  })
-}
-
-function useRefreshProjects(workspaceId: string) {
-  const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: projectKeys.all(workspaceId) })
 }
 
 export function useCreateProject(workspaceId: string) {
-  const refresh = useRefreshProjects(workspaceId)
-  return useMutation({ mutationFn: (form: ProjectForm) => createProject(workspaceId, form), onSuccess: refresh })
+  return useProjectChange(workspaceId, (project: NewProject) => createProject(workspaceId, project))
 }
 
-export function useUpdateProject(workspaceId: string) {
-  const refresh = useRefreshProjects(workspaceId)
-  return useMutation({
-    mutationFn: ({ projectId, changes }: { projectId: string; changes: { name: string; description: string } }) =>
-      updateProject(workspaceId, projectId, changes),
-    onSuccess: refresh,
-  })
+export function useEditProject(workspaceId: string, key: string) {
+  return useProjectChange(workspaceId, (changes: ProjectChanges) => editProject(workspaceId, key, changes))
 }
 
 export function useArchiveProject(workspaceId: string) {
-  const refresh = useRefreshProjects(workspaceId)
-  return useMutation({ mutationFn: (projectId: string) => archiveProject(workspaceId, projectId), onSuccess: refresh })
+  return useProjectChange(workspaceId, (key: string) => archiveProject(workspaceId, key))
 }
 
 export function useRestoreProject(workspaceId: string) {
-  const refresh = useRefreshProjects(workspaceId)
-  return useMutation({ mutationFn: (projectId: string) => restoreProject(workspaceId, projectId), onSuccess: refresh })
+  return useProjectChange(workspaceId, (key: string) => restoreProject(workspaceId, key))
 }

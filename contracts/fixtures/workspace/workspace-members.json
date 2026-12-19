@@ -1,0 +1,16 @@
+[
+  {
+    "userId": "0193b0f2-0000-7000-8000-000000000001",
+    "displayName": "Ada Lovelace",
+    "email": "ada@example.com",
+    "role": "owner",
+    "joinedAt": "2026-12-13T10:00:00Z"
+  },
+  {
+    "userId": "0193b0f2-0000-7000-8000-000000000003",
+    "displayName": "Lena Hart",
+    "email": "lena@example.com",
+    "role": "member",
+    "joinedAt": "2026-12-17T09:30:00Z"
+  }
+]

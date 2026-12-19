@@ -1,106 +1,82 @@
-import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 import { z } from 'zod'
-import { prioritySchema, type Priority } from './schemas'
+import { PRIORITIES, type Priority } from '@constants/priority'
 
-/** Which issues to show. An empty list means "any" for that field. */
-export interface IssueFilters {
-  /** Project IDs. */
+/** The value of the assignee filter for issues that nobody has. */
+export const UNASSIGNED = 'none'
+
+/** What a list is narrowed to: several values of one filter widen it, several filters narrow it. */
+export type IssueFilterValues = {
+  /** Project keys. */
   projects: string[]
   /** Status IDs. */
   statuses: string[]
-  priorities: Priority[]
-  /** User IDs of members. */
+  /** Person IDs, or `UNASSIGNED`. */
   assignees: string[]
-  /** Also show issues nobody is assigned to (combined with {@link assignees} by "or"). */
-  unassigned: boolean
+  priorities: Priority[]
 }
 
-export const NO_FILTERS: IssueFilters = { projects: [], statuses: [], priorities: [], assignees: [], unassigned: false }
+export const NO_FILTERS: IssueFilterValues = { projects: [], statuses: [], assignees: [], priorities: [] }
 
-export function hasFilters(filters: IssueFilters): boolean {
-  return (
-    filters.projects.length > 0 ||
-    filters.statuses.length > 0 ||
-    filters.priorities.length > 0 ||
-    filters.assignees.length > 0 ||
-    filters.unassigned
-  )
-}
+/** Which issues a list is about: one's own, the whole workspace, or one project. */
+export type IssueScope = { page: 'mine' } | { page: 'all' } | { page: 'project'; projectKey: string }
 
-/**
- * The filters without the statuses that do not exist (any more) in the workspace: a status deleted since the
- * filter was saved must neither show as chosen nor be asked of the server. Returns the same object when nothing
- * had to go.
- */
-export function pruneStatuses(filters: IssueFilters, knownStatusIds: ReadonlySet<string>): IssueFilters {
-  const kept = filters.statuses.filter((id) => knownStatusIds.has(id))
-  return kept.length === filters.statuses.length ? filters : { ...filters, statuses: kept }
-}
-
-export type IssueView = 'board' | 'list'
-
-const filtersSchema = z.object({
-  // Filters saved before projects existed have no project list: they mean "every project".
-  projects: z.array(z.string()).default([]),
-  // Status IDs; one that no longer exists is dropped when the statuses are known (see pruneStatuses).
+const storedSchema = z.object({
+  projects: z.array(z.string()),
   statuses: z.array(z.string()),
-  priorities: z.array(prioritySchema),
   assignees: z.array(z.string()),
-  unassigned: z.boolean(),
+  priorities: z.array(z.enum(PRIORITIES)),
 })
 
-const persistedSchema = z.object({
-  view: z.enum(['board', 'list']),
-  filtersByWorkspace: z.record(z.string(), filtersSchema),
-  lastProjectByWorkspace: z.record(z.string(), z.string()).default({}),
-})
-
-interface IssueViewState {
-  view: IssueView
-  /** Filters are remembered per workspace, so switching workspaces does not carry them over. */
-  filtersByWorkspace: Record<string, IssueFilters>
-  /** The project the last issue was created in, per workspace: the create dialog starts there. */
-  lastProjectByWorkspace: Record<string, string>
-  setView: (view: IssueView) => void
-  setLastProject: (workspaceId: string, projectId: string) => void
-  setFilters: (workspaceId: string, filters: IssueFilters) => void
-  clearFilters: (workspaceId: string) => void
+export function isFiltered(filters: IssueFilterValues): boolean {
+  return Object.values(filters).some((values) => values.length > 0)
 }
 
-export const useIssueViewStore = create<IssueViewState>()(
-  persist(
-    (set) => ({
-      view: 'board',
-      filtersByWorkspace: {},
-      lastProjectByWorkspace: {},
-      setView: (view) => set({ view }),
-      setLastProject: (workspaceId, projectId) =>
-        set((state) => ({ lastProjectByWorkspace: { ...state.lastProjectByWorkspace, [workspaceId]: projectId } })),
-      setFilters: (workspaceId, filters) =>
-        set((state) => ({ filtersByWorkspace: { ...state.filtersByWorkspace, [workspaceId]: filters } })),
-      clearFilters: (workspaceId) =>
-        set((state) => {
-          const { [workspaceId]: _removed, ...rest } = state.filtersByWorkspace
-          return { filtersByWorkspace: rest }
-        }),
-    }),
-    {
-      name: 'orchestragent.issueView',
-      partialize: (state) => ({
-        view: state.view,
-        filtersByWorkspace: state.filtersByWorkspace,
-        lastProjectByWorkspace: state.lastProjectByWorkspace,
-      }),
-      // Whatever is in local storage may be old or hand-edited: only accept it when it has the expected shape.
-      merge: (persisted, current) => {
-        const parsed = persistedSchema.safeParse(persisted)
-        return parsed.success ? { ...current, ...parsed.data } : current
-      },
-    },
-  ),
-)
+/** The browser keeps the choice for each person, workspace and page. */
+export function filterKey(personId: string, workspaceId: string, scope: IssueScope): string {
+  const page = scope.page === 'project' ? `project.${scope.projectKey}` : scope.page
+  return `oa.issues.filters.${personId}.${workspaceId}.${page}`
+}
 
-export function useIssueFilters(workspaceId: string): IssueFilters {
-  return useIssueViewStore((state) => state.filtersByWorkspace[workspaceId] ?? NO_FILTERS)
+/** What was stored; nothing chosen when there is nothing, it is broken, or the storage cannot be read. */
+export function readFilters(key: string): IssueFilterValues {
+  try {
+    const parsed = storedSchema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'))
+    return parsed.success ? parsed.data : NO_FILTERS
+  } catch {
+    return NO_FILTERS
+  }
+}
+
+export function writeFilters(key: string, filters: IssueFilterValues): void {
+  try {
+    if (isFiltered(filters)) localStorage.setItem(key, JSON.stringify(filters))
+    else localStorage.removeItem(key)
+  } catch {
+    // Storage refused (private mode): the choice lasts until the page is left.
+  }
+}
+
+/** What can still be chosen: keys of active projects, statuses and members. */
+export type KnownValues = { projects: string[]; statuses: string[]; people: string[] }
+
+/** Without the projects, statuses and people that are gone since the filter was chosen. */
+export function dropUnknown(filters: IssueFilterValues, known: KnownValues): IssueFilterValues {
+  return {
+    projects: filters.projects.filter((key) => known.projects.includes(key)),
+    statuses: filters.statuses.filter((id) => known.statuses.includes(id)),
+    assignees: filters.assignees.filter((id) => id === UNASSIGNED || known.people.includes(id)),
+    priorities: filters.priorities,
+  }
+}
+
+/** The query of `GET /api/workspaces/{id}/issues`, starting with "?", or empty. A project page names its own project. */
+export function issueQuery(scope: IssueScope, filters: IssueFilterValues): string {
+  const query = new URLSearchParams()
+  if (scope.page === 'mine') query.set('mine', 'true')
+  for (const key of scope.page === 'project' ? [scope.projectKey] : filters.projects) query.append('project', key)
+  for (const id of filters.statuses) query.append('status', id)
+  for (const id of filters.assignees) query.append('assignee', id)
+  for (const priority of filters.priorities) query.append('priority', priority)
+  const text = query.toString()
+  return text === '' ? '' : `?${text}`
 }

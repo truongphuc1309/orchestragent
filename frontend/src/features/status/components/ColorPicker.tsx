@@ -1,45 +1,34 @@
-import { useId } from 'react'
-import { cn } from '@/shared/lib/utils'
-import { STATUS_PALETTE } from '../palette'
-import { STATUS_COLORS, type StatusColor } from '../schemas'
+import { StatusDot } from '@/shared/components/StatusDot'
+import { RadioGroup, RadioGroupItem } from '@/shared/ui/radio-group'
+import { COLORS } from '../palette'
+import { statusColorSchema, type StatusColor } from '../schemas'
 
-/** Radio buttons drawn as colour swatches: one colour of the palette is chosen. */
-export function ColorPicker({
-  value,
-  onChange,
-  label,
-}: {
-  value: StatusColor
-  onChange: (color: StatusColor) => void
-  label: string
-}) {
-  const name = useId()
+/**
+ * The nine colours as round swatches. A radio group: the arrow keys move, each colour has a name, and the chosen one is
+ * written out, so that the colour is not the only sign.
+ */
+export function ColorPicker({ value, onChange }: { value: StatusColor; onChange: (color: StatusColor) => void }) {
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-      <legend className="p-0 text-sm font-medium">{label}</legend>
-      <div className="flex flex-wrap gap-2">
-        {STATUS_COLORS.map((color) => (
-          <label key={color} className="relative cursor-pointer" title={STATUS_PALETTE[color].label}>
-            <input
-              type="radio"
-              name={name}
-              value={color}
-              checked={value === color}
-              onChange={() => onChange(color)}
-              aria-label={STATUS_PALETTE[color].label}
-              className="peer sr-only"
-            />
-            <span
-              aria-hidden
-              className={cn(
-                'block size-6 rounded-full border-2 border-transparent ring-offset-2 ring-offset-background',
-                STATUS_PALETTE[color].dot,
-                'peer-checked:ring-2 peer-checked:ring-ring peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
-              )}
+    <div className="flex flex-col gap-1.5">
+      <span id="status-color-label" className="text-xs font-semibold">
+        Colour: <span className="font-normal">{COLORS.find(({ color }) => color === value)?.label}</span>
+      </span>
+      <RadioGroup
+        aria-labelledby="status-color-label"
+        value={value}
+        onValueChange={(next) => onChange(statusColorSchema.parse(next))}
+        className="flex flex-wrap gap-3"
+      >
+        {COLORS.map(({ color, label, tone }) => (
+          <label key={color} title={label} className="relative flex cursor-pointer">
+            <RadioGroupItem value={color} aria-label={label} className="absolute inset-0 size-6 opacity-0" />
+            <StatusDot
+              tone={tone}
+              className="size-6 ring-offset-2 ring-offset-popover peer-focus-visible:outline-2 peer-focus-visible:outline-offset-5 peer-focus-visible:outline-ring peer-data-[state=checked]:ring-2 peer-data-[state=checked]:ring-primary"
             />
           </label>
         ))}
-      </div>
-    </fieldset>
+      </RadioGroup>
+    </div>
   )
 }

@@ -1,28 +1,32 @@
-import { z } from 'zod'
-import { apiRequest } from '@/shared/api/client'
-import { ApiError } from '@/shared/api/errors'
-import { userSchema, type User } from './schemas'
+import { apiRequest, apiSend } from '@/shared/api/client'
+import { isApiError } from '@/shared/api/errors'
+import { deviceRequestSchema, meSchema, type DeviceRequest, type Me } from './schemas'
 
-export function requestLoginCode(email: string): Promise<void> {
-  return apiRequest('/api/auth/code', { method: 'POST', body: { email }, schema: z.undefined() })
+export function fetchMe(): Promise<Me> {
+  return apiRequest('/api/me', meSchema)
 }
 
-export function verifyLoginCode(email: string, code: string): Promise<User> {
-  return apiRequest('/api/auth/verify', { method: 'POST', body: { email, code }, schema: userSchema })
-}
-
-/** The signed-in user, or null when there is no valid session. */
-export async function fetchMe(signal?: AbortSignal): Promise<User | null> {
+/** Ends this browser's session. A 401 means it had already ended, which is what the caller wants. */
+export async function signOut(): Promise<void> {
   try {
-    return await apiRequest('/api/me', { schema: userSchema, signal })
+    await apiSend('/api/auth/logout', { method: 'POST' })
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      return null
-    }
-    throw error
+    if (!isApiError(error, 401)) throw error
   }
 }
 
-export function logout(): Promise<void> {
-  return apiRequest('/api/auth/logout', { method: 'POST', schema: z.undefined() })
+function devicePath(userCode: string): string {
+  return `/api/auth/device/${encodeURIComponent(userCode)}`
+}
+
+export function fetchDeviceRequest(userCode: string): Promise<DeviceRequest> {
+  return apiRequest(devicePath(userCode), deviceRequestSchema)
+}
+
+export function approveDeviceRequest(userCode: string): Promise<void> {
+  return apiSend(`${devicePath(userCode)}/approve`, { method: 'POST' })
+}
+
+export function denyDeviceRequest(userCode: string): Promise<void> {
+  return apiSend(`${devicePath(userCode)}/deny`, { method: 'POST' })
 }

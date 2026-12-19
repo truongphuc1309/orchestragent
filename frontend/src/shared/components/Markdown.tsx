@@ -4,10 +4,19 @@ import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 import { cn } from '@/shared/lib/utils'
 
-/** Opens outside the app and tells the other page nothing about this one. */
+/**
+ * Opens outside the app and tells the other page nothing about this one. A dangerous address arrives here empty (dropped by
+ * react-markdown): only the text stays, because an empty address would open this page again.
+ */
 function SafeLink({ href, children }: { href?: string; children?: ReactNode }) {
+  if (href === undefined || href === '') return <>{children}</>
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer">
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="rounded-sm text-primary underline outline-none focus-visible:outline-2 focus-visible:outline-ring"
+    >
       {children}
     </a>
   )
@@ -20,8 +29,7 @@ function SafeLink({ href, children }: { href?: string; children?: ReactNode }) {
  */
 const COMPONENTS: Components = {
   a: ({ href, children }) => <SafeLink href={href}>{children}</SafeLink>,
-  img: ({ src, alt }) =>
-    typeof src === 'string' && src !== '' ? <SafeLink href={src}>{alt !== undefined && alt !== '' ? alt : src}</SafeLink> : null,
+  img: ({ src, alt }) => <SafeLink href={src}>{alt !== undefined && alt !== '' ? alt : src}</SafeLink>,
   h1: ({ children }) => <h3 className="m-0 text-base font-semibold">{children}</h3>,
   h2: ({ children }) => <h3 className="m-0 text-base font-semibold">{children}</h3>,
   h3: ({ children }) => <h4 className="m-0 text-sm font-semibold">{children}</h4>,
@@ -47,23 +55,23 @@ const COMPONENTS: Components = {
   ),
   hr: () => <hr className="my-1 border-border" />,
   pre: ({ children }) => (
-    <pre className="m-0 overflow-x-auto rounded-md border bg-muted p-2 text-xs [&>code]:rounded-none [&>code]:bg-transparent [&>code]:p-0">
+    <pre className="relative m-0 overflow-x-auto rounded-md border bg-secondary p-2 text-xs [&>code]:rounded-none [&>code]:bg-transparent [&>code]:p-0">
       {children}
     </pre>
   ),
-  code: ({ children, className }) => <code className={cn('rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]', className)}>{children}</code>,
+  code: ({ children, className }) => <code className={cn('rounded-sm bg-secondary px-1 py-0.5 font-mono text-[0.9em]', className)}>{children}</code>,
   table: ({ children }) => (
     <div className="relative overflow-x-auto">
       <table className="w-full border-collapse text-left">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="border bg-muted px-2 py-1 font-semibold">{children}</th>,
+  th: ({ children }) => <th className="border bg-secondary px-2 py-1 font-semibold">{children}</th>,
   td: ({ children }) => <td className="border px-2 py-1">{children}</td>,
 }
 
 /**
  * Renders markdown (GitHub flavour: tables, task lists, strikethrough; a single line break stays a line break, as
- * it did before text was markdown). Raw HTML in the text is shown as text, never run, and only safe link addresses
+ * people expect from a text box). Raw HTML in the text is shown as text, never run, and only safe link addresses
  * (http, https, mailto and relative ones) are kept.
  */
 export function Markdown({ children, className }: { children: string; className?: string }) {

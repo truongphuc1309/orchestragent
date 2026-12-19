@@ -1,56 +1,77 @@
 import { Navigate, type RouteObject } from 'react-router'
-import { AuthGuard } from '@/features/auth/components/AuthGuard'
-import { LoginPage } from '@/features/auth/pages/LoginPage'
-import { AgentsPage } from '@/features/agent/pages/AgentsPage'
-import { RuntimesPage } from '@/features/agent/pages/RuntimesPage'
-import { InboxPage } from '@/features/inbox/pages/InboxPage'
-import { IssueDetailPage } from '@/features/issue/pages/IssueDetailPage'
-import { IssuesPage } from '@/features/issue/pages/IssuesPage'
-import { ProfilePage } from '@/features/profile/pages/ProfilePage'
-import { ProjectIssuesPage } from '@/features/project/pages/ProjectIssuesPage'
-import { ProjectsPage } from '@/features/project/pages/ProjectsPage'
-import { StatusesPage } from '@/features/status/pages/StatusesPage'
-import { TokensPage } from '@/features/tokens/pages/TokensPage'
-import { UsagePage } from '@/features/usage/pages/UsagePage'
-import { AcceptInvitationPage } from '@/features/workspace/pages/AcceptInvitationPage'
-import { MembersPage } from '@/features/workspace/pages/MembersPage'
-import { OnboardingPage } from '@/features/workspace/pages/OnboardingPage'
-import { RootRedirectPage } from '@/features/workspace/pages/RootRedirectPage'
-import { WorkspaceLayout } from '@/features/workspace/pages/WorkspaceLayout'
-import { NotFoundPage } from './NotFoundPage'
-import { RouteErrorPage } from './RouteErrorPage'
+import { DeviceApprovalPage } from '@/pages/auth/DeviceApprovalPage'
+import { SignInPage } from '@/pages/auth/SignInPage'
+import { NotFoundPage } from '@/pages/error/NotFoundPage'
+import { InvitationPage } from '@/pages/invitations/InvitationPage'
+import { AllIssuesPage } from '@/pages/issues/AllIssuesPage'
+import { IssuePage } from '@/pages/issues/IssuePage'
+import { MyIssuesPage } from '@/pages/issues/MyIssuesPage'
+import { MachinesPage } from '@/pages/machines/MachinesPage'
+import { OnboardingPage } from '@/pages/onboarding/OnboardingPage'
+import { ProjectPage } from '@/pages/projects/ProjectPage'
+import { ProjectsPage } from '@/pages/projects/ProjectsPage'
+import { InformationPage } from '@/pages/settings/InformationPage'
+import { MembersPage } from '@/pages/settings/MembersPage'
+import { ProfilePage } from '@/pages/settings/ProfilePage'
+import { StatusesPage } from '@/pages/settings/StatusesPage'
+import { HOME_PAGE } from '@/features/workspace'
+import { SettingsLayout } from '@/shared/layouts/SettingsLayout'
+import { LastWorkspaceRedirect } from './layouts/LastWorkspaceRedirect'
+import { RequireAuth } from './layouts/RequireAuth'
+import { WorkspaceLayout } from './layouts/WorkspaceLayout'
 
-/** Kept separate from the router instance so tests can mount it in a memory router. */
+/**
+ * The route tree (design D11). Pages behind `RequireAuth` need a signed-in person. The root, `/profile` and
+ * `/computers` lead to the workspace opened last (or onboarding). The component gallery exists only in development
+ * builds: `import.meta.env.DEV` is false in `vite build`, so the route and its lazy chunk are left out of production.
+ */
 export const routes: RouteObject[] = [
-  { path: '/login', element: <LoginPage />, errorElement: <RouteErrorPage /> },
+  { path: '/sign-in', element: <SignInPage /> },
   {
-    element: <AuthGuard />,
-    errorElement: <RouteErrorPage />,
+    element: <RequireAuth />,
     children: [
-      { path: '/', element: <RootRedirectPage /> },
+      { path: '/', element: <LastWorkspaceRedirect /> },
+      { path: '/profile', element: <LastWorkspaceRedirect page="settings/profile" /> },
+      { path: '/computers', element: <LastWorkspaceRedirect page="machines" /> },
       { path: '/onboarding', element: <OnboardingPage /> },
-      { path: '/invitations/:invitationId', element: <AcceptInvitationPage /> },
+      { path: '/invitations/:invitationId', element: <InvitationPage /> },
+      { path: '/device', element: <DeviceApprovalPage /> },
       {
-        path: '/w/:slug',
+        path: '/w/:key',
         element: <WorkspaceLayout />,
         children: [
-          { index: true, element: <Navigate to="issues" replace /> },
-          { path: 'inbox', element: <InboxPage /> },
-          { path: 'issues', element: <IssuesPage /> },
-          { path: 'issues/:issueKey', element: <IssueDetailPage /> },
+          { index: true, element: <Navigate replace to={HOME_PAGE} /> },
+          { path: HOME_PAGE, element: <MyIssuesPage /> },
+          { path: 'issues', element: <AllIssuesPage /> },
+          { path: 'issues/:issueKey', element: <IssuePage /> },
           { path: 'projects', element: <ProjectsPage /> },
-          { path: 'projects/:projectKey', element: <ProjectIssuesPage /> },
-          { path: 'agents', element: <AgentsPage /> },
-          { path: 'runtimes', element: <RuntimesPage /> },
-          { path: 'usage', element: <UsagePage /> },
-          { path: 'settings', element: <Navigate to="members" replace /> },
-          { path: 'settings/members', element: <MembersPage /> },
-          { path: 'settings/statuses', element: <StatusesPage /> },
-          { path: 'settings/tokens', element: <TokensPage /> },
-          { path: 'settings/profile', element: <ProfilePage /> },
+          { path: 'projects/:projectKey', element: <ProjectPage /> },
+          { path: 'machines', element: <MachinesPage /> },
+          {
+            path: 'settings',
+            element: <SettingsLayout />,
+            children: [
+              { index: true, element: <Navigate replace to="information" /> },
+              { path: 'information', element: <InformationPage /> },
+              { path: 'members', element: <MembersPage /> },
+              { path: 'statuses', element: <StatusesPage /> },
+              { path: 'profile', element: <ProfilePage /> },
+            ],
+          },
         ],
       },
     ],
   },
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: '/dev/components',
+          lazy: async () => {
+            const { ComponentsPage } = await import('@/pages/dev/ComponentsPage')
+            return { Component: ComponentsPage }
+          },
+        },
+      ]
+    : []),
   { path: '*', element: <NotFoundPage /> },
 ]

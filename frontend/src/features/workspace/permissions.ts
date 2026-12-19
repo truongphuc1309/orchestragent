@@ -1,42 +1,49 @@
 import type { Role } from './schemas'
 
-/**
- * Mirrors the rules of the backend (MemberPolicy) so the UI only offers actions that will be accepted. The
- * server enforces the same rules; this file only decides what to show.
- *
- * One rule underlies everything: an owner can manage anyone, an admin can manage members only, and a member
- * cannot manage anyone (except leaving).
+/*
+ * Who may do what in a workspace. The truth is the backend's `MemberPolicy`
+ * (domain/workspace/policy/MemberPolicy.java); this copy only decides what the page offers, and must say the same:
+ * its test holds the same hand-written truth tables as `MemberPolicyTest`.
  */
-const RANK: Record<Role, number> = { owner: 0, admin: 1, member: 2 }
 
-const atLeast = (role: Role, other: Role) => RANK[role] <= RANK[other]
-const outranks = (role: Role, other: Role) => RANK[role] < RANK[other]
-
-export function canInvite(actor: Role, invitedRole: Role): boolean {
-  return atLeast(actor, 'admin') && (actor === 'owner' || invitedRole !== 'owner')
+/** Change the role of, or remove, someone with this role. */
+export function canManage(actor: Role, target: Role): boolean {
+  if (actor === 'owner') return true
+  return actor === 'admin' && target === 'member'
 }
 
-export function canChangeRole(actor: Role, targetCurrent: Role, newRole: Role): boolean {
-  if (!atLeast(actor, 'admin')) {
-    return false
-  }
-  return actor === 'owner' || (outranks(actor, targetCurrent) && newRole !== 'owner')
+/** Give someone this role. */
+export function canGrant(actor: Role, role: Role): boolean {
+  if (actor === 'owner') return true
+  return actor === 'admin' && role === 'member'
 }
 
-export function canRemove(actor: Role, target: Role, removingSelf: boolean): boolean {
-  if (removingSelf) {
-    return true
-  }
-  return atLeast(actor, 'admin') && (actor === 'owner' || outranks(actor, target))
+/** Change someone's role from `from` to `to`. */
+export function canChangeRole(actor: Role, from: Role, to: Role): boolean {
+  return canManage(actor, from) && canGrant(actor, to)
 }
 
+export function canRemove(actor: Role, target: Role): boolean {
+  return canManage(actor, target)
+}
+
+/** Invite someone with this role (never as owner). */
+export function canInvite(actor: Role, role: Role): boolean {
+  return role !== 'owner' && actor !== 'member' && canGrant(actor, role)
+}
+
+/** See, resend and revoke pending invitations. */
 export function canManageInvitations(actor: Role): boolean {
-  return atLeast(actor, 'admin')
+  return actor !== 'member'
 }
 
-/** Statuses are a setting of the workspace: only admins and owners add, change, order and delete them. */
-export function canManageStatuses(actor: Role): boolean {
-  return atLeast(actor, 'admin')
+/** Rename the workspace and change its picture. */
+export function canEditWorkspace(actor: Role): boolean {
+  return actor !== 'member'
 }
 
-export const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member' }
+const LABELS: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member' }
+
+export function roleLabel(role: Role): string {
+  return LABELS[role]
+}

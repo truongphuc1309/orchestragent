@@ -1,13 +1,24 @@
 {
   "compilerOptions": {
     "target": "ES2023",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
     "module": "ESNext",
-    "moduleResolution": "Bundler",
+    "moduleResolution": "bundler",
     "strict": true,
-    "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true
   },
-  "include": ["*.ts", "support", "tests"]
+  "include": [
+    "playwright.config.ts",
+    "tests/**/*.ts",
+    "support/**/*.ts"
+  ]
 }

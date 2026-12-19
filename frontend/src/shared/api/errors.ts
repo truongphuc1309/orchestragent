@@ -1,43 +1,70 @@
 import { z } from 'zod'
 
-/** RFC 7807 problem details as produced by the backend. Every field is optional on purpose. */
-export const problemSchema = z.object({
-  title: z.string().optional(),
-  detail: z.string().optional(),
-  status: z.number().optional(),
+/** The parts of an RFC 7807 problem body the app reads. `code` is the server's machine-readable reason. */
+const problemSchema = z.object({
   code: z.string().optional(),
-  retryAfterSeconds: z.number().optional(),
+  detail: z.string().optional(),
+  title: z.string().optional(),
 })
 
-export type Problem = z.infer<typeof problemSchema>
+type ApiErrorInit = {
+  status: number
+  code?: string | null
+  detail?: string | null
+  retryAfterSeconds?: number | null
+}
 
-/** The server answered with an error status. */
+/**
+ * A failed API call. `status` is the HTTP status (0 when the server could not be reached), `code` the `code` of
+ * the problem body ("auth.token_expired", "device.not_found"...) or null.
+ */
 export class ApiError extends Error {
   readonly status: number
-  readonly code: string | undefined
-  readonly retryAfterSeconds: number | undefined
+  readonly code: string | null
+  readonly detail: string | null
+  /** Seconds from the Retry-After header, when the server sent one. */
+  readonly retryAfterSeconds: number | null
 
-  constructor(status: number, message: string, problem: Problem = {}) {
-    super(message)
+  constructor({ status, code = null, detail = null, retryAfterSeconds = null }: ApiErrorInit) {
+    super(detail ?? code ?? `Request failed with status ${status}`)
     this.name = 'ApiError'
     this.status = status
-    this.code = problem.code
-    this.retryAfterSeconds = problem.retryAfterSeconds
+    this.code = code
+    this.detail = detail
+    this.retryAfterSeconds = retryAfterSeconds
+  }
+
+  /** Temporary trouble (server unavailable, network down): try again later. Never a reason to sign out. */
+  get retryable(): boolean {
+    return this.status === 0 || this.status === 503
   }
 }
 
-/** The server answered successfully, but the body did not match the expected schema. */
-export class UnexpectedResponseError extends Error {
-  readonly path: string
-
-  constructor(path: string, issues: string) {
-    super(`Unexpected response from ${path}: ${issues}`)
-    this.name = 'UnexpectedResponseError'
-    this.path = path
-  }
+/** True when `error` is an ApiError with this status (and this code, when given). */
+export function isApiError(error: unknown, status: number, code?: string): error is ApiError {
+  return error instanceof ApiError && error.status === status && (code === undefined || error.code === code)
 }
 
-/** A message that is safe to show to the user: the server's explanation for API errors, else the fallback. */
-export function messageOf(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback
+/** Builds the ApiError of a failed response from its problem body, whatever shape the body has. */
+export async function errorFromResponse(response: Response): Promise<ApiError> {
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    body = null
+  }
+  const parsed = problemSchema.safeParse(body)
+  const problem = parsed.success ? parsed.data : {}
+  return new ApiError({
+    status: response.status,
+    code: problem.code ?? null,
+    detail: problem.detail ?? problem.title ?? null,
+    retryAfterSeconds: retryAfter(response.headers.get('Retry-After')),
+  })
+}
+
+function retryAfter(value: string | null): number | null {
+  if (value === null || value.trim() === '') return null
+  const seconds = Number(value)
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null
 }

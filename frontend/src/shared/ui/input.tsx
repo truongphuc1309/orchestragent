@@ -1,19 +1,27 @@
-import * as React from "react"
-import { cn } from "@/shared/lib/utils"
+import { cva, type VariantProps } from 'class-variance-authority'
+import type * as React from 'react'
+import { cn } from '@/shared/lib/utils'
 
-/** Jira-style text field: 1px grey border, subtle grey background on hover, blue 2px ring on focus. */
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
-  return (
-    <input
-      type={type}
-      data-slot="input"
-      className={cn(
-        "h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 py-1 text-sm transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground hover:bg-muted focus-visible:border-ring focus-visible:bg-background focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive",
-        className
-      )}
-      {...props}
-    />
-  )
+/** Shared look of text fields and select triggers: 1 px input border, 2 px ring on focus, red ring when invalid. */
+const fieldVariants = cva(
+  'flex w-full min-w-0 items-center gap-1.5 rounded-sm border border-input bg-background text-left text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive disabled:cursor-not-allowed disabled:border-border disabled:bg-secondary disabled:text-muted-foreground',
+  {
+    variants: {
+      fieldSize: {
+        default: 'h-8 px-2 text-sm',
+        sm: 'h-6 px-1.5 text-xs',
+        lg: 'h-10 px-2 text-sm',
+      },
+    },
+    defaultVariants: { fieldSize: 'default' },
+  },
+)
+
+type InputProps = React.ComponentProps<'input'> & VariantProps<typeof fieldVariants>
+
+function Input({ className, type = 'text', fieldSize, ...props }: InputProps) {
+  return <input type={type} data-slot="input" className={cn(fieldVariants({ fieldSize }), className)} {...props} />
 }
 
-export { Input }
+export { Input, fieldVariants }
+export type { InputProps }

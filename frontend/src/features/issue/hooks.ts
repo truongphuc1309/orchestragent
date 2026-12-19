@@ -1,179 +1,134 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  addComment,
-  assignIssue,
-  createIssue,
-  deleteAttachment,
-  deleteIssue,
-  getIssueByKey,
-  listAttachments,
-  listComments,
-  listIssues,
-  moveIssue,
-  stageCommentAttachment,
-  updateIssue,
-  uploadAttachment,
-  type IssueChanges,
-} from './api'
-import { applyMove } from './board'
-import type { IssueFilters } from './filters'
-import { statusKeys } from '@/features/status/keys'
-import type { Status } from '@/features/status/schemas'
-import type { AssigneeRef, Issue, IssueList, MoveTarget, NewIssue } from './schemas'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import { useMe } from '@/features/auth'
+import { projectsQueryKey, useProjects, type Project } from '@/features/project'
+import { statusesQueryKey, useStatuses, type Status } from '@/features/status'
+import { issuesQueryKey, overviewQueryKey, useMembers, type Member } from '@/features/workspace'
+import { failureMessage } from '@/shared/api/failureMessage'
+import { createIssue, deleteIssue, editIssue, fetchIssue, fetchIssues } from './api'
+import { readFilters, writeFilters, type IssueFilterValues, type IssueScope } from './filters'
+import type { IssueChanges, NewIssue } from './schemas'
 
-/** Every key contains the workspace ID, so issues of two workspaces never share cache entries. */
-export const issueKeys = {
-  all: (workspaceId: string) => ['workspaces', workspaceId, 'issues'] as const,
-  list: (workspaceId: string, filters: IssueFilters) => [...issueKeys.all(workspaceId), 'list', filters] as const,
-  details: (workspaceId: string) => [...issueKeys.all(workspaceId), 'detail'] as const,
-  lists: (workspaceId: string) => [...issueKeys.all(workspaceId), 'list'] as const,
-  detail: (workspaceId: string, key: string | null) => [...issueKeys.all(workspaceId), 'detail', key] as const,
-  comments: (workspaceId: string, issueId: string) => [...issueKeys.all(workspaceId), 'comments', issueId] as const,
-  /** The files of every issue: what an {@code issue.updated} event refreshes (a file was added or removed). */
-  allAttachments: (workspaceId: string) => [...issueKeys.all(workspaceId), 'attachments'] as const,
-  attachments: (workspaceId: string, issueId: string) => [...issueKeys.allAttachments(workspaceId), issueId] as const,
-}
+const listsQueryKey = (workspaceId: string) => [...issuesQueryKey(workspaceId), 'list'] as const
+const detailQueryKey = (workspaceId: string, key: string) => [...issuesQueryKey(workspaceId), 'detail', key] as const
 
-/** {@code enabled} is false while something the request depends on (the statuses of the filter) is not known yet. */
-export function useIssues(workspaceId: string, filters: IssueFilters, enabled = true) {
+/** One list. While other filters load, the list before them stays (`isPlaceholderData`). */
+export function useIssues(workspaceId: string, scope: IssueScope, filters: IssueFilterValues, enabled: boolean) {
   return useQuery({
-    queryKey: issueKeys.list(workspaceId, filters),
-    queryFn: ({ signal }) => listIssues(workspaceId, filters, signal),
+    queryKey: [...listsQueryKey(workspaceId), scope, filters],
+    queryFn: () => fetchIssues(workspaceId, scope, filters),
+    placeholderData: keepPreviousData,
     enabled,
   })
 }
 
-/** {@code key} (WEB-12) is null when the URL does not hold a valid issue key; nothing is requested then. */
-export function useIssue(workspaceId: string, key: string | null) {
-  return useQuery({
-    queryKey: issueKeys.detail(workspaceId, key),
-    queryFn: ({ signal }) => getIssueByKey(workspaceId, key ?? '', signal),
-    enabled: key !== null,
-    // A missing issue will not appear by asking again.
-    retry: false,
-  })
+export function useIssue(workspaceId: string, key: string) {
+  return useQuery({ queryKey: detailQueryKey(workspaceId, key), queryFn: () => fetchIssue(workspaceId, key) })
+}
+
+/** The counts that a change of an issue also changes: of projects, of statuses, and of open issues in the overview. */
+function refreshCounts(client: QueryClient, workspaceId: string) {
+  return [projectsQueryKey(workspaceId), statusesQueryKey(workspaceId), overviewQueryKey(workspaceId)].map((queryKey) =>
+    client.invalidateQueries({ queryKey }),
+  )
+}
+
+async function refresh(client: QueryClient, workspaceId: string) {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: issuesQueryKey(workspaceId) }),
+    ...refreshCounts(client, workspaceId),
+  ])
 }
 
 export function useCreateIssue(workspaceId: string) {
-  const queryClient = useQueryClient()
+  const client = useQueryClient()
   return useMutation({
     mutationFn: (issue: NewIssue) => createIssue(workspaceId, issue),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.lists(workspaceId) }),
+    onSuccess: () => void refresh(client, workspaceId),
   })
 }
 
-/** After the server confirms an edit: show the fresh issue on its page and refresh the lists. */
-function useSyncIssue(workspaceId: string) {
-  const queryClient = useQueryClient()
-  return (issue: Issue) => {
-    queryClient.setQueryData(issueKeys.detail(workspaceId, issue.key), issue)
-    return queryClient.invalidateQueries({ queryKey: issueKeys.lists(workspaceId) })
+/**
+ * Changes one issue from a row or its page. Nothing is shown before the server has it: a refused change leaves the old
+ * value, with a message that says why. `change` answers whether it was saved, after the new values have been fetched.
+ */
+export function useEditIssue(workspaceId: string, key: string) {
+  const client = useQueryClient()
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: (changes: IssueChanges) => editIssue(workspaceId, key, changes),
+    onSuccess: () => refresh(client, workspaceId),
+  })
+  async function change(changes: IssueChanges): Promise<boolean> {
+    try {
+      await mutateAsync(changes)
+      return true
+    } catch (error) {
+      toast.error(failureMessage(error, `Could not change ${key}. Try again.`))
+      return false
+    }
   }
+  return { change, pending: isPending }
 }
 
-export function useUpdateIssue(workspaceId: string) {
-  const sync = useSyncIssue(workspaceId)
-  return useMutation({
-    mutationFn: ({ issueId, changes }: { issueId: string; changes: IssueChanges }) =>
-      updateIssue(workspaceId, issueId, changes),
-    onSuccess: sync,
-  })
-}
-
-export function useAssignIssue(workspaceId: string) {
-  const sync = useSyncIssue(workspaceId)
-  return useMutation({
-    mutationFn: ({ issueId, assignee }: { issueId: string; assignee: AssigneeRef | null }) =>
-      assignIssue(workspaceId, issueId, assignee),
-    onSuccess: sync,
-  })
-}
-
-/**
- * Dragging on the board feels instant: the card moves in every cached list at once, and the server's answer
- * (or an error, which puts everything back) arrives afterwards.
- */
-export function useMoveIssue(workspaceId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ issueId, target }: { issueId: string; target: MoveTarget }) => moveIssue(workspaceId, issueId, target),
-    onMutate: async ({ issueId, target }) => {
-      await queryClient.cancelQueries({ queryKey: issueKeys.lists(workspaceId) })
-      const before = queryClient.getQueriesData<IssueList>({ queryKey: issueKeys.lists(workspaceId) })
-      // The board is only shown once the statuses are loaded, so they are in the cache; they name the new status.
-      const statuses = queryClient.getQueryData<Status[]>(statusKeys.all(workspaceId)) ?? []
-      queryClient.setQueriesData<IssueList>({ queryKey: issueKeys.lists(workspaceId) }, (list) =>
-        list === undefined ? list : { ...list, items: applyMove(list.items, issueId, target, statuses) },
-      )
-      return { before }
-    },
-    onError: (_error, _variables, context) => {
-      context?.before.forEach(([key, data]) => queryClient.setQueryData(key, data))
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: issueKeys.all(workspaceId) }),
-  })
-}
-
+/** The page of the deleted issue is still open when this ends, so its own query is left alone and only marked as old. */
 export function useDeleteIssue(workspaceId: string) {
-  const queryClient = useQueryClient()
+  const client = useQueryClient()
   return useMutation({
-    mutationFn: (issueId: string) => deleteIssue(workspaceId, issueId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.lists(workspaceId) }),
+    mutationFn: (key: string) => deleteIssue(workspaceId, key),
+    onSuccess: async (_, key) => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: detailQueryKey(workspaceId, key), refetchType: 'none' }),
+        client.invalidateQueries({ queryKey: listsQueryKey(workspaceId) }),
+        ...refreshCounts(client, workspaceId),
+      ])
+    },
   })
 }
 
-export function useComments(workspaceId: string, issueId: string) {
-  return useQuery({
-    queryKey: issueKeys.comments(workspaceId, issueId),
-    queryFn: ({ signal }) => listComments(workspaceId, issueId, signal),
-  })
+/** The filters kept in this browser under `key`, read once: mount the list again for another key. */
+export function useStoredFilters(key: string): [IssueFilterValues, (filters: IssueFilterValues) => void] {
+  const [filters, setFilters] = useState(() => readFilters(key))
+  return [
+    filters,
+    (next) => {
+      setFilters(next)
+      writeFilters(key, next)
+    },
+  ]
 }
 
-export function useAddComment(workspaceId: string, issueId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ body, attachmentIds }: { body: string; attachmentIds: readonly string[] }) =>
-      addComment(workspaceId, issueId, body, attachmentIds),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.comments(workspaceId, issueId) }),
-  })
+/** What the fields of an issue offer. */
+export type IssueChoices = {
+  /** Active ones only: an issue cannot be created in an archived project. */
+  projects: Project[]
+  statuses: Status[]
+  members: Member[]
+  /** The signed-in person, for "Assign to me". */
+  meId: string
 }
 
-/** The files attached to the issue itself. */
-export function useAttachments(workspaceId: string, issueId: string) {
-  return useQuery({
-    queryKey: issueKeys.attachments(workspaceId, issueId),
-    queryFn: ({ signal }) => listAttachments(workspaceId, issueId, signal),
-  })
-}
-
-export function useUploadAttachment(workspaceId: string, issueId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (file: File) => uploadAttachment(workspaceId, issueId, file),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.attachments(workspaceId, issueId) }),
-  })
-}
-
-/** A file of the issue or of one of its comments: both lists are fetched again. */
-export function useDeleteAttachment(workspaceId: string, issueId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (attachmentId: string) => deleteAttachment(workspaceId, issueId, attachmentId),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: issueKeys.attachments(workspaceId, issueId) }),
-        queryClient.invalidateQueries({ queryKey: issueKeys.comments(workspaceId, issueId) }),
-      ]),
-  })
-}
-
-/**
- * Staging a file for a comment that is not written yet, and taking it out again. The server's lists do not show
- * a staged file, so nothing is refreshed.
- */
-export function useStagedAttachments(workspaceId: string, issueId: string) {
+/** The choices once all of them are there; `error` is the first thing that could not be loaded. */
+export function useIssueChoices(workspaceId: string) {
+  const projects = useProjects(workspaceId)
+  const statuses = useStatuses(workspaceId)
+  const members = useMembers(workspaceId)
+  const me = useMe()
+  const choices = useMemo<IssueChoices | undefined>(() => {
+    if (projects.data === undefined || statuses.data === undefined || members.data === undefined || me.data === undefined) {
+      return undefined
+    }
+    return {
+      projects: projects.data.filter((project) => !project.archived),
+      statuses: statuses.data,
+      members: members.data,
+      meId: me.data.id,
+    }
+  }, [projects.data, statuses.data, members.data, me.data])
+  const queries = [projects, statuses, members, me]
   return {
-    stage: (file: File) => stageCommentAttachment(workspaceId, issueId, file),
-    discard: (attachmentId: string) => deleteAttachment(workspaceId, issueId, attachmentId),
+    choices,
+    error: choices === undefined ? (queries.find((query) => query.isError)?.error ?? null) : null,
+    retry: () => queries.filter((query) => query.isError).forEach((query) => void query.refetch()),
   }
 }

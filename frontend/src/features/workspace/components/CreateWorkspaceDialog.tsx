@@ -1,23 +1,34 @@
 import { useNavigate } from 'react-router'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
-import { CreateWorkspaceFormView } from './CreateWorkspaceForm'
+import { Button } from '@/shared/ui/button'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import { homePath } from '../key'
+import { CreateWorkspaceForm } from './CreateWorkspaceForm'
 
+/** "Create workspace" from the switcher: the onboarding form in a dialog; the new workspace opens at once. */
 export function CreateWorkspaceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const navigate = useNavigate()
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create a workspace</DialogTitle>
-          <DialogDescription>A workspace is where your team and its agents work on the same issues.</DialogDescription>
+          <DialogTitle>Create workspace</DialogTitle>
+          <DialogDescription>A workspace is where your team, projects, issues and agents live.</DialogDescription>
         </DialogHeader>
-        <CreateWorkspaceFormView
-          onCreated={(workspace) => {
-            onOpenChange(false)
-            void navigate(`/w/${workspace.slug}`)
-          }}
-        />
+        <DialogBody>
+          {open && (
+            <CreateWorkspaceForm
+              onCreated={(workspace) => {
+                onOpenChange(false)
+                void navigate(homePath(workspace.key))
+              }}
+              extra={
+                <Button type="button" onClick={() => onOpenChange(false)}>
+                  Cancel
+                </Button>
+              }
+            />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   )

@@ -1,38 +1,32 @@
-import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { meQueryKey } from '@/features/auth/hooks'
-import type { User } from '@/features/auth/schemas'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { meQueryKey, type Me } from '@/features/auth'
 import { removeAvatar, updateProfile, uploadAvatar } from './api'
-import type { ProfileForm } from './schemas'
 
 /**
- * The new profile replaces the cached user at once (menu, profile page). Workspace data shows names and pictures
- * too (members, issues, comments), so it is fetched again.
+ * A change of the signed-in person's profile. The answer replaces the one cached copy of the person, so the account
+ * menu follows without a reload. Changes run one after the other (`scope`): each answer holds the whole profile, and an
+ * older one arriving last would bring back what the newer one changed.
  */
-function profileChanged(queryClient: QueryClient, user: User) {
-  queryClient.setQueryData(meQueryKey, user)
-  void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+function useProfileMutation<T>(send: (input: T) => Promise<Me>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: send,
+    scope: { id: 'profile' },
+    onSuccess: async (me) => {
+      await queryClient.cancelQueries({ queryKey: meQueryKey, exact: true })
+      queryClient.setQueryData(meQueryKey, me)
+    },
+  })
 }
 
 export function useUpdateProfile() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (changes: ProfileForm) => updateProfile(changes),
-    onSuccess: (user) => profileChanged(queryClient, user),
-  })
+  return useProfileMutation(updateProfile)
 }
 
 export function useUploadAvatar() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (file: File) => uploadAvatar(file),
-    onSuccess: (user) => profileChanged(queryClient, user),
-  })
+  return useProfileMutation(uploadAvatar)
 }
 
 export function useRemoveAvatar() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: removeAvatar,
-    onSuccess: (user) => profileChanged(queryClient, user),
-  })
+  return useProfileMutation<void>(removeAvatar)
 }

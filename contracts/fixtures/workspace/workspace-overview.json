@@ -1,0 +1,14 @@
+{
+  "members": 3,
+  "pendingInvitations": 1,
+  "projects": 2,
+  "openIssues": 14,
+  "agents": 4,
+  "machinesOnline": 5,
+  "owners": [
+    {
+      "id": "0193b0f2-0000-7000-8000-000000000001",
+      "displayName": "Ada Lovelace"
+    }
+  ]
+}

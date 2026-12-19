@@ -14,6 +14,49 @@ progress back in real time, and moves the issue to review.
 - Daemon: plain Java (picocli), pluggable providers loaded with `java.util.ServiceLoader`.
 - Base package: `com.orchestragent`.
 
+## v2 rebuild (branch `rebuild`): these rules win over the v1 sections below
+
+The app is being rewritten from scratch on the branch `rebuild`. The v1 code (Gradle, Java daemon, pnpm) and all
+config were **deleted from this branch** on 2026-12-08 at the user's request; only these documents remain. The
+v1 sections below describe code that now exists only on `main`. Documents: `docs/PRD.md` (business
+requirements, English, the source of truth for features and rules), `docs/TECHNICAL-DESIGN.md` (technical draft,
+English, only partly decided), `docs/UI-SPEC.md` (UI brief for Claude Design, English).
+
+Decided by the human (do not change without asking):
+
+- **Backend:** Java 21 + Spring Boot, built with **Maven** (wrapper `mvnw`). No Gradle in v2.
+- **Daemon / CLI:** **Rust**. One binary per OS; no JVM or Node needed on the user's computer.
+- **Frontend:** React + Vite + TypeScript, package manager **npm** (`package-lock.json`). No pnpm in v2.
+- **Agent providers:** Claude Code, Codex and Pi from the start. New agent CLIs must be addable without changing
+  the server or the frontend (the daemon reports each provider and its options; the server and UI only know the
+  generic model).
+- **Sandbox:** the daemon runs every agent execution inside a sandbox. No silent fallback to running unconfined.
+- **Rewrite, not migration:** same repository, new branch; v1 is reference only (read it with `git show main:<path>`).
+- The PRD is a business document: keep technical detail out of it and put it in `docs/TECHNICAL-DESIGN.md`.
+- **Backend is one Maven module, packages by layer** (decided 2026-12-08): `com.orchestragent` is split into
+  `domain`, `application`, `presentation`, `infrastructure` (not by business area; `presentation` was called
+  `interfaces` until 2026-12-14). Business areas are sub-packages inside a layer and keep one Postgres schema each. Layer rules
+  are checked by ArchUnit tests. Since 2026-12-14 the layers meet only through interfaces in
+  `domain/<area>/interfaces/`: `application`, `presentation` and `infrastructure` each depend on `domain`, not on each other.
+- **UI design** (decided 2026-12-09): the look of v2 comes from the Claude Design canvas "Orchestragent v2 - UI
+  Design" (https://claude.ai/artifact/19Jc2mzgZyW1gwK7ZynMMM; private, read it with the `claude-artifacts` MCP tools). Before building or changing any
+  screen or component, read the matching canvas page and `docs/UI-SPEC.md` (section 0 says which one wins for what).
+  The palette is teal, not the v1 Jira blue; the v1 section "UI style (Jira-like)" below only still applies for its
+  token rules (no raw colours, token classes only, agents in the violet discovery tone, Lucide icons).
+- **Interface names start with `I`** (decided 2026-12-14) in Java and TypeScript (`IUserRepository`); Rust traits do not.
+  Details in `.claude/rules/project-structure.md` rule 10.
+- **Repository layout and structure rules** (decided 2026-12-08): the skeleton folders exist on this branch, and
+  the rules are in `.claude/rules/` (`project-structure.md` always; `backend-structure.md`,
+  `cli-structure.md`, `frontend-structure.md` for their folders). They replace the v1 sections "Repository layout"
+  and "Clean Architecture layers" below. Agents that do not load `.claude/rules/` by themselves must read
+  `.claude/rules/project-structure.md` and the file for the area they change before creating files.
+
+Everything else in `docs/TECHNICAL-DESIGN.md` (OpenAPI
+contract, `bwrap`/`seatbelt` drivers, TOML provider manifests, milestones M0 to M11) is a **proposal** until the
+human approves it. Rules of the v1 sections below that are not about the build tools (English code, no commits,
+never call real agent CLIs in tests, schema per context, ProblemDetail errors, zod parsing, token colours) still
+apply to v2.
+
 ## General rules
 
 1. All code, comments, identifiers, logs, and error messages are in **English**.
@@ -28,7 +71,7 @@ progress back in real time, and moves the issue to review.
    real Claude CLI run only when `ORCHESTRAGENT_RUN_REAL_CLAUDE=1`.
 6. Keep changes scoped to the current step; no unrelated refactoring.
 
-## Repository layout
+## Repository layout (v1 only, see `.claude/rules/` for v2)
 
 ```
 build-logic/           convention plugins: oa.java-library, oa.spring-library, oa.spring-app, oa.java-app
@@ -47,7 +90,7 @@ Module build files apply exactly one convention plugin. Do not declare versions 
 use the version catalog (`libs.*`). Versions of Spring-managed libraries come from the Spring Boot and
 Spring Modulith BOMs.
 
-## Clean Architecture layers (per bounded context)
+## Clean Architecture layers (per bounded context; v1 only, see `.claude/rules/` for v2)
 
 | Module             | Contains                                                                                          | May depend on                                                                                     |
 | ------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -83,7 +126,7 @@ Spring Modulith BOMs.
   `daemon-protocol`.
 - Never log login codes, tokens, or `Authorization` headers.
 
-## UI style (Jira-like)
+## UI style (Jira-like; v1 only, v2 follows the design canvas, see "UI design" above)
 
 The UI follows the Jira / Atlassian Design System look: palette, density and shapes are specified in
 `PLAN.md` ("Giao diện (UI)").

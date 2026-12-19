@@ -1,187 +1,161 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import type { Workspace } from '@/features/workspace/schemas'
-import { messageOf } from '@/shared/api/errors'
+import { cleanKeyInput, isValidKey } from '@/features/workspace'
+import { isApiError } from '@/shared/api/errors'
+import { failureMessage } from '@/shared/api/failureMessage'
+import { Notice } from '@/shared/components/Notice'
 import { Button } from '@/shared/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Textarea } from '@/shared/ui/textarea'
-import { useCreateProject, useUpdateProject } from '../hooks'
-import {
-  MAX_PROJECT_KEY,
-  projectFormSchema,
-  suggestKey,
-  type Project,
-  type ProjectForm,
-  type ProjectFormInput,
-} from '../schemas'
+import { useCreateProject, useEditProject } from '../hooks'
+import { DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH, projectNameError, suggestProjectKey } from '../rules'
+import type { Project } from '../schemas'
 
-interface Props {
-  workspace: Workspace
-  /** The project to edit, or null to create a new one. */
-  project: Project | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  /** Called with the new project after it was created. */
-  onCreated?: (project: Project) => void
-}
-
-export function ProjectFormDialog({ workspace, project, open, onOpenChange, onCreated }: Props) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{project ? 'Edit project' : 'Create project'}</DialogTitle>
-          <DialogDescription>
-            A project groups issues. Its key starts the key of every issue in it, for example WEB-12.
-          </DialogDescription>
-        </DialogHeader>
-        {/* The content unmounts when the dialog closes, so every opening starts from the project as it is now. */}
-        <ProjectFormView
-          workspace={workspace}
-          project={project}
-          onClose={() => onOpenChange(false)}
-          onCreated={onCreated}
-        />
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function ProjectFormView({
-  workspace,
-  project,
-  onClose,
-  onCreated,
-}: {
-  workspace: Workspace
-  project: Project | null
-  onClose: () => void
-  onCreated?: (project: Project) => void
-}) {
-  const create = useCreateProject(workspace.id)
-  const update = useUpdateProject(workspace.id)
-  const mutation = project ? update : create
-  // While the person has not typed a key themselves, it follows the name.
+/** The fields; mounted with the open dialog, so every opening starts fresh. Without `project` it creates one. */
+function ProjectForm({ workspaceId, project, onClose }: { workspaceId: string; project?: Project; onClose: () => void }) {
+  const create = useCreateProject(workspaceId)
+  const edit = useEditProject(workspaceId, project?.key ?? '')
+  const sending = project === undefined ? create : edit
+  const [name, setName] = useState(project?.name ?? '')
+  const [key, setKey] = useState(project?.key ?? '')
   const [keyTouched, setKeyTouched] = useState(false)
+  const [description, setDescription] = useState(project?.description ?? '')
+  const [tried, setTried] = useState(false)
 
-  const form = useForm<ProjectFormInput, unknown, ProjectForm>({
-    resolver: zodResolver(projectFormSchema),
-    defaultValues: { key: project?.key ?? '', name: project?.name ?? '', description: project?.description ?? '' },
-  })
-  const keyError = form.formState.errors.key
-  const nameError = form.formState.errors.name
-  const descriptionError = form.formState.errors.description
+  const { error } = sending
+  const nameRefused = isApiError(error, 400, 'project.invalid_name')
+  const keyTaken = isApiError(error, 409, 'project.key_taken')
+  const nameMessage = (tried ? projectNameError(name) : null) ?? (nameRefused ? error.detail : null)
+  const keyMessage =
+    tried && !isValidKey(key) ? 'Key must be 2 to 10 capital letters.' : keyTaken ? 'This key is already taken.' : null
+  const otherError = error !== null && !nameRefused && !keyTaken ? error : null
 
-  // A server error (a key that is taken) is about what was sent: it goes away as soon as the person edits again.
-  const forgetServerError = () => {
-    if (mutation.error) {
-      mutation.reset()
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    setTried(true)
+    if (projectNameError(name) !== null || !isValidKey(key)) return
+    const values = { name: name.trim(), description: description.trim() }
+    const options = {
+      onSuccess: () => {
+        toast.success(project === undefined ? `${values.name} was created.` : 'Project saved.')
+        onClose()
+      },
     }
+    if (project === undefined) create.mutate({ ...values, key }, options)
+    else edit.mutate(values, options)
   }
-  const name = form.register('name', {
-    onChange: (event: { target: { value: string } }) => {
-      forgetServerError()
-      if (project === null && !keyTouched) {
-        form.setValue('key', suggestKey(event.target.value))
-      }
-    },
-  })
-  const key = form.register('key', {
-    onChange: () => {
-      forgetServerError()
-      setKeyTouched(true)
-    },
-  })
-
-  const submit = form.handleSubmit((values) => {
-    if (project) {
-      update.mutate(
-        { projectId: project.id, changes: { name: values.name, description: values.description } },
-        {
-          onSuccess: (saved) => {
-            toast.success(`${saved.name} was saved`)
-            onClose()
-          },
-        },
-      )
-    } else {
-      create.mutate(values, {
-        onSuccess: (created) => {
-          toast.success(`${created.name} (${created.key}) was created`)
-          onClose()
-          onCreated?.(created)
-        },
-      })
-    }
-  })
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="project-name">Name</Label>
-        <Input id="project-name" autoComplete="off" autoFocus aria-invalid={nameError !== undefined} {...name} />
-        {nameError && (
-          <p role="alert" className="text-sm text-destructive">
-            {nameError.message}
+    <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+      <DialogBody className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="project-name">Name</Label>
+          <Input
+            id="project-name"
+            value={name}
+            maxLength={NAME_MAX_LENGTH}
+            aria-invalid={nameMessage !== null}
+            aria-describedby={nameMessage !== null ? 'project-name-error' : undefined}
+            onChange={(event) => {
+              setName(event.target.value)
+              if (project === undefined && !keyTouched) setKey(suggestProjectKey(event.target.value))
+              if (nameRefused) sending.reset()
+            }}
+          />
+          {nameMessage !== null && (
+            <p id="project-name-error" className="text-xs text-danger">
+              {nameMessage}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="project-key">Key</Label>
+          <Input
+            id="project-key"
+            value={key}
+            className="font-mono uppercase"
+            disabled={project !== undefined}
+            aria-invalid={keyMessage !== null}
+            aria-describedby={keyMessage !== null ? 'project-key-error project-key-hint' : 'project-key-hint'}
+            onChange={(event) => {
+              setKey(cleanKeyInput(event.target.value))
+              setKeyTouched(true)
+              if (keyTaken) sending.reset()
+            }}
+          />
+          {keyMessage !== null && (
+            <p id="project-key-error" className="text-xs text-danger">
+              {keyMessage}
+            </p>
+          )}
+          <p id="project-key-hint" className="text-xs text-muted-foreground">
+            {project === undefined
+              ? 'Key cannot be changed later. 2 to 10 capital letters.'
+              : 'The key never changes, so it is safe to quote anywhere.'}
           </p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="project-description">Description</Label>
+          <Textarea
+            id="project-description"
+            rows={3}
+            value={description}
+            maxLength={DESCRIPTION_MAX_LENGTH}
+            placeholder="What is this project for?"
+            onChange={(event) => setDescription(event.target.value)}
+          />
+        </div>
+        {otherError !== null && (
+          <Notice tone="danger">{failureMessage(otherError, 'Could not save the project. Try again.')}</Notice>
         )}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="project-key">Key</Label>
-        <Input
-          id="project-key"
-          autoComplete="off"
-          className="w-40 uppercase"
-          maxLength={MAX_PROJECT_KEY}
-          readOnly={project !== null}
-          aria-readonly={project !== null}
-          aria-invalid={keyError !== undefined}
-          aria-describedby="project-key-hint"
-          {...key}
-        />
-        <p id="project-key-hint" className="text-sm text-muted-foreground">
-          {project
-            ? 'The key cannot be changed: issue keys such as ' + project.key + '-1 stay the same forever.'
-            : '2 to 10 letters and digits, starting with a letter. It cannot be changed later.'}
-        </p>
-        {keyError && (
-          <p role="alert" className="text-sm text-destructive">
-            {keyError.message}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="project-description">Description (optional)</Label>
-        <Textarea
-          id="project-description"
-          rows={3}
-          aria-invalid={descriptionError !== undefined}
-          {...form.register('description')}
-        />
-        {descriptionError && (
-          <p role="alert" className="text-sm text-destructive">
-            {descriptionError.message}
-          </p>
-        )}
-      </div>
-
-      {mutation.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {messageOf(mutation.error, 'Could not save the project. Please try again.')}
-        </p>
-      )}
+      </DialogBody>
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" disabled={mutation.isPending}>
-          {mutation.isPending ? 'Saving…' : project ? 'Save' : 'Create'}
+        <Button type="submit" variant="primary" loading={sending.isPending}>
+          {project === undefined ? 'Create project' : 'Save'}
         </Button>
       </DialogFooter>
     </form>
+  )
+}
+
+/**
+ * "New project", or "Edit project" when `project` is given (its key is shown but cannot change). Opened from a menu, which
+ * is gone when the dialog closes, it needs `returnFocusTo` to know where the keyboard focus goes then.
+ */
+export function ProjectFormDialog({
+  workspaceId,
+  project,
+  open,
+  onClose,
+  returnFocusTo,
+}: {
+  workspaceId: string
+  project?: Project
+  open: boolean
+  onClose: () => void
+  returnFocusTo?: () => HTMLElement | undefined
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+          const target = returnFocusTo?.()
+          if (target === undefined) return
+          event.preventDefault()
+          target.focus()
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>{project === undefined ? 'New project' : 'Edit project'}</DialogTitle>
+        </DialogHeader>
+        <ProjectForm workspaceId={workspaceId} project={project} onClose={onClose} />
+      </DialogContent>
+    </Dialog>
   )
 }

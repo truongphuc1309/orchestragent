@@ -1,22 +1,26 @@
 /** The buttons of the markdown editor and what each one does to the text. */
-export type Format = 'bold' | 'italic' | 'code' | 'link' | 'bullets' | 'numbers' | 'quote'
+export type Format = 'bold' | 'italic' | 'code' | 'link' | 'quote' | 'bullets' | 'numbers' | 'tasks'
 
 /** The text after a change, and what is selected in it. */
-export interface Edit {
-  value: string
-  start: number
-  end: number
-}
+export type Edit = { value: string; start: number; end: number }
 
 const WRAPPERS: Partial<Record<Format, string>> = { bold: '**', italic: '_', code: '`' }
 const LINE_PREFIXES: Partial<Record<Format, RegExp>> = {
-  bullets: /^[-*+] /,
+  bullets: /^[-*+] (?!\[[ xX]\] )/,
   numbers: /^\d+\. /,
+  tasks: /^[-*+] \[[ xX]\] /,
   quote: /^> ?/,
 }
 
+/** What a line of the format starts with; `number` counts the lines of a numbered list. */
+function prefixOf(format: Format, number: number): string {
+  if (format === 'numbers') return `${number}. `
+  if (format === 'tasks') return '- [ ] '
+  return format === 'bullets' ? '- ' : '> '
+}
+
 /**
- * Applies a format to the selection {@code start} to {@code end} (equal when nothing is selected). Pressing the
+ * Applies a format to the selection `start` to `end` (equal when nothing is selected). Pressing the
  * same format again on text that already has it takes it off.
  */
 export function applyFormat(value: string, start: number, end: number, format: Format): Edit {
@@ -107,8 +111,8 @@ function prefixLines(value: string, start: number, end: number, format: Format):
     }
     number += 1
     // A line of another list kind is turned into this kind instead of getting two prefixes.
-    const bare = line.replace(/^(?:[-*+] |\d+\. |> ?)/, '')
-    return `${format === 'bullets' ? '- ' : format === 'numbers' ? `${number}. ` : '> '}${bare}`
+    const bare = line.replace(/^(?:[-*+] (?:\[[ xX]\] )?|\d+\. |> ?)/, '')
+    return `${prefixOf(format, number)}${bare}`
   })
 
   const text = changed.join('\n')

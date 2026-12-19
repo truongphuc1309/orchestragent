@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Too Many Requests",
+  "status": 429,
+  "detail": "Too many requests; try again later.",
+  "instance": "/api/auth/device",
+  "code": "rate_limited"
+}

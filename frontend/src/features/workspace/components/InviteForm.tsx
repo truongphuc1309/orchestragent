@@ -1,93 +1,88 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Controller, useForm } from 'react-hook-form'
+import { Mail } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { messageOf } from '@/shared/api/errors'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { useInviteMember } from '../hooks'
-import { canInvite, ROLE_LABEL } from '../permissions'
-import { inviteFormSchema, roleSchema, ROLES, type InviteForm, type Workspace } from '../schemas'
+import { useInvite } from '../hooks'
+import { emailError, inviteError } from '../messages'
+import { canInvite } from '../permissions'
+import type { Member, Role, Workspace } from '../schemas'
 
-/** Email and role fields that invite someone. Only offered to admins and owners. */
-export function InviteFormView({ workspace }: { workspace: Workspace }) {
-  const invite = useInviteMember(workspace.id)
-  const form = useForm<InviteForm>({
-    resolver: zodResolver(inviteFormSchema),
-    defaultValues: { email: '', role: 'member' },
-  })
-  const emailError = form.formState.errors.email
-  const allowedRoles = ROLES.filter((role) => canInvite(workspace.role, role))
+/** "Invite by email" of the members page: one address and a role the caller may give. */
+export function InviteForm({ workspace, members }: { workspace: Workspace; members: Member[] }) {
+  const invite = useInvite(workspace.id)
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState<Role>('member')
+  const [message, setMessage] = useState<string | null>(null)
+  const roles: Role[] = (['member', 'admin'] as const).filter((r) => canInvite(workspace.role, r))
 
-  const submit = form.handleSubmit(({ email, role }) =>
-    invite.mutate(
-      { email, role },
-      {
-        onSuccess: (invitation) => {
-          toast.success(`Invitation sent to ${invitation.email}`)
-          form.reset({ email: '', role })
-        },
+  function send(event: FormEvent) {
+    event.preventDefault()
+    const address = email.trim()
+    const wrong = emailError(address)
+    setMessage(wrong)
+    if (wrong !== null) return
+    invite.mutate([{ email: address, role }], {
+      onSuccess: () => {
+        setEmail('')
+        toast.success(`Invitation sent to ${address.toLowerCase()}`)
       },
-    ),
-  )
+      onError: (error) => {
+        const member = members.find((m) => m.email.toLowerCase() === address.toLowerCase())
+        setMessage(inviteError(error, { email: address.toLowerCase(), workspaceName: workspace.name, memberName: member?.displayName }))
+      },
+    })
+  }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-2">
-      <div className="flex items-start gap-2">
-        <div className="flex flex-1 flex-col gap-1">
-          <Label htmlFor="invite-email" className="sr-only">
-            Email address
-          </Label>
+    <form noValidate onSubmit={send} className="flex flex-col gap-2 rounded-md border bg-card p-4">
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="flex min-w-48 flex-1 flex-col gap-1">
+          <Label htmlFor="invite-email">Invite by email</Label>
           <Input
             id="invite-email"
             type="email"
-            autoComplete="off"
-            placeholder="colleague@example.com"
-            aria-invalid={emailError !== undefined}
-            {...form.register('email')}
+            value={email}
+            placeholder="teammate@company.com"
+            aria-invalid={message !== null}
+            aria-describedby={message !== null ? 'invite-email-error' : undefined}
+            onChange={(event) => {
+              setEmail(event.target.value)
+              setMessage(null)
+            }}
           />
-        </div>
-        <Controller
-          control={form.control}
-          name="role"
-          render={({ field }) => (
-            <Select
-              value={field.value}
-              onValueChange={(value) => {
-                const parsed = roleSchema.safeParse(value)
-                if (parsed.success) {
-                  field.onChange(parsed.data)
-                }
-              }}
-            >
-              <SelectTrigger className="h-8 w-28" aria-label="Role for the invitation">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {allowedRoles.map((role) => (
-                  <SelectItem key={role} value={role}>
-                    {ROLE_LABEL[role]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          {message !== null && (
+            <p id="invite-email-error" className="text-xs text-danger">
+              {message}
+            </p>
           )}
-        />
-        <Button type="submit" disabled={invite.isPending}>
-          {invite.isPending ? 'Inviting…' : 'Invite'}
+        </div>
+        <div className="flex w-40 flex-col gap-1">
+          <Label htmlFor="invite-role">Role</Label>
+          <Select value={role} onValueChange={(value) => setRole(value === 'admin' ? 'admin' : 'member')}>
+            <SelectTrigger id="invite-role">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {roles.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r === 'admin' ? 'Admin' : 'Member'}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button type="submit" variant="primary" className="mt-5" loading={invite.isPending}>
+          <Mail aria-hidden="true" />
+          Send invite
         </Button>
       </div>
-      {emailError && (
-        <p role="alert" className="text-sm text-destructive">
-          {emailError.message}
-        </p>
-      )}
-      {invite.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {messageOf(invite.error, 'Could not send the invitation. Please try again.')}
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground">
+        We email a link. They join by signing in with the Google account of that address. Invitations expire after 7
+        days.
+      </p>
     </form>
   )
 }

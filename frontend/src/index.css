@@ -1,256 +1,271 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
-@custom-variant dark (&:is(.dark *));
+/* Tests hold class names too; keep them out of the production stylesheet. */
+@source not '../__tests__';
 
 /*
- * Design tokens: the single source of truth for the Jira-like look (see PLAN.md, "Giao diện (UI)").
- * Components use token classes (bg-primary, text-muted-foreground, bg-selected...) and never raw colors.
- * Values approximate the Atlassian Design System tokens of the #0C66E4 blue palette.
+ * Design tokens: the ONLY place for raw colours (a test checks it). Values come from the Claude Design canvas
+ * "Orchestragent v2 - UI Design", page "1 Components". Components use token classes (bg-primary, text-muted-foreground,
+ * bg-info-subtle text-info ...). To change the look, change the tokens here, not the components.
  */
 
-@theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --color-card: var(--card);
-    --color-card-foreground: var(--card-foreground);
-    --color-popover: var(--popover);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-primary: var(--primary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary-hover: var(--primary-hover);
-    --color-primary-pressed: var(--primary-pressed);
-    --color-secondary: var(--secondary);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary-hover: var(--secondary-hover);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-accent: var(--accent);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-selected: var(--selected);
-    --color-selected-foreground: var(--selected-foreground);
-    --color-destructive: var(--destructive);
-    --color-destructive-hover: var(--destructive-hover);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
-
-    --color-sidebar: var(--sidebar);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-ring: var(--sidebar-ring);
-
-    /* Lozenge (status label) pairs: background / text */
-    --color-lozenge-neutral: var(--lozenge-neutral);
-    --color-lozenge-neutral-foreground: var(--lozenge-neutral-foreground);
-    --color-lozenge-info: var(--lozenge-info);
-    --color-lozenge-info-foreground: var(--lozenge-info-foreground);
-    --color-lozenge-success: var(--lozenge-success);
-    --color-lozenge-success-foreground: var(--lozenge-success-foreground);
-    --color-lozenge-warning: var(--lozenge-warning);
-    --color-lozenge-warning-foreground: var(--lozenge-warning-foreground);
-    --color-lozenge-danger: var(--lozenge-danger);
-    --color-lozenge-danger-foreground: var(--lozenge-danger-foreground);
-    --color-lozenge-discovery: var(--lozenge-discovery);
-    --color-lozenge-discovery-foreground: var(--lozenge-discovery-foreground);
-    --color-lozenge-orange: var(--lozenge-orange);
-    --color-lozenge-orange-foreground: var(--lozenge-orange-foreground);
-    --color-lozenge-teal: var(--lozenge-teal);
-    --color-lozenge-teal-foreground: var(--lozenge-teal-foreground);
-    --color-lozenge-pink: var(--lozenge-pink);
-    --color-lozenge-pink-foreground: var(--lozenge-pink-foreground);
-
-    /* Logo arcs: the two blues are people, the violet one is the agent */
-    --color-logo-blue: var(--logo-blue);
-    --color-logo-sky: var(--logo-sky);
-    --color-logo-violet: var(--logo-violet);
-
-    /* Issue priority icons */
-    --color-priority-urgent: var(--priority-urgent);
-    --color-priority-high: var(--priority-high);
-    --color-priority-medium: var(--priority-medium);
-    --color-priority-low: var(--priority-low);
-    --color-priority-none: var(--priority-none);
-
-    /* Radius: about 3px for controls, 4px for cards and dialogs */
-    --radius-sm: calc(var(--radius) * 0.5);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
-
-    --shadow-raised: var(--elevation-raised);
-    --shadow-overlay: var(--elevation-overlay);
-}
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-    --radius: 0.25rem;
+  --background: #ffffff;
+  --foreground: #12263a;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #0b7a75;
+  --primary-hover: #0a655f;
+  --primary-pressed: #084b47;
+  --primary-foreground: #ffffff;
+  --secondary: #edf1f4;
+  --secondary-hover: #d8e0e6;
+  --muted: #f5f8f9;
+  --muted-foreground: #4b5f73;
+  --selected: #e3f5f3;
+  --selected-foreground: #0b7a75;
+  --destructive: #c9372c;
+  --destructive-foreground: #ffffff;
+  --border: #d8e0e6;
+  --input: #7d8fa0;
+  --ring: #2bb3aa;
 
-    --background: #ffffff;
-    --foreground: #172b4d;
-    --card: #ffffff;
-    --card-foreground: #172b4d;
-    --popover: #ffffff;
-    --popover-foreground: #172b4d;
+  /* Lozenge tones: subtle background / text. */
+  --neutral-subtle: #d8e0e6;
+  --neutral: #12263a;
+  --info-subtle: #cce0ff;
+  --info: #0055cc;
+  --success-subtle: #baf3db;
+  --success: #216e4e;
+  --warning-subtle: #f8e6a0;
+  --warning: #7f5f01;
+  --danger-subtle: #ffd5d2;
+  --danger: #ae2e24;
+  --discovery-subtle: #e6defc;
+  --discovery: #4b34a8;
+  --orange-subtle: #fedec8;
+  --orange: #a54800;
+  --teal-subtle: #c6edfb;
+  --teal: #206a83;
+  --pink-subtle: #fdd0ec;
+  --pink: #943d73;
 
-    --primary: #0c66e4;
-    --primary-foreground: #ffffff;
-    --primary-hover: #0055cc;
-    --primary-pressed: #09326c;
+  /* Agents always use the violet "discovery" tone; this is its strong accent (rings, running dot). */
+  --agent: #6d4fd6;
 
-    --secondary: #f1f2f4;
-    --secondary-hover: #dcdfe4;
-    --secondary-foreground: #172b4d;
-    --muted: #f7f8f9;
-    --muted-foreground: #44546f;
-    --accent: #f1f2f4;
-    --accent-foreground: #172b4d;
-    --selected: #e9f2ff;
-    --selected-foreground: #0c66e4;
+  --priority-urgent: #c9372c;
+  --priority-high: #e56910;
+  --priority-medium: #e2b203;
+  --priority-low: #388bff;
+  --priority-none: #8590a2;
 
-    --destructive: #c9372c;
-    --destructive-hover: #ae2e24;
+  --logo-1: #0b7a75;
+  --logo-2: #2bb3aa;
+  --logo-3: #6d4fd6;
 
-    --border: #dcdfe4;
-    --input: #8590a2;
-    --ring: #388bff;
+  --tooltip: #12263a;
+  --tooltip-foreground: #ffffff;
 
-    --sidebar: #ffffff;
-    --sidebar-foreground: #172b4d;
-    --sidebar-primary: #0c66e4;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f1f2f4;
-    --sidebar-accent-foreground: #172b4d;
-    --sidebar-border: #dcdfe4;
-    --sidebar-ring: #388bff;
+  /* Initials avatars: the same four colours in both themes, white text. */
+  --avatar-1: #1f845a;
+  --avatar-2: #b65c02;
+  --avatar-3: #206a83;
+  --avatar-4: #943d73;
+  --avatar-foreground: #ffffff;
 
-    --lozenge-neutral: #dcdfe4;
-    --lozenge-neutral-foreground: #172b4d;
-    --lozenge-info: #cce0ff;
-    --lozenge-info-foreground: #0055cc;
-    --lozenge-success: #baf3db;
-    --lozenge-success-foreground: #216e4e;
-    --lozenge-warning: #f8e6a0;
-    --lozenge-warning-foreground: #7f5f01;
-    --lozenge-danger: #ffd5d2;
-    --lozenge-danger-foreground: #ae2e24;
-    --lozenge-discovery: #dfd8fd;
-    --lozenge-discovery-foreground: #5e4db2;
-    --lozenge-orange: #fedec8;
-    --lozenge-orange-foreground: #a54800;
-    --lozenge-teal: #c6edfb;
-    --lozenge-teal-foreground: #206a83;
-    --lozenge-pink: #fdd0ec;
-    --lozenge-pink-foreground: #943d73;
+  /* The stage of the "Edit avatar" dialog: a picture is judged on black, in both themes. */
+  --crop-stage: #000000;
+  --crop-dim: #0000008c;
+  --crop-frame: #ffffffb3;
+  --crop-control: #00000099;
+  --crop-control-foreground: #ffffff;
 
-    --logo-blue: #0c66e4;
-    --logo-sky: #579dff;
-    --logo-violet: #8270db;
+  --scrim: #091e4266;
+  --shadow-raised-value: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  --shadow-overlay-value: 0 8px 12px #091e4226, 0 0 1px #091e424f;
 
-    --priority-urgent: #c9372c;
-    --priority-high: #e56910;
-    --priority-medium: #e2b203;
-    --priority-low: #388bff;
-    --priority-none: #8590a2;
-
-    --elevation-raised: 0 1px 1px #091e4240, 0 0 1px #091e424f;
-    --elevation-overlay: 0 8px 12px #091e4226, 0 0 1px #091e424f;
+  color-scheme: light;
 }
 
 .dark {
-    --background: #1d2125;
-    --foreground: #b6c2cf;
-    --card: #22272b;
-    --card-foreground: #b6c2cf;
-    --popover: #282e33;
-    --popover-foreground: #b6c2cf;
+  --background: #101a22;
+  --foreground: #c5d3de;
+  --card: #16222b;
+  --popover: #1c2a35;
+  --primary: #4fd1c5;
+  --primary-hover: #7ee3da;
+  --primary-pressed: #c3f3ee;
+  --primary-foreground: #0c1a1f;
+  --secondary: #22313d;
+  --secondary-hover: #2d3f4e;
+  --muted: #16222b;
+  --muted-foreground: #93a7b8;
+  --selected: #12333a;
+  --selected-foreground: #7ee3da;
+  --destructive: #f87168;
+  --destructive-foreground: #1d2125;
+  --border: #2d3f4e;
+  --input: #62788a;
+  --ring: #4fd1c5;
 
-    --primary: #579dff;
-    --primary-foreground: #1d2125;
-    --primary-hover: #85b8ff;
-    --primary-pressed: #cce0ff;
+  --neutral-subtle: #2d3f4e;
+  --neutral: #c5d3de;
+  --info-subtle: #09326c;
+  --info: #85b8ff;
+  --success-subtle: #1c3329;
+  --success: #7ee2b8;
+  --warning-subtle: #413001;
+  --warning: #f5cd47;
+  --danger-subtle: #42221f;
+  --danger: #fd9891;
+  --discovery-subtle: #352c63;
+  --discovery: #b8acf6;
+  --orange-subtle: #4d2a0b;
+  --orange: #fca56a;
+  --teal-subtle: #164555;
+  --teal: #9dd9ee;
+  --pink-subtle: #50253f;
+  --pink: #f797d2;
 
-    --secondary: #2c333a;
-    --secondary-hover: #38414a;
-    --secondary-foreground: #b6c2cf;
-    --muted: #22272b;
-    --muted-foreground: #9fadbc;
-    --accent: #2c333a;
-    --accent-foreground: #b6c2cf;
-    --selected: #1c2b41;
-    --selected-foreground: #85b8ff;
+  --agent: #a38ff0;
 
-    --destructive: #f87168;
-    --destructive-hover: #fd9891;
+  --priority-urgent: #f15b50;
+  --priority-high: #f38a3f;
+  --priority-medium: #f5cd47;
+  --priority-low: #579dff;
+  --priority-none: #8c9bab;
 
-    --border: #38414a;
-    --input: #738496;
-    --ring: #85b8ff;
+  --logo-1: #4fd1c5;
+  --logo-2: #7ee3da;
+  --logo-3: #a38ff0;
 
-    --sidebar: #1d2125;
-    --sidebar-foreground: #b6c2cf;
-    --sidebar-primary: #579dff;
-    --sidebar-primary-foreground: #1d2125;
-    --sidebar-accent: #2c333a;
-    --sidebar-accent-foreground: #b6c2cf;
-    --sidebar-border: #38414a;
-    --sidebar-ring: #85b8ff;
+  --tooltip: #c5d3de;
+  --tooltip-foreground: #0c1a1f;
 
-    --lozenge-neutral: #38414a;
-    --lozenge-neutral-foreground: #b6c2cf;
-    --lozenge-info: #09326c;
-    --lozenge-info-foreground: #85b8ff;
-    --lozenge-success: #1c3329;
-    --lozenge-success-foreground: #7ee2b8;
-    --lozenge-warning: #413001;
-    --lozenge-warning-foreground: #f5cd47;
-    --lozenge-danger: #42221f;
-    --lozenge-danger-foreground: #fd9891;
-    --lozenge-discovery: #352c63;
-    --lozenge-discovery-foreground: #b8acf6;
-    --lozenge-orange: #4d2a0b;
-    --lozenge-orange-foreground: #fca56a;
-    --lozenge-teal: #164555;
-    --lozenge-teal-foreground: #9dd9ee;
-    --lozenge-pink: #50253f;
-    --lozenge-pink-foreground: #f797d2;
+  --scrim: #000000a6;
 
-    --logo-blue: #579dff;
-    --logo-sky: #85b8ff;
-    --logo-violet: #9f8fef;
+  color-scheme: dark;
+}
 
-    --priority-urgent: #f15b50;
-    --priority-high: #f38a3f;
-    --priority-medium: #f5cd47;
-    --priority-low: #579dff;
-    --priority-none: #8c9bab;
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
-    --elevation-raised: 0 1px 1px #03040442, 0 0 1px #03040480;
-    --elevation-overlay: 0 8px 12px #0304045c, 0 0 1px #03040480;
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+
+  --radius-sm: 3px;
+  --radius-md: 4px;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-neutral-subtle: var(--neutral-subtle);
+  --color-neutral: var(--neutral);
+  --color-info-subtle: var(--info-subtle);
+  --color-info: var(--info);
+  --color-success-subtle: var(--success-subtle);
+  --color-success: var(--success);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning: var(--warning);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger: var(--danger);
+  --color-discovery-subtle: var(--discovery-subtle);
+  --color-discovery: var(--discovery);
+  --color-orange-subtle: var(--orange-subtle);
+  --color-orange: var(--orange);
+  --color-teal-subtle: var(--teal-subtle);
+  --color-teal: var(--teal);
+  --color-pink-subtle: var(--pink-subtle);
+  --color-pink: var(--pink);
+  --color-agent: var(--agent);
+
+  --color-priority-urgent: var(--priority-urgent);
+  --color-priority-high: var(--priority-high);
+  --color-priority-medium: var(--priority-medium);
+  --color-priority-low: var(--priority-low);
+  --color-priority-none: var(--priority-none);
+
+  --color-logo-1: var(--logo-1);
+  --color-logo-2: var(--logo-2);
+  --color-logo-3: var(--logo-3);
+
+  --color-tooltip: var(--tooltip);
+  --color-tooltip-foreground: var(--tooltip-foreground);
+
+  --color-avatar-1: var(--avatar-1);
+  --color-avatar-2: var(--avatar-2);
+  --color-avatar-3: var(--avatar-3);
+  --color-avatar-4: var(--avatar-4);
+  --color-avatar-foreground: var(--avatar-foreground);
+
+  --color-crop-stage: var(--crop-stage);
+  --color-crop-frame: var(--crop-frame);
+  --color-crop-control: var(--crop-control);
+  --color-crop-control-foreground: var(--crop-control-foreground);
+
+  --color-scrim: var(--scrim);
+
+  --shadow-raised: var(--shadow-raised-value);
+  --shadow-overlay: var(--shadow-overlay-value);
+
+  --animate-agent-pulse: agent-pulse 1.6s ease-in-out infinite;
+  --animate-typing: typing 1s ease-in-out infinite;
+  --animate-skeleton: skeleton 1.4s ease-in-out infinite;
+
+  @keyframes agent-pulse {
+    50% {
+      transform: scale(1.35);
+      opacity: 0.7;
+    }
+  }
+  @keyframes typing {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0);
+    }
+    30% {
+      transform: translateY(-3px);
+    }
+  }
+  @keyframes skeleton {
+    50% {
+      opacity: 0.5;
+    }
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  html {
-    @apply font-sans;
+    @apply border-border;
   }
   body {
-    /* 14px / 20px, the Jira base size */
-    @apply bg-background text-sm text-foreground antialiased;
-  }
-  a {
-    @apply text-primary hover:underline;
+    @apply bg-background font-sans text-sm text-foreground antialiased;
   }
 }

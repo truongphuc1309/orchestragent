@@ -1,22 +1,27 @@
 import { z } from 'zod'
 
-export const userSchema = z.object({
+/** The signed-in person (`GET /api/me`). */
+export const meSchema = z.object({
   id: z.uuid(),
   email: z.string(),
-  name: z.string(),
-  // "About you"; empty when not set.
+  displayName: z.string(),
   bio: z.string(),
-  // Picture served by the API; null when the user has none.
-  avatarUrl: z.string().nullable(),
+  /** The uploaded picture on our own server, or null: then the web app draws two letters of the name. */
+  avatarUrl: z.string().startsWith('/api/').nullable(),
 })
+export type Me = z.infer<typeof meSchema>
 
-export type User = z.infer<typeof userSchema>
+export const deviceRequestStateSchema = z.enum(['pending', 'approved', 'denied'])
+export type DeviceRequestState = z.infer<typeof deviceRequestStateSchema>
 
-export const CODE_LENGTH = 6
-
-/** Form schema of the first login step. */
-export const emailFormSchema = z.object({
-  email: z.string().trim().min(1, 'Enter your email address').pipe(z.email('Enter a valid email address')),
+/** A connection request of `orchestragent login`, as the approval page shows it. It never holds a credential. */
+export const deviceRequestSchema = z.object({
+  userCode: z.string(),
+  hostname: z.string(),
+  os: z.string(),
+  cliVersion: z.string(),
+  ipAddress: z.string(),
+  state: deviceRequestStateSchema,
+  expiresAt: z.iso.datetime({ offset: true }),
 })
-
-export type EmailForm = z.infer<typeof emailFormSchema>
+export type DeviceRequest = z.infer<typeof deviceRequestSchema>

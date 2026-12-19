@@ -1,0 +1,69 @@
+spring:
+  application:
+    name: orchestragent
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/orchestragent}
+    username: ${DATABASE_USERNAME:orchestragent}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    # One Flyway run per schema is done by FlywayMigrations (infrastructure/config).
+    enabled: false
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      # Fail fast: a request waiting on Redis is answered 503 auth.unavailable, not after a minute.
+      timeout: 2s
+      connect-timeout: 2s
+  servlet:
+    multipart:
+      # One limit for every upload; what uses a file checks its own, smaller one (a picture: 2 MB, domain Avatar).
+      max-file-size: 10MB
+      max-request-size: 11MB
+  modulith:
+    events:
+      jdbc:
+        schema: platform
+        schema-initialization:
+          enabled: false
+      completion-mode: delete
+
+orchestragent:
+  auth:
+    jwt-secret: ${JWT_SECRET:}
+    base-url: ${APP_BASE_URL:}
+    allowed-domains: ${AUTH_ALLOWED_DOMAINS:}
+    oidc-issuer-uri: ${AUTH_OIDC_ISSUER_URI:}
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    google-client-secret: ${GOOGLE_CLIENT_SECRET:}
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    starttls: ${SMTP_STARTTLS:false}
+    from: ${MAIL_FROM:Orchestragent <no-reply@localhost>}
+  events:
+    # How often events whose listener failed are handed to it again, and how old they must be first.
+    resubmit-every: PT1M
+    resubmit-older-than: PT1M
+  storage:
+    endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
+    bucket: ${STORAGE_BUCKET:orchestragent}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+
+server:
+  forward-headers-strategy: native
+  tomcat:
+    # Read on past the upload limit (and then answer 413) instead of closing the connection on the sender.
+    max-swallow-size: 30MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

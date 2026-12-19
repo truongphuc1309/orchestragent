@@ -1,0 +1,18 @@
+orchestragent:
+  # A failed email is tried again within seconds instead of a minute (InvitationSentListenerIT).
+  events:
+    resubmit-every: PT2S
+    resubmit-older-than: PT2S
+  mail:
+    from: Orchestragent Test <no-reply@test.example>
+  auth:
+    jwt-secret: test-only-secret-0123456789-abcdefghijklmnopqrstuvwxyz
+    base-url: http://localhost:5173
+    google-client-id: test-client
+    google-client-secret: test-secret
+    cookie-secure: false
+    # The whole suite shares one address and one account per test: limits are tested in RateLimitIT only.
+    device-starts-per-ip-per-hour: 100000
+    wrong-codes-per-account-per-hour: 100000
+    refreshes-per-ip-per-hour: 100000
+    device-poll-interval: 1s

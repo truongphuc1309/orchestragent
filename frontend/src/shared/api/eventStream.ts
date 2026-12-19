@@ -1,135 +1,65 @@
-/** What {@link connectEventStream} needs from a browser {@code EventSource}; tests pass a fake. */
-export interface EventSourceLike {
-  readonly readyState: number
+import { ApiError } from './errors'
+import { refreshSession, sessionGeneration } from './session'
+
+/** The part of `EventSource` the stream uses (tests give a fake). */
+export interface IEventSourceLike {
+  addEventListener(type: string, listener: (event: MessageEvent) => void): void
   close(): void
-  addEventListener(type: string, listener: (event: Event) => void): void
+  onerror: ((event: Event) => void) | null
 }
 
-export type EventSourceFactory = (url: string) => EventSourceLike
-
-export interface EventStreamOptions {
-  url: string
-  /** Names of the server events to listen for (for example {@code issue.updated}). */
-  eventNames: readonly string[]
-  /** The JSON data of an event, already parsed. Events whose data is not JSON are dropped. */
-  onEvent: (name: string, data: unknown) => void
-  /** The stream is back after a break, so events may have been missed: fetch fresh data. */
-  onResync: () => void
-  createSource?: EventSourceFactory
-  /** Reconnect delays start here and double up to {@link maxDelayMs}. */
-  initialDelayMs?: number
-  maxDelayMs?: number
-  /**
-   * The connection is treated as dead when nothing arrives for this long. The server sends a heartbeat
-   * event every 25 seconds, so a longer silence means the connection broke without the browser noticing
-   * (a proxy that keeps the socket open, a laptop that slept).
-   */
-  idleTimeoutMs?: number
+export type EventStreamOptions = {
+  /** One listener per event name (`issue.updated`, `heartbeat`...). */
+  listeners: Record<string, (event: MessageEvent) => void>
+  createSource?: (url: string) => IEventSourceLike
+  /** Wait before reconnecting after a refresh that failed for a temporary reason. */
+  retryDelayMs?: number
 }
 
-/** The keep-alive event of the server; it keeps the connection checked and is not passed on. */
-export const HEARTBEAT_EVENT = 'heartbeat'
+export type EventStream = { close(): void }
 
-const CLOSED = 2
+function browserSource(url: string): IEventSourceLike {
+  return new EventSource(url)
+}
 
 /**
- * Listens to a Server-Sent Events stream and keeps it alive. The browser reconnects by itself after a lost
- * connection, but gives up for good when the server answers with an error status (for example while it
- * restarts), and it never notices a connection that died silently. In both cases this function reconnects
- * with a growing delay, and asks for fresh data once the stream is back. Returns a function that stops
- * everything.
+ * A server-sent event stream that survives the end of an access token (design D4, D10): the server closes the stream
+ * when the token it was opened with expires. On any error the stream closes, renews the session through the shared
+ * refresh and opens again. A temporary failure of the refresh waits `retryDelayMs` and tries again; an ended
+ * session stops the stream (the refresh has already sent the page to sign-in).
  */
-export function connectEventStream(options: EventStreamOptions): () => void {
-  const create: EventSourceFactory = options.createSource ?? ((url) => new EventSource(url))
-  const initialDelay = options.initialDelayMs ?? 1000
-  const maxDelay = options.maxDelayMs ?? 30_000
-  const idleTimeout = options.idleTimeoutMs ?? 60_000
+export function openEventStream(
+  path: string,
+  { listeners, createSource = browserSource, retryDelayMs = 3000 }: EventStreamOptions,
+): EventStream {
+  let source: IEventSourceLike | null = null
+  let closed = false
+  let timer: ReturnType<typeof setTimeout> | undefined
 
-  let source: EventSourceLike | null = null
-  let reconnectTimer: ReturnType<typeof setTimeout> | null = null
-  let idleTimer: ReturnType<typeof setTimeout> | null = null
-  let delay = initialDelay
-  let dropped = false
-  let stopped = false
-
-  const clearIdle = () => {
-    if (idleTimer !== null) {
-      clearTimeout(idleTimer)
-      idleTimer = null
-    }
-  }
-
-  /** Gives up on this connection and tries a new one after the current delay. */
-  const reconnectLater = (current: EventSourceLike) => {
-    dropped = true
-    clearIdle()
-    current.close()
-    if (!stopped) {
-      reconnectTimer = setTimeout(open, delay)
-      delay = Math.min(delay * 2, maxDelay)
-    }
-  }
-
-  /** Something arrived, so the connection is alive: wait for the next sign of life. */
-  const heard = (current: EventSourceLike) => {
-    clearIdle()
-    idleTimer = setTimeout(() => reconnectLater(current), idleTimeout)
-  }
-
-  function open() {
-    reconnectTimer = null
-    const current = create(options.url)
+  const connect = () => {
+    if (closed) return
+    const seen = sessionGeneration()
+    const current = createSource(path)
     source = current
-
-    current.addEventListener('open', () => {
-      delay = initialDelay
-      heard(current)
-      if (dropped) {
-        dropped = false
-        options.onResync()
-      }
-    })
-
-    current.addEventListener('error', () => {
-      dropped = true
-      if (current.readyState === CLOSED && !stopped) {
-        // The browser will not retry; do it ourselves, a little later each time.
-        reconnectLater(current)
-      }
-    })
-
-    current.addEventListener(HEARTBEAT_EVENT, () => heard(current))
-
-    for (const name of options.eventNames) {
-      current.addEventListener(name, (event) => {
-        heard(current)
-        const data = parseData(event)
-        if (data !== undefined) {
-          options.onEvent(name, data)
-        }
+    for (const [type, listener] of Object.entries(listeners)) current.addEventListener(type, listener)
+    current.onerror = () => {
+      current.close()
+      if (closed || source !== current) return
+      source = null
+      refreshSession(seen).then(connect, (error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) return
+        timer = setTimeout(connect, retryDelayMs)
       })
     }
   }
 
-  open()
-
-  return () => {
-    stopped = true
-    clearIdle()
-    if (reconnectTimer !== null) {
-      clearTimeout(reconnectTimer)
-    }
-    source?.close()
-  }
-}
-
-function parseData(event: Event): unknown {
-  if (!(event instanceof MessageEvent) || typeof event.data !== 'string') {
-    return undefined
-  }
-  try {
-    return JSON.parse(event.data)
-  } catch {
-    return undefined
+  connect()
+  return {
+    close() {
+      closed = true
+      clearTimeout(timer)
+      source?.close()
+      source = null
+    },
   }
 }

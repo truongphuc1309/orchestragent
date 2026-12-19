@@ -1,69 +1,61 @@
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "@/shared/lib/utils"
-import { Slot } from "radix-ui"
+import { cva, type VariantProps } from 'class-variance-authority'
+import { Loader2 } from 'lucide-react'
+import { Slot } from 'radix-ui'
+import type * as React from 'react'
+import { cn } from '@/shared/lib/utils'
 
-/*
- * Jira-style buttons: solid blue for the main action, soft grey for normal actions ("secondary"),
- * transparent "ghost" that only shows a background on hover (Jira's "subtle"), solid red for danger.
- */
+/** Buttons of the design: 32 px (24 px small), 3 px radius, semibold. Variants follow the component sheet. */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm text-sm font-semibold whitespace-nowrap outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary-hover aria-expanded:bg-secondary-hover",
-        outline:
-          "border-input bg-background text-foreground hover:bg-accent aria-expanded:bg-accent",
-        ghost:
-          "text-foreground hover:bg-accent aria-expanded:bg-accent",
-        destructive:
-          "bg-destructive text-primary-foreground hover:bg-destructive-hover",
-        link: "text-primary underline-offset-2 hover:underline",
+        primary: 'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed',
+        default: 'bg-secondary text-foreground hover:bg-secondary-hover',
+        subtle: 'bg-transparent text-foreground hover:bg-secondary',
+        danger: 'bg-destructive text-destructive-foreground hover:opacity-90',
+        link: 'h-auto bg-transparent p-0 font-medium text-primary hover:underline',
       },
       size: {
-        default:
-          "h-8 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xs: "h-5 gap-1 px-1.5 text-xs [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-6 gap-1 px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-10 gap-2 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
-        icon: "size-8",
-        "icon-xs": "size-5 [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-6",
-        "icon-lg": "size-10",
+        default: 'h-8 px-3',
+        sm: "h-6 px-2 text-xs [&_svg:not([class*='size-'])]:size-3.5",
+        icon: 'size-8',
+        'icon-sm': "size-6 [&_svg:not([class*='size-'])]:size-3.5",
       },
     },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  }
+    compoundVariants: [{ variant: 'link', className: 'h-auto px-0' }],
+    defaultVariants: { variant: 'default', size: 'default' },
+  },
 )
 
-function Button({
-  className,
-  variant = "default",
-  size = "default",
-  asChild = false,
-  ...props
-}: React.ComponentProps<"button"> &
+type ButtonProps = React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
-  }) {
-  const Comp = asChild ? Slot.Root : "button"
+    /** Shows a spinner before the label and disables the button (for example "Saving"). */
+    loading?: boolean
+  }
 
+function Button({ className, variant, size, asChild = false, loading = false, disabled, children, ...props }: ButtonProps) {
+  const Comp = asChild ? Slot.Root : 'button'
   return (
     <Comp
       data-slot="button"
-      data-variant={variant}
-      data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size }), className)}
+      disabled={asChild ? undefined : disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {loading && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+          {children}
+        </>
+      )}
+    </Comp>
   )
 }
 
 export { Button, buttonVariants }
+export type { ButtonProps }

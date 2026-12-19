@@ -1,17 +1,19 @@
-import { userSchema, type User } from '@/features/auth/schemas'
+import { meSchema, type Me } from '@/features/auth'
 import { apiRequest } from '@/shared/api/client'
-import type { ProfileForm } from './schemas'
 
-export function updateProfile(changes: ProfileForm): Promise<User> {
-  return apiRequest('/api/me', { method: 'PATCH', body: changes, schema: userSchema })
+export type ProfileChange = { displayName: string; bio: string }
+
+/** Every change answers with the whole profile as it is afterwards. */
+export function updateProfile(change: ProfileChange): Promise<Me> {
+  return apiRequest('/api/me', meSchema, { method: 'PATCH', body: change })
 }
 
-export function uploadAvatar(file: File): Promise<User> {
+export function uploadAvatar(picture: Blob): Promise<Me> {
   const form = new FormData()
-  form.append('file', file)
-  return apiRequest('/api/me/avatar', { method: 'PUT', body: form, schema: userSchema })
+  form.set('file', picture, 'avatar.png')
+  return apiRequest('/api/me/avatar', meSchema, { method: 'PUT', body: form })
 }
 
-export function removeAvatar(): Promise<User> {
-  return apiRequest('/api/me/avatar', { method: 'DELETE', schema: userSchema })
+export function removeAvatar(): Promise<Me> {
+  return apiRequest('/api/me/avatar', meSchema, { method: 'DELETE' })
 }

@@ -1,26 +1,37 @@
-import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
-import path from 'node:path'
-import { defineConfig } from 'vitest/config'
+/// <reference types="vitest/config" />
+import { fileURLToPath, URL } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
-// https://vite.dev/config/
+// Where Vite forwards the server's paths: the dev backend, or the E2E backend on its own port.
+const apiTarget = process.env.API_PROXY_TARGET || "http://localhost:8080";
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: { '@': path.resolve(import.meta.dirname, 'src') },
-  },
   server: {
-    // The end-to-end tests run a second copy next to the one a developer may have open (e2e/).
-    port: Number(process.env.FRONTEND_PORT ?? 5173),
-    // Same-origin API calls in development, so the session and CSRF cookies work without CORS.
+    // The browser talks only to Vite; Vite forwards the server's paths to Spring. No changeOrigin: Spring must see the
+    // Vite host, so the Google redirect URI and the session cookies stay on the origin the SPA uses (design D1).
     proxy: {
-      '/api': { target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080' },
+      "/api": { target: apiTarget },
+      "/oauth2": { target: apiTarget },
+      "/login/oauth2": { target: apiTarget },
+    },
+  },
+  resolve: {
+    alias: {
+      "@constants": fileURLToPath(new URL("./src/shared/constants", import.meta.url)),
+      "@typings": fileURLToPath(new URL("./src/shared/types", import.meta.url)),
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
   test: {
-    environment: 'jsdom',
+    environment: "jsdom",
     globals: true,
-    setupFiles: ['./src/test/setup.ts'],
+    include: ["__tests__/**/*.test.{ts,tsx}"],
+    setupFiles: ["./__tests__/setup.ts"],
     css: false,
+    // vi.stubEnv (DEV on and off) is undone after every test.
+    unstubEnvs: true,
   },
-})
+});

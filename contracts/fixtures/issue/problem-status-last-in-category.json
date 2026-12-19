@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "Every category needs at least one status.",
+  "instance": "/api/daemon/workspaces/0193b0f2-0000-7000-8000-000000000010/overview",
+  "code": "status.last_in_category"
+}

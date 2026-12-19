@@ -6,6 +6,310 @@ Working notes for the next session. `AGENTS.md` has the rules, `PLAN.md` the pla
 disk only), `README.md` the user-facing description. This file records where the work stands and the decisions
 that the code alone does not explain.
 
+## v2 rebuild: current state (read first)
+
+- **2026-12-07/08:** the user decided to rebuild the app from scratch: Spring Boot + **Maven** backend, **Rust**
+  daemon/CLI, React + Vite + **npm** frontend; same repo, branch `rebuild` (created from `main` at `306167d`). The
+  rules are in the "v2 rebuild" section of `AGENTS.md`. Everything below this section describes **v1** (only on
+  `main`: on 2026-12-08 the user had every v1 file and config deleted from `rebuild`, keeping only `AGENTS.md`,
+  `CLAUDE.md` and the three docs; read v1 with `git show main:<path>`): use it as reference and as the source of business rules, not as the target design.
+- Also decided by the user: providers **Claude Code, Codex, Pi**, easy to extend with new agent CLIs; the daemon
+  **sandboxes** every run; the PRD is a **business document in English**.
+- Written so far (uncommitted on `rebuild`): `docs/PRD.md` (draft 2, English, every v1 feature and business decision
+  plus v2 additions, 8 open questions Q1–Q8 still unanswered), `docs/TECHNICAL-DESIGN.md` (English, technical only,
+  no business rules: architecture, stack, repo layout, provider model and trait, sandbox drivers and policy, daemon
+  CLI and API, server internals, testing, milestones M0–M11, technical questions T1–T4; a proposal except the
+  decided items at its top),
+  `docs/UI-SPEC.md` (English brief for Claude Design: tokens copied from v1 `index.css`, components, 15 screens,
+  delivery order).
+- **2026-12-08, decided by the user:** backend is **one Maven module packaged by layer**: `com.orchestragent` holds
+  `domain`, `application`, `presentation`, `infrastructure` (`presentation` was `interfaces` until the user renamed it
+  on 2026-12-14, with request/response records in `request/` and `response/` sub-packages, one file each; value objects in `domain/<area>/valueobject/` or `domain/shared/valueobject/`, entities in `domain/<area>/entity/`, enums in `<area>/enums/` or `shared/enums/`, business limits and `XxxPolicy` classes in `domain/<area>/policy/`, exceptions in `<area>/exception/` or
+  `shared/exception/`, static helpers `XxxUtil` in `domain/shared/util/`; **since 2026-12-14 the layers meet only through domain interfaces**, in `domain/<area>/interfaces/{service,repository,gateway}/`: `service` is implemented by `application`, the other two by `infrastructure`, and only `infrastructure/context` (`IdentityContext`) creates application classes; `gateway` is my addition for what is neither a use case nor stored data), not one package per business area; areas are sub-packages inside a layer and keep
+  one schema each; ArchUnit checks the layers, Modulith only gives the event outbox (no `verify()`); the repository layout of `TECHNICAL-DESIGN.md` section 3 is built as empty folders kept
+  by `.gitkeep` (47 folders after the switch to layers, no build files yet: those are M0) plus a v2 `.gitignore`; the **structure rules for
+  agents live in `.claude/rules/`** (the user chose this over nested `AGENTS.md` files): `project-structure.md`
+  (always loaded), `backend-structure.md` (`backend/**`, `contracts/**`), `cli-structure.md` (`cli/**`,
+  `contracts/**`), `frontend-structure.md` (`frontend/**`, `e2e/**`). Codex and Pi do not read `.claude/rules/`;
+  `AGENTS.md` tells them to. My choices inside those rules (the user may change them): `*Test` unit / `*IT`
+  integration (Surefire/Failsafe); crate dependency table (providers, sandbox, protocol independent, the binary
+  joins them); test-only crate `oa_fake_cli` instead of `tests/fake_clis`; frontend features import each other only
+  through `index.ts`, `@/` alias; frontend feature folders `computer` and `run` (glossary) while server and daemon
+  API keep `runtime` and `task`; provider fixtures under `oa_provider_<id>/tests/fixtures/<cli-version>/`.
+- **2026-12-15, decided by the user:** CLI crates are named with `_` (`oa_protocol`, was `oa-protocol`), and the eight empty
+  crates (`oa_provider*`, `oa_sandbox`, `oa_fake_cli`) were deleted; each comes back with its first real code.
+- Not decided yet (proposals in `TECHNICAL-DESIGN.md`, ask before relying on them): OpenAPI file in `contracts/` as
+  the daemon API source of truth; sandbox
+  drivers `bwrap` (Linux) / `seatbelt` (macOS) / `container` (P1); provider manifests in TOML; generic permission
+  levels `read_only`/`workspace_write`/`full_access`; the M0–M11 order.
+- Provider CLI flags for Codex and Pi in the drafts were written from memory and are **not verified**; milestone M5
+  (a spike with the real CLIs, ask first: it costs money) must confirm them.
+- **Environment changed:** the machine is now **Linux** (zsh), not Windows; `java`, `mvn`, `cargo`, `node`, `npm`
+  were not on PATH on 2026-12-07 and the user said they will install them. The "Environment (Windows)" section below
+  is v1 history.
+- **2026-12-08:** `PLAN.md` (Vietnamese, on disk only) was written from the three documents: Steps 0–17 split
+  M0–M10, Steps 18–28 are the P1 items of M11; section 2 lists which open question blocks which step and the
+  assumption used if it is still open. My proposals inside it (the user may change them): projects managed by admins
+  and owners only (PRD section 3; v1 let every member), `members.last_opened_at` for the landing workspace, a system
+  comment on status changes (UI-SPEC 6.7, ask first), the first agent form already built from the descriptor in
+  Step 8, and the real-CLI spike (Step 9) moved before Step 7 if the user accepts the cost.
+- Next step: the user reviews the three documents and `PLAN.md`, answers the open questions, then says "Làm Bước 0
+  luôn".
+
+## v2 sign-in: Google only (2026-12-11 to 2026-12-13, OpenSpec change `google-sign-in`)
+
+- Decided by the user in an explore session: sign in **only with Google** (any account; optional `AUTH_ALLOWED_DOMAINS`),
+  **no email code**, no hand-made API tokens; web and CLI share one session model: JWT access (15 min) + refresh
+  (7 days, renewed and rotated at each use, no maximum), revocation list in **Redis without persistence** (fail closed:
+  503); CLI connects with the device authorization flow (`/device` page, Approve always shown), plus `logout` and
+  `whoami`; Postgres keeps `users` and `machines` only. "Sign out everywhere" dropped for now. The full design and the
+  task list are in `openspec/changes/google-sign-in/`; PRD 5/14/20, TECHNICAL-DESIGN 2/6/7/8.1/9/10/11, UI-SPEC 6.1/
+  6.11/6.16 and PLAN.md were updated on 2026-12-13. The Claude Design canvas still shows the old email-code sign-in.
+- **Built on 2026-12-13 (authentication and the daemon API need the human's review):** PLAN Step 0
+  (Maven, Cargo, npm, E2E skeletons, docker-compose, CI) and the change's groups 2–6 plus the web part of 8.1 and 8.2.
+  `tasks.md` shows what is ticked. The user installed `build-essential pkg-config libdbus-1-dev` on 2026-12-13, and group 7 was built
+  the same day (`login`, `logout`, `whoami`, credential store, auto-renewal). Open: 3.3 (SSE closed at access expiry:
+  no SSE endpoint exists yet), 7.2 (the keyring backend has no test: tests force the file store so they never touch
+  the user's keyring), 7.4 (the daemon's signed-out stop needs `start`), 7.6 (needs the sandbox, Step 10), 7.7 (by
+  hand: browser login and a daemon running for 30+ minutes need `start`), 8.1 (mock daemon picking a task).
+- **Tools installed by me in user space:** JDK 21 in `~/.local/jdk-21`, Rust via rustup (`~/.cargo`, toolchain pinned
+  by `cli/rust-toolchain.toml`), Node in `~/.local/node`; `~/.zshrc` sets `JAVA_HOME` and `PATH`. Playwright's
+  Chromium is in `~/.cache/ms-playwright` (no Google Chrome on the machine; `E2E_CHROME=1` uses an installed Chrome).
+- **Backend choices (mine, may be changed):** Modulith `spring-modulith-starter-jdbc` (event outbox only);
+  `users`/`machines` through **Spring Data JPA** (asked by the user on 2026-12-13, after a feature-module restructure
+  they tried and dropped: the layer packaging stays): `XxxEntity` + `IXxxJpaRepository` + `XxxRepository` implementing the
+  domain repository in `infrastructure/persistence/identity/db`; writes that race stay one native `INSERT ... ON CONFLICT`
+  (`@Modifying`), `connect` locks the row first (`@Lock(PESSIMISTIC_WRITE)`), proved by `IdentityRepositoriesIT`
+  (removing the lock or the upsert fails it); `DomainException` with an `ErrorKind` that `GlobalExceptionHandler` maps to
+  a status; Redis classes (`XxxStore`, `RateLimiterRedis`) in `infrastructure/persistence/identity/cache` and `infrastructure/ratelimit`; OAuth state in an
+  HMAC-signed cookie (`oa_oauth2`, key derived from `JWT_SECRET`), no HTTP session anywhere. `oa_access` cookie lives
+  7 days on purpose so an expired token still reaches the server and gets `auth.token_expired` (not
+  `unauthenticated`).
+- **Redis pitfall found by `RedisDownIT`:** a `SET` sent while Redis was paused was applied after the request had
+  already answered 503, so the client's retry looked like a replay and signed the person out. `markRotated` is
+  therefore a Lua script with a deadline read from Redis `TIME` (`late` → 503, nothing written).
+- **Tests:** fake Google is `ghcr.io/navikt/mock-oauth2-server:8.0.1` (Testcontainers and docker-compose); its form
+  posts `username` (the subject) and `claims` (JSON). `BrowserClient` sends `X-Forwarded-Host: localhost:5173` so
+  the redirect URI matches `APP_BASE_URL` (`server.forward-headers-strategy: native`). Failsafe waits 30 s at the
+  end for a lingering non-daemon thread (not found yet). E2E: own ports 18080/15173, database `orchestragent_e2e`,
+  Redis database 15, Vite started with `--bypass-lock` (Vite 8 refuses a second dev server of one project otherwise).
+- **CLI choices (mine):** `reqwest` 0.13 with rustls (aws-lc-rs built without cmake), `keyring` 4 (v1 API, pure-Rust
+  Secret Service), tokio. `ORCHESTRAGENT_CREDENTIAL_STORE=file|keyring` forces a store (tests always `file`);
+  `ORCHESTRAGENT_NO_BROWSER=1` skips opening the browser; the server address is `--server` (or
+  `ORCHESTRAGENT_SERVER`) and `login` saves it in `config.json`. A refused renewal (401) deletes the stored entry.
+  Binary tests run `CARGO_BIN_EXE_orchestragent` against wiremock (one test uses a hand-written TCP server that drops
+  a connection). E2E runs the real binary (`e2e/support/cli.ts`).
+
+## v2 profile (2026-12-15, OpenSpec change `user-profile`)
+
+- Decided by the user: page `/profile` after canvas page "9 Profile"; the "Edit avatar" crop dialog is built (the PRD was
+  changed for it; v1 had no cropping); the default picture is drawn by the frontend (two letters on a colour), never taken
+  from Google; "Delete Account" is drawn but **disabled**, its open questions are in `BACKLOG.md` (gitignored, on disk only).
+- **Sign-in changed (needs the human's review):** for an existing account only the email follows Google; the name is the
+  person's own after the first sign-in. `SignInServiceTest` and `IdentityRepositoriesIT` expected the old rule and were changed
+  on purpose. The guard is the SQL of `IUserJpaRepository.upsert`, not `SignInService`.
+- **Three writers of `identity.users`, each with its own columns:** sign-in (email), `updateProfile` (name, about text),
+  `replaceAvatar` (locks the row, returns the old picture so its file can be deleted). Never save a whole `User`.
+- **Files:** `IFileStorage` (`put`, `read`, `delete`), `infrastructure/storage`. Agent pictures and attachments should reuse it.
+  Pitfalls: Maven needs `okhttp-jvm` named (`okhttp` 5 is an empty shell); Tomcat needs `max-swallow-size` or a too large upload
+  closes the connection instead of answering 413; the bucket is created when a write answers `NoSuchBucket` (a "bucket
+  ready" flag broke every upload after the store was emptied under a running server, found in the browser check).
+- **Frontend:** `features/profile`: `crop.ts` is the arithmetic, `cropImage.ts` the canvas (always a 512 x 512 PNG), no library.
+  Profile mutations share one `scope`, so they run one after another and an old answer cannot overwrite a new one. The crop
+  dialog gives the focus back itself (`returnFocusTo`): it is opened by the file picker, so Radix knows no trigger.
+- **E2E** needs `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` too (bucket `orchestragent-e2e`).
+- Run: backend 130 unit + 74 integration tests, frontend 608 tests (90 files), E2E 5 tests; `typecheck`, `lint`, `build` clean.
+  Checked with a script in a real Chromium on throwaway services: both themes, 768 px, keyboard only, a JPEG with a phone's
+  orientation mark, store stopped. **Not checked:** a real phone photo, a person using the mouse, Firefox, Safari (task 7.2
+  stays open for that).
+- Open: `/profile` has its own simple header until the workspace shell exists (PLAN Step 3).
+
+## v2 workspaces, members, shell: design decisions (2026-12-17, nothing built yet)
+
+- Decided by the user in an explore session, written into `docs/PRD.md` section 6 and `docs/UI-SPEC.md` 5, 6.2, 6.14, 6.15:
+  a workspace has a **key** (2 to 10 letters, unique, never changes) that is **only its address** (`/w/acme`), never an
+  issue prefix (issue IDs stay per project, `WEB-12`); no slug. The user-facing word is **Machines** (was "computers"):
+  PRD and UI-SPEC were changed everywhere, rule 8 of `project-structure.md` too; the frontend folder `features/computer`,
+  the existing UI text ("Computers", "Connect a computer") and the spec `openspec/specs/computer-connection` still use
+  the old word. Search and "Create issue" in the top bar are shown but disabled until their features exist.
+- My choices written into the PRD (the user said "oke" to updating the docs, not to each rule; ask if unsure):
+  invitation email with a link, valid 7 days, resend restarts the 7 days, one pending invitation per address,
+  owners invite admins or members and admins only members, **50 invitations per workspace per day (proposal)**,
+  onboarding step 2 "Invite people" (skippable), joining several invitations at once, last owner can neither leave nor
+  lower their own role, removed members keep their issues/comments/agents and assignments; owners and admins edit the
+  workspace name and picture.
+- Canvas: page "10 Onboarding" got the invite step and the invitation pages and email; page "11 App shell and members"
+  is new (switcher, account menu, collapsed sidebar, phone, loading, workspace not found, every Members state). The
+  canvas Machines page still says the daemon is signed in "with a token" (outdated since Google sign-in).
+- Decided since: `GET /api/daemon/me` does not return workspaces (the CLI has its own endpoint, see "v2 CLI: viewing
+  workspaces"); the landing workspace comes from `members.last_opened_at`.
+
+## v2 workspaces, members, shell: built (2026-12-17, OpenSpec change `workspaces-and-shell`)
+
+- Built: groups 1-10 of `tasks.md` (backend workspace area, invitation email over SMTP, frontend `features/workspace`,
+  app shell, settings pages, E2E `workspaces.spec.ts`). Access control (groups 3, 4, 6) needs the human's review.
+- My choices (the user may change them): the key is suggested by the frontend only; `AvatarFile` moved to
+  `domain/shared/valueobject`; admins resend and revoke only member invitations; an admin cannot lower their own role;
+  at most 20 addresses per invite request; `machinesOnline` is 0 until runtimes exist; `FailedPublicationsJob`
+  resubmits only failed outbox publications (found by `InvitationSentListenerIT`); `memberCount` added to the invitation
+  page API (the design shows "12 members"); the root redirect is `app/layouts/LastWorkspaceRedirect` (the task said
+  `RootRedirect`); `ConnectMachineCard` is always shown (no runtimes yet); docker-compose Mailpit is `latest`
+  (Testcontainers pins `axllent/mailpit:v1.35.0`); `/profile` and `/computers` redirect into the last workspace.
+- **NavItem pitfall found by hand:** collapsed, the link sits inside a Radix `TooltipTrigger asChild` (Slot), and Slot
+  joins class names as strings, so NavLink's function `className` was lost (no 32 px square, no current-page mark).
+  NavItem now uses one string with `aria-[current=page]:` variants; `NavItem.test` checks the classes when collapsed.
+- Run: backend `./mvnw verify` 301 tests, 0 failures; frontend 897 tests (131 files), `typecheck`, `lint`, `build`
+  clean (the build warns about one 738 kB chunk); E2E 6 tests passing. 11 frontend break-the-rule checks each failed the
+  right test, plus the NavItem one.
+- By hand (2026-12-17; jar on 18081 against the dev database, Vite on 15174, Playwright Chromium; a `pg_dump` was taken
+  first, outside the repo): workspace V1 ran on the dev database (tables `workspaces`, `members`, `invitations`);
+  onboarding with two invitations; the invitation email in Mailpit (subject, link, expiry date); the second person
+  joined at 390 px and opened the drawer (Escape closes it); Members, Information, switcher, not-found page; dark theme
+  through the top-bar button; the account menu and the role menu with the keyboard only (role changed member to admin);
+  the collapsed sidebar kept after a reload. **Not checked:** a real mouse by a person, Firefox and Safari, a real
+  mail provider, the workspace picture upload in the browser. Test data left in the dev database: workspace
+  "Hand Check" (`HANDMXQQ`) with two users `ana-mxqqwd7l@example.com` (owner) and `lena-...` (admin), one pending
+  invitation.
+
+## v2 CLI: viewing workspaces (2026-12-19, OpenSpec change `cli-workspace-view`, archived the same day)
+
+- Decided by the user: actions of the web app get CLI commands so that agents can work with the app more easily, but for
+  workspaces the CLI **only views**. Each later area (projects, issues, comments) asks the user which commands it gets.
+- Built: `orchestragent workspace list`, `workspace view <KEY>` and `workspace members <KEY>` (asked by the user the same
+  day), all with `--json`; daemon API `GET /api/daemon/workspaces`, `/{id}/overview` and `/{id}/members` (**daemon API
+  change: needs the human's review**), read only, over the
+  use cases the web already had. Authentication is unchanged on purpose: letting `/api/**` take the machine's token was
+  rejected, since any program that reads those credentials could then change roles or approve another machine.
+- My choices (the user may change them): `members` shows email addresses because the web's Members page shows them to every
+  member, `view` shows none; pending invitations are only counted; the CLI finds the key in the person's list, so an unknown key and someone else's workspace give the same message; text output drops control and invisible
+  format characters from names, JSON keeps them; exit codes 0 / 1 / 2.
+- Shared by later commands: `commands/signed_in.rs` (stored sign-in, GET with three tries; `whoami` uses it),
+  `commands/output.rs` (JSON, tables, safe names); a `SessionError::SignedOut` that reaches `main` prints "Not signed in: run orchestragent login".
+- These commands act as the person who ran `login`. Agents that the daemon will run in the sandbox have no machine
+  credentials: giving a run its own identity is still to be designed (PLAN Steps 7 to 10), never with the person's token
+  (comments would carry the person's name and restart the mention chain limit).
+- `build/generated-spring-modulith/javadoc.json` is tracked by git although every Maven run rewrites it (found here, not
+  changed: restored after the runs).
+
+## v2 projects and statuses (2026-12-19, OpenSpec change `projects-and-statuses`, archived the same day, commit `4d37e0c`)
+
+- Decided by the user: only owners and admins change projects and statuses; agents get **commands that write** here (not only view);
+  a command takes its workspace from `--workspace` or `ORCHESTRAGENT_WORKSPACE` (the option wins; neither → exit 2; no stored
+  default). They said "oke" to: `orchestragent status` means issue statuses, so the daemon's becomes `daemon status`; no "Lead"
+  column (the canvas still shows one); up/down only inside a category; an archived project is read only and keeps its key; name at
+  most 80, description 2,000; the CLI deletes without asking.
+- **Daemon API changed: needs the human's review** (design D4, D5). A machine's sign-in can now change projects and statuses with the
+  role its person has at that moment; members, roles, invitations, the workspace and machines stay out of its reach.
+- Pitfalls and reasons: every status change takes a Postgres advisory lock per workspace, then reads (without it three race tests fail);
+  the three starting statuses are created on first use, not with the workspace; `workspace` must not import `issue`, so it declares
+  `IProjectCounter`; the CLI sends a change once and says "may have been applied" when the answer is lost. `issueCount` is 0 and
+  deleting a status never asks where issues go until Step 5; events and live updates come with Step 6.
+- Frontend: `ConfirmDialog` and `failureMessage` moved to `shared/` (the workspace feature keeps its own wrapper for the invitation
+  limit). `DialogContent` now gives the focus back to what opened it: Radix does that only for a `DialogTrigger`, so every dialog
+  opened by state lost the keyboard focus. A dialog opened from a menu still needs `returnFocusTo` (`ProjectFormDialog`).
+- **CSRF bug fixed on 2026-12-19 at the user's request (sign-in code: needs the human's review):** `AccessTokenFilter` did not save the
+  context, so `SessionManagementFilter` took every request for a new sign-in and replaced the CSRF token; a write sent while reads were
+  being answered got 403 now and then. It now saves it in a `RequestAttributeSecurityContextRepository` (this request only, still no
+  session); a real Google sign-in still replaces the token. `SessionIT` covers both and a wrong token. Measured in Chromium, 300 writes
+  each with three reads beside it: 22 refused before, 0 after.
+- Run: backend `verify` 377 tests, CLI 89 tests, frontend 1008 tests (156 files), E2E 7 tests, all passing; 22 break-the-rule edits each failed
+  the right test. In Chromium against the dev database (`pg_dump` first, test rows removed after): owner, admin and member, both
+  themes, 390 px, creating, archiving and moving with the keyboard. **Not checked:** a person with a mouse, Firefox, Safari, a screen reader,
+  the keyring on a real machine.
+
+## v2 issues (2026-12-19, OpenSpec change `issues`, archived the same day, PLAN Step 5 part 1 of 3, **not committed yet**)
+
+- Decided by the user: both **My Issues** (assigned to me or created by me; the landing page `/w/acme/my-issues`) and **All issues**
+  (`/w/acme/issues`); activity is recorded from now on, with "from the command line" for CLI changes; an agent or person may move an
+  issue to Done from the CLI. Step 5 is three changes: `issues` (this one), then `issue-commands` (daemon API and CLI `issue
+  list|view|create|edit`, no `delete`), then `issue-board` (columns, drag and drop, order). Neither of the last two is started.
+- **Daemon API changed: needs the human's review.** Deleting a status that has issues answers 409 `status.in_use`; the counts of projects,
+  statuses and the workspace overview (open issues) are real now. There is no issue endpoint for machines yet.
+- My choices (the user may change them): a list holds at most 500 issues, last updated first; an archived project's issues are read only and
+  hidden from My Issues and All issues, but deleting a status still moves them; with several projects the create dialog preselects none
+  (an issue cannot move to another project); activity covers status and assignee only; filters are kept per person, workspace and page.
+- Backend: an issue's number comes from `projects.next_issue_number`, which only grows (a deleted number is never used again). A change
+  locks the project (shared), then the issue; deleting a status locks it before counting. Removing any of these locks fails
+  `IssueRepositoryIT`.
+- **Jackson 3 pitfall:** a missing `Optional` field of a request record is read as empty, not null, so "not sent" and "take the assignee
+  off" looked the same; `EditIssueRequest.assigneeId` is therefore a `JsonNode`.
+- Frontend: `issuesQueryKey` lives in `features/workspace` (projects and statuses refresh issues and may not import `features/issue`);
+  `homePath(key)` is the only place that knows the landing page. Nothing is shown before the server has it. `CreateIssueContext` is
+  set by `WorkspaceLayout`, whose `Shell` owns the one dialog (top bar, page buttons, key C). `ConfirmDialog` takes `returnFocusTo`.
+- `shared/components/Markdown`: no `rehype-raw`, no own `urlTransform`, images become links, a dangerous link keeps only its text.
+- **Found by hand:** on a touch screen a toast whose link was tapped stays and covers the page it opened; the link now dismisses it.
+- Run: backend 268 unit + 160 integration tests, CLI 90, frontend 1225 (184 files), E2E 8, all passing. 25 frontend and 12 backend
+  break-the-rule edits each failed the right test. 500 issues on a production build show in about 0.5 s after a reload, 0.4 s inside
+  the app; an edit in a row shows in about 0.15 s. By script in a real Chromium on the dev database (`pg_dump` first, test rows removed
+  after; V2 stays applied): owner, admin and member, both themes, 390 px with touch, creating with the keyboard only.
+  **Not checked:** a person with a mouse, Firefox, Safari, a screen reader.
+- Open: the bundle is one 988 kB chunk (292 kB gzip); pages could be loaded lazily.
+
+## v2 frontend foundation and shared components (2026-12-09)
+
+- **UI design source (read before any UI work):** Claude Design canvas "Orchestragent v2 - UI Design",
+  https://claude.ai/artifact/19Jc2mzgZyW1gwK7ZynMMM (private; read with the `claude-artifacts` MCP tools, slug `0128cc8a-fc91-4623-8806-fa15ac844a74`).
+  Seven pages: 1 Components, 2 Issue detail, 3 My Issues, 4 Agent form, 5 Run log and computers, 6 Sign in/Inbox/Usage,
+  7 Settings/Agents/Projects. The canvas wins on looks, `docs/UI-SPEC.md` (section 0) and the PRD on behaviour; tokens
+  are copied into `frontend/src/index.css`. The `#page-...` part of the link the user first sent matched no page id.
+
+- Asked by the user: shared components for the whole app from page "1 Components" of the Claude Design canvas
+  "Orchestragent v2 - UI Design" (claude.ai artifact `19Jc2mzgZyW1gwK7ZynMMM`, read with the claude-artifacts MCP tools;
+  its stylesheet is an asset of the canvas), with shadcn, and a route to view them in the browser.
+- **Node 22 LTS was installed by me at the user's request** in `~/.local/node` (official tarball, checksum checked), PATH
+  line added to `~/.zshrc`. Shell commands in this harness need `PATH=$HOME/.local/node/bin:$PATH`.
+- This is the frontend part of PLAN.md Step 0 plus the `shared/ui` part of Step 1: Vite 8, React 19, TS 6 strict,
+  Tailwind 4 (`@tailwindcss/vite`), shadcn (style new-york, aliases in `components.json`: ui → `@/shared/ui`, utils →
+  `@/shared/lib/utils`), React Router 8, Vitest 5 + Testing Library, ESLint flat config (no `any`, no `as` outside
+  `shared/ui`, import rules of `frontend-structure.md`). **MSW is not set up yet** (no API exists): Step 1 adds it.
+- **The design's palette is teal** (`#0b7a75`), not the Jira blue of the first UI-SPEC draft. Decided: follow the design;
+  `docs/UI-SPEC.md` section 3 now holds the design's values. Tokens in `src/index.css`: shadcn names plus `*-hover`,
+  `*-pressed`, `selected`, nine tones as `bg-<tone>-subtle text-<tone>`, `agent`, `priority-*`, `logo-1..3`,
+  `avatar-1..4`, `tooltip`, `scrim`, shadows `raised`/`overlay`, radius sm 3 px / md 4 px, `text-2xs` 11 px, animations
+  `agent-pulse`, `typing`, `skeleton`. Dark theme = `.dark` on `<html>`; `index.html` sets it before first paint.
+- **shadcn pitfall:** `shadcn add` wrote `import { cn } from "cn"` and installed the unrelated npm package `cn` plus
+  `next-themes`. Both were removed and every primitive was rewritten to the design (single quotes, no semicolons).
+  After a future `shadcn add`, check the imports and restyle the file.
+- `shared/ui`: button (primary, default, subtle, danger, link; 32/24 px; icon sizes; `loading`), input
+  (`fieldSize` default/sm/lg; `fieldVariants` shared with the select trigger), textarea, label, select, tabs (underline),
+  dialog (sizes default 480 / md 640 / lg 960, `DialogBody`), dropdown-menu, tooltip, sonner (theme passed in from
+  `app/`), skeleton, checkbox, radio-group (+ `RadioCard`), separator.
+- `shared/components`: Lozenge (+ `tones.ts`), StatusDot, PriorityIcon (+ `priority.ts`), UserAvatar, AgentAvatar
+  (running pulse, badge), ActorAvatar / ActorName / ActorChip (`actor.ts` type), ProviderLabel (icon key from the
+  daemon, generic fallback: the frontend names no CLI), SandboxBadge, TypingDots, Kbd, CountBadge, Notice, EmptyState;
+  `shared/layouts/Logo` with the design's teal logo colours, `public/favicon.svg` the same.
+- Issue card, activity bubble, comment and markdown editor appear on the gallery only as **examples built from the shared
+  parts** (inside `pages/dev/ComponentsPage.tsx`); the real ones belong to `features/issue` and `features/run` (Steps 5, 6, 8).
+- Gallery route `/dev/components` (`app/routes.tsx`, page `pages/dev/ComponentsPage.tsx`) exists only when `import.meta.env.DEV`; checked that the production
+  bundle has no "Component sheet" text. `/` is a placeholder page until sign-in exists.
+- Guard tests ported from v1: `designTokens.test.ts` and `scrollContainers.test.ts` (the v1 regex missed classes inside
+  `cn('...')`; the v2 one reads every class string, found by a break-the-rule check).
+- **2026-12-09, decided by the user: `src/` = `app`, `pages`, `features`, `shared`, and tests in `frontend/__tests__/`**
+  (a tree mirroring `src/`; not next to the file as first written). `shared/layout` was renamed `shared/layouts`. Layers
+  app → pages → features → shared, each checked by `no-restricted-imports` regex patterns in `eslint.config.js` (a page
+  never imports `app/` or another page; features never import `pages/`). My choices inside it (the user agreed to the
+  sketch): theme context/hook in `shared/theme/` (pages need `useTheme`, and they may not import `app/`), mounting the
+  providers in `app/App.tsx`; presentational shell parts in `shared/layouts/`, layouts that join features
+  (`WorkspaceLayout`, `RequireAuth`) in `app/layouts/` (not created yet: nothing to put there); `__tests__/setup.ts`,
+  `__tests__/support/` (not created yet) and `__tests__/rules/` (the two guard tests) have no `src/` twin. Tests import
+  their subject through `@/`. 6 lint break-the-rule probes (page → app, page → page by `../` and by `@/pages`, shared →
+  pages, feature → pages and deep feature import, page → deep feature import) each failed with the right message.
+- `components.json` alias `hooks` → `@/shared/hooks` (was `@/shared/lib`, which holds only pure helpers without React);
+  the folder is created with the first hook.
+- `tones.ts`, `priority.ts`, `avatarSizes.ts` moved from `shared/components/` to `shared/constants/`, imported through the
+  alias `@constants/*` (asked by the user; alias in `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json`). `actor.ts`
+  then moved to `shared/types/` (asked by the user), alias `@typings/*` (not `@types/*`: that is the npm scope of type
+  packages). The user moved `NotFoundPage` to
+  `pages/error/`.
+- **2026-12-09, decided by the user: frontend tests are unit tests only, one source file each, no integration
+  tests.** Every file of `src/` has its twin in `__tests__/` (47 files, 245 tests; `actor.ts` is a type-only file, so its
+  test uses `expectTypeOf` and is checked by `typecheck`). The mocking rule is in `frontend-structure.md` (my choice;
+  the user may change it). The old gallery test rendered the real route tree with the real ThemeProvider: replaced by
+  separate tests of `routes`, the pages, `App` and `main`. 11 break-the-rule edits in `src/` plus one type edit each
+  failed the right test. `index.css` got `@source not '../__tests__'`: Tailwind scanned the test files and put their
+  class names into the production CSS (36.66 kB, now 35.29 kB).
+
+
 ## Status
 
 Steps 0 to 15 of `PLAN.md` (step 15: editable statuses per workspace), the Home page removal and the board/list
